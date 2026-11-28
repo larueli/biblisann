@@ -107,6 +107,29 @@ func (s *Service) AdminSetPassword(ctx context.Context, userID uuid.UUID, passwo
 	return s.q.DeleteUserSessions(ctx, userID)
 }
 
+// AdminDisablePassword removes local password access and revokes browser sessions atomically.
+func (s *Service) AdminDisablePassword(ctx context.Context, userID uuid.UUID) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("auth: begin password removal: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := s.q.WithTx(tx)
+	if _, err := q.GetUser(ctx, userID); err != nil {
+		return fmt.Errorf("auth: load user: %w", err)
+	}
+	if err := q.UpdateUserPassword(ctx, dbsqlc.UpdateUserPasswordParams{ID: userID}); err != nil {
+		return fmt.Errorf("auth: remove password: %w", err)
+	}
+	if err := q.DeleteUserSessions(ctx, userID); err != nil {
+		return fmt.Errorf("auth: revoke sessions: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("auth: commit password removal: %w", err)
+	}
+	return nil
+}
+
 // HasPassword reports whether the account can sign in with a password (single sign-on and
 // passkey-only accounts cannot).
 func (s *Service) HasPassword(ctx context.Context, userID uuid.UUID) bool {

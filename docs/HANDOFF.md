@@ -20,6 +20,8 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 
 ## In progress
 
+- Operator CLI: `biblisann user admin <email> <true|false>` and `biblisann user password <email> <set|disable>` manage existing accounts. Password input is read from stdin, and password changes revoke browser sessions. Configuration dependency errors spell out full variable names.
+
 - GitHub security alerts were triaged on `fix/github-security-alerts` in the primary checkout at the owner's request. CodeQL #2 and #3 are addressed by bounding SCIM pagination offsets for Users and Groups. CodeQL #1 is a false positive because the startup logger uses `Config.LogValue`, which excludes the reported secrets.
 - The eight open Dependabot alerts match installed versions, but their vulnerable paths are inapplicable here. Workbox passes fixed build-time globs to minimatch (#12). Stoplight Elements ships a prebuilt client-only HashRouter viewer of the generated OpenAPI document (#8, #9). The shipped bundle contains Lodash 4.18.1 and excludes the Postman dynamic-variable generators and Sentry SDK flagged by the lockfile (#4–#7, #10). GitHub reported no open secret-scanning alerts. Alert states were left untouched.
 

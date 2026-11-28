@@ -6,6 +6,19 @@
 - **Two-factor**: Settings > Two-factor authentication shows a QR code for any authenticator app, then gives ten one-time recovery codes. Needs `BIBLISANN_SECRET_KEY` on the server.
 - **Passkeys**: Settings > Passkeys. A passkey replaces password and second factor. Disable with `BIBLISANN_PASSKEYS=false`.
 - **Single sign-on (OIDC)**: set the `BIBLISANN_OIDC_*` variables. To link an existing account, sign in to it, confirm your identity, and use the linking action in Settings. The provider must verify the same email address. Groups in the token become groups in Biblisann; `BIBLISANN_OIDC_ADMIN_GROUP` makes its members administrators.
+
+## Administrator recovery from the command line
+
+An operator with database access can change an existing user's instance administrator status or local password. Run these commands with the same database configuration as the server; substitute the account's email address:
+
+```sh
+biblisann user admin user@example.org true
+biblisann user admin user@example.org false
+biblisann user password user@example.org set
+biblisann user password user@example.org disable
+```
+
+For `set`, provide the new password on standard input and end input with EOF. Standard terminal input is echoed; use a protected input file or turn off terminal echo when entering it interactively. Avoid putting it in command arguments or shell history. It must meet the normal password policy. `disable` removes the local password; it does not remove OIDC identities or passkeys. Either password operation revokes existing browser sessions. Confirm the user has another usable sign-in method before disabling the password. A configured `BIBLISANN_OIDC_ADMIN_GROUP` overrides manually assigned administrator status on the user's next OIDC sign-in; when unset, OIDC does not change it.
 - **Forgot password**: needs SMTP. The link works once for one hour and signs you out everywhere.
 
 ## Confirming sensitive actions (step-up)

@@ -6,6 +6,10 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/larueli/biblisann/internal/auth"
+	dbsqlc "github.com/larueli/biblisann/internal/db/sqlc"
+	"github.com/larueli/biblisann/internal/dbtest"
 )
 
 func TestRun(t *testing.T) {
@@ -31,6 +35,48 @@ func TestRun(t *testing.T) {
 				t.Errorf("stdout = %q", out.String())
 			}
 		})
+	}
+}
+
+func TestManageUser(t *testing.T) {
+	ctx := context.Background()
+	pool := dbtest.Pool(t)
+	svc, err := auth.NewService(pool, auth.RegistrationOpen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := svc.Register(ctx, "reader@example.org", "books on a tall shelf", "Reader")
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := dbsqlc.New(pool)
+	for _, tc := range []struct {
+		action, value string
+		admin         bool
+	}{{"admin", "false", false}, {"admin", "true", true}} {
+		if err := manageUser(ctx, pool, []string{tc.action, u.Email, tc.value}, strings.NewReader(""), &bytes.Buffer{}); err != nil {
+			t.Fatal(err)
+		}
+		got, err := q.GetUser(ctx, u.ID)
+		if err != nil || got.IsAdmin != tc.admin {
+			t.Fatalf("admin = %v, error = %v", got.IsAdmin, err)
+		}
+	}
+	if err := manageUser(ctx, pool, []string{"password", u.Email, "set"}, strings.NewReader("another strong book phrase\n"), &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Login(ctx, u.Email, "another strong book phrase", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := manageUser(ctx, pool, []string{"password", u.Email, "disable"}, strings.NewReader(""), &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Login(ctx, u.Email, "another strong book phrase", ""); err == nil {
+		t.Fatal("password login still works")
+	}
+	sessions, err := svc.Sessions(ctx, u.ID, "")
+	if err != nil || len(sessions) != 0 {
+		t.Fatalf("sessions after removal: %d, %v", len(sessions), err)
 	}
 }
 

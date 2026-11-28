@@ -39,6 +39,28 @@ func TestDefaults(t *testing.T) {
 	}
 }
 
+func TestDependentSettingErrorsUseFullNames(t *testing.T) {
+	tests := []struct {
+		env   map[string]string
+		names []string
+	}{
+		{map[string]string{"BIBLISANN_OIDC_ISSUER": "https://example.org"}, []string{"OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_CLIENT_SECRET_FILE"}},
+		{map[string]string{"BIBLISANN_STORAGE_BACKEND": "s3"}, []string{"STORAGE_BACKEND", "S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY", "S3_SECRET_KEY_FILE"}},
+	}
+	for _, tc := range tests {
+		_, err := Load(env(tc.env), Options{})
+		if err == nil {
+			t.Fatal("expected configuration error")
+		}
+		for _, suffix := range tc.names {
+			name := "BIBLISANN_" + suffix
+			if !strings.Contains(err.Error(), name) {
+				t.Errorf("error %q missing %s", err, name)
+			}
+		}
+	}
+}
+
 func TestDatabaseRequired(t *testing.T) {
 	if _, err := Load(env(nil), Options{RequireDatabase: true}); err == nil {
 		t.Fatal("expected an error when DATABASE_URL is missing")
