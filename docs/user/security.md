@@ -5,7 +5,8 @@
 - **Password** (Argon2id, 10 characters minimum).
 - **Two-factor**: Settings > Two-factor authentication shows a QR code for any authenticator app, then gives ten one-time recovery codes. Needs `BIBLISANN_SECRET_KEY` on the server.
 - **Passkeys**: Settings > Passkeys. A passkey replaces password and second factor. Disable with `BIBLISANN_PASSKEYS=false`.
-- **Single sign-on (OIDC)**: set the `BIBLISANN_OIDC_*` variables. To link an existing account, sign in to it, confirm your identity, and use the linking action in Settings. The provider must verify the same email address. Groups in the token become groups in Biblisann; `BIBLISANN_OIDC_ADMIN_GROUP` makes its members administrators.
+- **Single sign-on (OIDC)**: see the [OIDC setup guide](oidc.md), including Authentik and Keycloak examples.
+- **Forgot password**: needs SMTP. The link works once for one hour and signs you out everywhere.
 
 ## Administrator recovery from the command line
 
@@ -19,7 +20,15 @@ biblisann user password user@example.org disable
 ```
 
 For `set`, provide the new password on standard input and end input with EOF. Standard terminal input is echoed; use a protected input file or turn off terminal echo when entering it interactively. Avoid putting it in command arguments or shell history. It must meet the normal password policy. `disable` removes the local password; it does not remove OIDC identities or passkeys. Either password operation revokes existing browser sessions. Confirm the user has another usable sign-in method before disabling the password. A configured `BIBLISANN_OIDC_ADMIN_GROUP` overrides manually assigned administrator status on the user's next OIDC sign-in; when unset, OIDC does not change it.
-- **Forgot password**: needs SMTP. The link works once for one hour and signs you out everywhere.
+
+For Compose, the same binary and database configuration are available inside the running app container. For example:
+
+```sh
+docker compose -f compose.example.yaml exec app /biblisann user admin user@example.org true
+docker compose -f compose.example.yaml exec -T app /biblisann user password user@example.org set < /path/to/password-file
+```
+
+Replace the email and password file path. Protect the file and remove it securely according to your deployment's secret-handling procedures. The commands do not require an authenticated application session, but access to the container and database grants powerful operator access.
 
 ## Confirming sensitive actions (step-up)
 

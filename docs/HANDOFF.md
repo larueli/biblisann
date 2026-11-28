@@ -20,6 +20,8 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 
 ## In progress
 
+- User docs now explain the operator CLI, bidirectional cover migration, report-only missing-cover checks, and OIDC setup with sanitized Authentik and Keycloak examples. Provider examples remain untested against live instances.
+
 - Operator CLI: `biblisann user admin <email> <true|false>` and `biblisann user password <email> <set|disable>` manage existing accounts. Password input is read from stdin, and password changes revoke browser sessions. Configuration dependency errors spell out full variable names.
 
 - GitHub security alerts were triaged on `fix/github-security-alerts` in the primary checkout at the owner's request. CodeQL #2 and #3 are addressed by bounding SCIM pagination offsets for Users and Groups. CodeQL #1 is a false positive because the startup logger uses `Config.LogValue`, which excludes the reported secrets.

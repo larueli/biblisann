@@ -59,9 +59,18 @@ an unavailable cover store can leave an imported edition without its cover.
 
 ## Cover storage
 
-Covers live in the `covers` subdirectory of `BIBLISANN_DATA_DIR`, or in an S3-compatible bucket with `BIBLISANN_STORAGE_BACKEND=s3`. To move: set the S3 variables, run `biblisann migrate-covers local s3`, then switch the backend. The reverse works the same way. Use S3 for several replicas.
+Covers live in the `covers` subdirectory of `BIBLISANN_DATA_DIR`, or in an S3-compatible bucket with `BIBLISANN_STORAGE_BACKEND=s3`. The same `biblisann` binary used for user administration copies full-size covers and thumbnails in either direction:
+
+```sh
+biblisann migrate-covers local s3
+biblisann migrate-covers s3 local
+```
+
+Configure both the local data directory and S3 settings before running the appropriate command. Stop writes to the cover store during the copy so new covers cannot be missed. The command copies files and can be repeated; it does not delete the source or change the active backend. After it succeeds, switch `BIBLISANN_STORAGE_BACKEND` and restart the app, verify the covers, and retain the source until satisfied. Use S3 for several replicas. For Compose, run the command with `docker compose -f compose.example.yaml exec app /biblisann migrate-covers local s3` (or reverse the last two arguments), using the app's mounted storage and environment.
 
 **Missing cover files.** A weekly background job compares the covers known to the database with the files in the storage (local directory or bucket) and logs a warning `cover files are missing` with the counts, plus one `cover file missing` line per cover (the first 50). Run it on demand with `biblisann covers-check`: it prints the counts and exits with status 1 when a file is missing. It also sets the Prometheus gauges `biblisann_cover_files_missing{kind="full|thumb"}`, `biblisann_cover_check_editions_affected` and `biblisann_cover_check_last_run_timestamp_seconds` (alert when a missing gauge is above 0; with several replicas use `max()`, since only the replica that ran the job has values). The command does not set them. It never changes data. Covers created in the last hour are skipped, because imports write their files after the database commit. To fix a missing cover, restore the files from a backup of the storage, or edit the book and attach a new cover.
+
+The job does **not** re-download or repair missing files. A provider refresh may find a replacement image, but that is not a reliable recovery mechanism for every cover, especially a custom upload. Back up both PostgreSQL and the cover store; use a logical backup that includes covers or maintain coordinated storage and database backups, and test restores.
 
 ## Take your data with you, and leave
 
