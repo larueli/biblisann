@@ -357,6 +357,10 @@ func (s *Service) resolveUser(ctx context.Context, issuer string, c claims) (uui
 		return uuid.Nil, fmt.Errorf("oidc: begin identity resolution: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	first, err := s.auth.LockFirstUser(ctx, tx)
+	if err != nil {
+		return uuid.Nil, err
+	}
 	q := s.q.WithTx(tx)
 	u, err := q.GetUserByEmail(ctx, email)
 	switch {
@@ -371,7 +375,7 @@ func (s *Service) resolveUser(ctx context.Context, issuer string, c claims) (uui
 		if !s.cfg.AutoCreate {
 			return uuid.Nil, ErrNotAllowed
 		}
-		u, err = q.CreateExternalUser(ctx, dbsqlc.CreateExternalUserParams{Email: email, DisplayName: c.Name, IsAdmin: false})
+		u, err = q.CreateExternalUser(ctx, dbsqlc.CreateExternalUserParams{Email: email, DisplayName: c.Name, IsAdmin: first})
 		if err != nil {
 			return uuid.Nil, err
 		}

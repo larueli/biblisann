@@ -94,6 +94,18 @@ func NormalizeEmail(raw string) (string, error) {
 	return a.Address, nil
 }
 
+// LockFirstUser serializes first-account decisions across local and OIDC registration.
+func (s *Service) LockFirstUser(ctx context.Context, tx pgx.Tx) (bool, error) {
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext('biblisann.register'))"); err != nil {
+		return false, fmt.Errorf("auth: lock: %w", err)
+	}
+	n, err := s.q.WithTx(tx).CountUsers(ctx)
+	if err != nil {
+		return false, fmt.Errorf("auth: count users: %w", err)
+	}
+	return n == 0, nil
+}
+
 // Register creates the first or an additional account according to the registration mode and
 // returns the user. Admin-created accounts use CreateUser directly.
 func (s *Service) Register(ctx context.Context, email, password, name string) (*dbsqlc.User, error) {
@@ -123,21 +135,17 @@ func (s *Service) register(ctx context.Context, email, password, name string, in
 		return nil, fmt.Errorf("auth: begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	// Serialize registrations so two concurrent "first users" cannot both become admin.
-	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext('biblisann.register'))"); err != nil {
-		return nil, fmt.Errorf("auth: lock: %w", err)
+	first, err := s.LockFirstUser(ctx, tx)
+	if err != nil {
+		return nil, err
 	}
 	q := s.q.WithTx(tx)
-	n, err := q.CountUsers(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("auth: count users: %w", err)
-	}
 	switch {
-	case invited && n > 0:
-	case s.mode == RegistrationClosed, s.mode == RegistrationFirstUser && n > 0:
+	case invited && !first:
+	case s.mode == RegistrationClosed, s.mode == RegistrationFirstUser && !first:
 		return nil, ErrRegistrationClosed
 	}
-	u, err := s.createUser(ctx, q, email, name, hash, n == 0)
+	u, err := s.createUser(ctx, q, email, name, hash, first)
 	if err != nil {
 		return nil, err
 	}
