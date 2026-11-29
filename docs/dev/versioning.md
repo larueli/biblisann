@@ -6,8 +6,9 @@ Decisions: ADR 0009 (versioning and releaser) and ADR 0010 (hooks).
 
 - **SemVer 2.0.0.** The git tag `vMAJOR.MINOR.PATCH` is the single source of truth. Nobody edits a version number or `CHANGELOG.md` by hand; the releaser does.
 - **Conventional Commits 1.0.0** for every commit and every PR title.
-- **Squash merge only**, with the PR title as the commit message. The title is what the releaser reads.
+- **Squash merge only**, with the PR title as the commit subject and any required breaking-change footer in the commit body. The releaser reads both.
 - Before 1.0.0 (`0.x`): a breaking change bumps MINOR, a feature bumps MINOR, a fix bumps PATCH. After 1.0.0: breaking = MAJOR, feat = MINOR, fix/perf = PATCH.
+- In `0.x`, breaking changes are allowed without compatibility layers. The release note must explain the impact and what an operator or client must do. Keep data safety and migration approval requirements in force.
 
 ## Commit format
 
@@ -42,6 +43,10 @@ Suggested scopes: `api`, `mcp`, `auth`, `catalog`, `providers`, `loans`, `sync`,
 - Changing the backup/export format so older exports no longer restore.
 
 Mark these with `!` and a `BREAKING CHANGE:` footer that tells the operator what to do.
+For a squash merge, put the breaking marker in the PR title and ensure the actual squash commit body
+contains the footer. Release Please's `bump-minor-pre-major` setting keeps this at `0.x` and places
+the footer text in the generated release notes. Review the release PR to verify the text appears
+before merging it; do not edit `CHANGELOG.md` by hand.
 
 ## How a release happens
 
@@ -71,6 +76,6 @@ make check                              # the same gates as CI
 
 ## Repository settings (GitHub)
 
-- Merge method: squash only, default commit message = **pull request title**.
+- Merge method: squash only, default commit message = **pull request title**. For breaking changes, add the required footer to the squash commit body when merging.
 - Protect `main`: require the `check` and `pr-title` jobs, no direct pushes, linear history.
 - GitHub App (variable `RELEASE_APP_ID`, secret `RELEASE_APP_PRIVATE_KEY`, setup in `docs/dev/github.md`). Without it the release PR is created, but GitHub does not run CI on it.

@@ -77,6 +77,10 @@ type Deps struct {
 	SourceURL     string             // where the source of this version lives (AGPL section 13)
 	Jobs          interface {
 		EnqueueMetadataRefresh(ctx context.Context, a jobs.MetadataRefreshArgs) error
+		PeriodicJobs(ctx context.Context) ([]jobs.Periodic, error)
+		EnqueuePeriodic(ctx context.Context, kind, key string) error
+		FailedNotifications(ctx context.Context) ([]jobs.FailedNotification, error)
+		RetryNotification(ctx context.Context, id int64, key string) error
 	} // nil: no job queue (spec export)
 	HCSync   *hcsync.Service                              // nil: per-user Hardcover sync is off
 	Passkeys *passkeys.Service                            // nil: passkeys are off
@@ -157,6 +161,7 @@ func New(d Deps) (http.Handler, huma.API) {
 	srv.registerAuth(a)
 	srv.registerLibraries(a)
 	srv.registerCatalog(a)
+	srv.registerJobs(a)
 	srv.registerSync(a)
 	srv.registerReading(a)
 	srv.registerHardcoverSync(a)

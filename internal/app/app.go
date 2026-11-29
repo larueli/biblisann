@@ -232,7 +232,7 @@ func Build(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) (http.Handle
 		}
 		return nil
 	}, hcSyncer, userSyncer, catSvc, func(ctx context.Context) error {
-		rep, err := covercheck.Run(ctx, pool, covers, log)
+		rep, err := covercheck.Repair(ctx, pool, covers, log, catSvc)
 		if err != nil {
 			return err
 		}
@@ -244,6 +244,14 @@ func Build(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) (http.Handle
 	})
 	if err != nil {
 		return nil, nil, err
+	}
+	advisoryGate := db.NewAdvisoryGate(pool)
+	if err := advisoryGate.Validate(); err != nil {
+		return nil, nil, err
+	}
+	jc.SetAdvisoryGate(advisoryGate)
+	if hcs != nil {
+		hcs.SetAdvisoryGate(advisoryGate)
 	}
 	var limiter ratelimit.Limiter = ratelimit.NewMemory(10, 6*time.Second)
 	if cfg.ValkeyURL != "" {

@@ -23,7 +23,7 @@ Push **before** enabling branch protection, which blocks direct pushes to `main`
 
 Settings > General > Pull Requests:
 
-- Allow squash merging **only**. Default commit message = **Pull request title** (not "title and commit details": release-please parses the whole commit message, and a stray `feat:` or `BREAKING CHANGE:` line in a branch commit body would change the version).
+- Allow squash merging **only**. Default commit message = **Pull request title** (not "title and commit details": Release Please parses the whole commit message, and stray branch commit text could change the version). When merging a breaking change, add the intended `BREAKING CHANGE:` footer to the squash commit body so the release notes describe the impact and required action.
 - Disable merge commits and rebase merging.
 - Automatically delete head branches. Leave auto-merge and "always suggest updating" off.
 

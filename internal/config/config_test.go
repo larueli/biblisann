@@ -61,6 +61,13 @@ func TestDependentSettingErrorsUseFullNames(t *testing.T) {
 	}
 }
 
+func TestFileDataDir(t *testing.T) {
+	cfg, err := Load(env(map[string]string{"BIBLISANN_FILE_DATA_DIR": "/path/to/files"}), Options{})
+	if err != nil || cfg.DataDir != "/path/to/files" {
+		t.Fatalf("directory %q, error %v", cfg.DataDir, err)
+	}
+}
+
 func TestDatabaseRequired(t *testing.T) {
 	if _, err := Load(env(nil), Options{RequireDatabase: true}); err == nil {
 		t.Fatal("expected an error when DATABASE_URL is missing")
@@ -140,7 +147,8 @@ func TestInvalidValues(t *testing.T) {
 		{"negative duration", "BIBLISANN_SHUTDOWN_TIMEOUT", "-1s"},
 		{"bad bool", "BIBLISANN_MIGRATE_ON_START", "maybe"},
 		{"bad proxy", "BIBLISANN_TRUSTED_PROXIES", "10.0.0.0/8, nope"},
-		{"empty data directory", "BIBLISANN_DATA_DIR", ""},
+		{"removed data directory", "BIBLISANN_DATA_DIR", "/path/to/files"},
+		{"empty file data directory", "BIBLISANN_FILE_DATA_DIR", ""},
 		{"old cover directory", "BIBLISANN_COVERS_DIR", "/path/to/covers"},
 	}
 	for _, tt := range tests {

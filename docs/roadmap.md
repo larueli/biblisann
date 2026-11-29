@@ -48,6 +48,8 @@ Rule for every slice: demoable end to end, tested, documented, `make check` gree
 
 ## Slice 3: Identity and ecosystem
 
+- [x] Operations follow-up: administrators can launch the scheduled background jobs, and weekly file checks attempt bounded recovery of missing cover files. File-data migration names the file store independently of PostgreSQL and refuses unsupported file types.
+
 - [x] OIDC with autodiscovery, group sync, admin group, safe account linking (tested against a fake provider, not a real IdP)
 - [x] 2FA (TOTP, recovery codes), passkeys (config-disable), password reset by email (passkeys tested with a software authenticator, not real devices)
 - [x] Authorization server and MCP OAuth 2.1 per the current MCP spec (not yet run against a real MCP client)

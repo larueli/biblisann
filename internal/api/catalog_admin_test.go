@@ -89,6 +89,27 @@ func TestCatalogRefreshIsAdministratorOnly(t *testing.T) {
 	}
 }
 
+func TestManualJobsRequireAdministrator(t *testing.T) {
+	srv, authSvc := newServer(t)
+	admin := &client{t: t, srv: srv}
+	admin.do("POST", "/v1/auth/register", map[string]string{"email": "admin@example.org", "password": "tulips in the garden"}, nil)
+	admin.login("admin@example.org", "tulips in the garden")
+	if _, err := authSvc.CreateUser(t.Context(), "reader@example.org", "a long password here", "Reader", false); err != nil {
+		t.Fatal(err)
+	}
+	reader := &client{t: t, srv: srv}
+	reader.login("reader@example.org", "a long password here")
+	if st, _, _ := reader.do("GET", "/v1/admin/jobs", nil, nil); st != 404 {
+		t.Errorf("reader list: %d", st)
+	}
+	if st, _ := reader.w("POST", "/v1/admin/jobs/maintenance/run", nil, "Idempotency-Key", "test-key-0001"); st != 404 {
+		t.Errorf("reader run: %d", st)
+	}
+	if st, _ := admin.w("POST", "/v1/admin/jobs/maintenance/run", nil, "Idempotency-Key", "test-key-0001"); st != 503 {
+		t.Errorf("admin without queue: %d", st)
+	}
+}
+
 func TestMembersCanRefreshWhatTheirLibraryHolds(t *testing.T) {
 	srv, authSvc, pool := newServerWithPool(t)
 	owner := &client{t: t, srv: srv}

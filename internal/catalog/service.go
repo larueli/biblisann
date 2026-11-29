@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -174,6 +175,52 @@ func (s *Service) fromProvider(ctx context.Context, p providers.Provider, isbn13
 		s.log.WarnContext(ctx, "cache write failed", "error", err)
 	}
 	return Result{Provider: p.Name(), Record: rec, FetchedAt: s.now()}, nil
+}
+
+// RecoveryCover retrieves the original provider's current image for a missing cover. The caller
+// must re-encode it and verify the content hash before restoring a content-addressed file.
+func (s *Service) RecoveryCover(ctx context.Context, editionID uuid.UUID, isbn13, provider string) ([]byte, error) {
+	p := s.byName[provider]
+	if p == nil || slices.Contains(s.disabled, provider) || s.fetcher == nil {
+		return nil, nil
+	}
+	e, err := s.q.GetEdition(ctx, editionID)
+	if err != nil {
+		return nil, fmt.Errorf("catalog: recovery edition: %w", err)
+	}
+	if e.SyncExcluded || e.Isbn13 == nil || *e.Isbn13 != isbn13 {
+		return nil, nil
+	}
+	settings, err := s.refreshSettings(ctx, editionID)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains(settings.Providers, provider) {
+		return nil, nil
+	}
+	r, err := s.fromProvider(ctx, p, isbn13)
+	if err != nil {
+		return nil, fmt.Errorf("catalog: recovery lookup: %w", err)
+	}
+	if r.Record == nil || r.Record.CoverURL == "" {
+		return nil, nil
+	}
+	resp, err := s.fetcher.Get(ctx, r.Record.CoverURL)
+	if err != nil {
+		return nil, fmt.Errorf("catalog: recovery fetch: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.Status != 200 {
+		return nil, nil
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, imaging.MaxInputBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("catalog: recovery read: %w", err)
+	}
+	if len(data) > imaging.MaxInputBytes {
+		return nil, nil
+	}
+	return data, nil
 }
 
 // ErrInvalidEdition is returned for a draft that cannot be stored.

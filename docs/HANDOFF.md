@@ -20,11 +20,9 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 
 ## In progress
 
-- PR #12 merged. PR #13 is in a local merge of current main: conflicts resolved and staged, authentication revocation fix committed and security-reviewed. Focused auth tests and an earlier full `make check` passed; rerun the final combined state before committing or pushing. Use `TMPDIR` on the workspace filesystem and `PATH=/usr/bin:$PATH`: `/tmp` was nearly full and a later full run was stopped after severe host slowdown. PR #14 still needs its conflicts resolved and cover repair coordinated with maintenance and CLI garbage collection; skip unreferenced covers. A proposed, untested PR #14 patch is at `/tmp/biblisann-pr14-fix.patch`; review and test it before use. A second full check was stopped after Go linker processes remained blocked on host I/O for several minutes. Release PR remains open.
-
-- User docs now explain the operator CLI, bidirectional cover migration, report-only missing-cover checks, and OIDC setup with sanitized Authentik and Keycloak examples. Provider examples remain untested against live instances.
-
-- Operator CLI: `biblisann user admin <email> <true|false>` and `biblisann user password <email> <set|disable>` manage existing accounts. Password input is read from stdin, and password changes revoke browser sessions. Configuration dependency errors spell out full variable names.
+- PRs #12 and #14 merged. PR #13 incorporates their changes and awaits GitHub checks. The release PR remains open.
+- Operator CLI manages existing accounts and revokes password sessions and pending credentials. OIDC provider examples remain untested against live instances.
+- Cover recovery, file-data migration, storage settings and PostgreSQL connection options are documented; see ADRs 0028–0031.
 
 - The Compose environment example lists application settings and defaults and explains the required version and secret files. The application secret key is optional outside this Compose setup, but required for TOTP.
 
@@ -32,14 +30,9 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 
 - GitHub security alerts were triaged on `fix/github-security-alerts` in the primary checkout at the owner's request. CodeQL #2 and #3 are addressed by bounding SCIM pagination offsets for Users and Groups. CodeQL #1 is a false positive because the startup logger uses `Config.LogValue`, which excludes the reported secrets.
 - The eight open Dependabot alerts match installed versions, but their vulnerable paths are inapplicable here. Workbox passes fixed build-time globs to minimatch (#12). Stoplight Elements ships a prebuilt client-only HashRouter viewer of the generated OpenAPI document (#8, #9). The shipped bundle contains Lodash 4.18.1 and excludes the Postman dynamic-variable generators and Sentry SDK flagged by the lockfile (#4–#7, #10). GitHub reported no open secret-scanning alerts. Alert states were left untouched.
-
 - Security-audit fixes were made in the primary checkout at the owner's explicit request (ADR 0027). Imports use a shared transaction, backup downloads use step-up, traces omit request details, and release verification guidance is narrowed. Independent review and `make check` passed.
 - Remaining limits: imported covers are stored best-effort after the database commit; registration capacity can be unavailable for the 24-hour client grace period. The exact image-signature identity must be confirmed on the first real release and republish.
-- `BIBLISANN_DATA_DIR` replaces `BIBLISANN_COVERS_DIR`: local covers live under its `covers` subdirectory. Startup rejects the old setting; migration is in `docs/user/configuration.md`.
 - Logical backup v1 restore is refused; v2 preserves identity factors and requires the original key for TOTP. Existing email addresses default unverified, existing shares remain and need review; old SCIM accounts may need administrator-assisted recovery. Unscoped offline queues remain on disk but are not automatically replayed.
-
-- Weekly cover-file check (`internal/covercheck`, job `cover_check`, `biblisann covers-check`, Prometheus gauges); report only, no repair.
-- `SECURITY.md` and `CONTRIBUTING.md` added; redoc.html lint warning fixed; `make check` is green with `PATH=/usr/bin:$PATH`.
 
 ## Next
 

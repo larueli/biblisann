@@ -82,6 +82,19 @@ func TestTwoWaySync(t *testing.T) {
 	if err := svc.Link(ctx, u.ID, "secret-hardcover-token", "both"); err != nil {
 		t.Fatal(err)
 	}
+	lock, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lock.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "biblisann.hardcover.user."+u.ID.String()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.SyncUser(ctx, u.ID); !errors.Is(err, hcsync.ErrSyncInProgress) {
+		t.Fatalf("concurrent user sync: %v", err)
+	}
+	if err := lock.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
 	var raw []byte
 	_ = pool.QueryRow(ctx, "SELECT token_enc FROM hardcover_links WHERE user_id = $1", u.ID).Scan(&raw)
 	if bytes.Contains(raw, []byte("secret-hardcover-token")) || len(raw) == 0 {

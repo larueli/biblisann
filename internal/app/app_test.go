@@ -18,7 +18,7 @@ import (
 func TestLocalCoverDirectoryFromEnvironment(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "data")
 	cfg, err := config.Load(config.Sources{LookupEnv: func(key string) (string, bool) {
-		if key == "BIBLISANN_DATA_DIR" {
+		if key == "BIBLISANN_FILE_DATA_DIR" {
 			return dir, true
 		}
 		return "", false
