@@ -28,6 +28,8 @@ FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c86
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="Biblisann" \
       org.opencontainers.image.description="Self-hosted physical book library manager" \
+      org.opencontainers.image.url="https://github.com/larueli/biblisann" \
+      org.opencontainers.image.documentation="https://larueli.github.io/biblisann/" \
       org.opencontainers.image.source="https://github.com/larueli/biblisann" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
       org.opencontainers.image.version="${VERSION}"
@@ -35,7 +37,7 @@ COPY --from=build /out/biblisann /biblisann
 # Writable data directory (covers). Mount a volume here; everything else is read-only.
 COPY --from=build --chown=65532:65532 /out/data /data
 VOLUME /data
-ENV BIBLISANN_DATA_DIR=/data
+ENV BIBLISANN_FILE_DATA_DIR=/data
 # Non-root (65532 "nonroot"), no shell, no package manager. Run with a read-only root filesystem.
 USER 65532:65532
 EXPOSE 8080
