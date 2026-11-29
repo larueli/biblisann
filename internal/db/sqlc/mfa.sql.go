@@ -114,6 +114,24 @@ func (q *Queries) DeleteTOTP(ctx context.Context, userID uuid.UUID) error {
 	return err
 }
 
+const deleteUserMFAChallenges = `-- name: DeleteUserMFAChallenges :exec
+DELETE FROM mfa_challenges WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserMFAChallenges(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUserMFAChallenges, userID)
+	return err
+}
+
+const deleteUserPasswordResets = `-- name: DeleteUserPasswordResets :exec
+DELETE FROM password_resets WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserPasswordResets(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUserPasswordResets, userID)
+	return err
+}
+
 const getMFAChallenge = `-- name: GetMFAChallenge :one
 SELECT token_hash, user_id, expires_at, attempts FROM mfa_challenges WHERE token_hash = $1 AND expires_at > now()
 `
@@ -144,6 +162,17 @@ func (q *Queries) GetTOTP(ctx context.Context, userID uuid.UUID) (UserTotp, erro
 		&i.LastStep,
 	)
 	return i, err
+}
+
+const passwordResetUser = `-- name: PasswordResetUser :one
+SELECT user_id FROM password_resets WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
+`
+
+func (q *Queries) PasswordResetUser(ctx context.Context, tokenHash []byte) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, passwordResetUser, tokenHash)
+	var user_id uuid.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
 }
 
 const sealedTOTPSamples = `-- name: SealedTOTPSamples :many

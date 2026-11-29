@@ -94,6 +94,18 @@ func NormalizeEmail(raw string) (string, error) {
 	return a.Address, nil
 }
 
+// LockFirstUser serializes first-account decisions across local and OIDC registration.
+func (s *Service) LockFirstUser(ctx context.Context, tx pgx.Tx) (bool, error) {
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext('biblisann.register'))"); err != nil {
+		return false, fmt.Errorf("auth: lock: %w", err)
+	}
+	n, err := s.q.WithTx(tx).CountUsers(ctx)
+	if err != nil {
+		return false, fmt.Errorf("auth: count users: %w", err)
+	}
+	return n == 0, nil
+}
+
 // Register creates the first or an additional account according to the registration mode and
 // returns the user. Admin-created accounts use CreateUser directly.
 func (s *Service) Register(ctx context.Context, email, password, name string) (*dbsqlc.User, error) {
@@ -123,21 +135,17 @@ func (s *Service) register(ctx context.Context, email, password, name string, in
 		return nil, fmt.Errorf("auth: begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	// Serialize registrations so two concurrent "first users" cannot both become admin.
-	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext('biblisann.register'))"); err != nil {
-		return nil, fmt.Errorf("auth: lock: %w", err)
+	first, err := s.LockFirstUser(ctx, tx)
+	if err != nil {
+		return nil, err
 	}
 	q := s.q.WithTx(tx)
-	n, err := q.CountUsers(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("auth: count users: %w", err)
-	}
 	switch {
-	case invited && n > 0:
-	case s.mode == RegistrationClosed, s.mode == RegistrationFirstUser && n > 0:
+	case invited && !first:
+	case s.mode == RegistrationClosed, s.mode == RegistrationFirstUser && !first:
 		return nil, ErrRegistrationClosed
 	}
-	u, err := s.createUser(ctx, q, email, name, hash, n == 0)
+	u, err := s.createUser(ctx, q, email, name, hash, first)
 	if err != nil {
 		return nil, err
 	}
@@ -195,7 +203,27 @@ func (s *Service) Login(ctx context.Context, email, password, userAgent string) 
 	if verr != nil || !ok || u.PasswordHash == nil || u.DisabledAt != nil {
 		return nil, ErrInvalidCredentials
 	}
-	enabled, err := s.hasMFA(ctx, u.ID)
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := s.q.WithTx(tx)
+	if _, err := q.LockOAuthUser(ctx, u.ID); err != nil {
+		return nil, err
+	}
+	current, err := q.GetUser(ctx, u.ID)
+	if err != nil {
+		return nil, err
+	}
+	if current.DisabledAt != nil || current.PasswordHash == nil || *current.PasswordHash != hash {
+		return nil, ErrInvalidCredentials
+	}
+	totp, err := q.GetTOTP(ctx, u.ID)
+	enabled := err == nil && totp.ConfirmedAt != nil
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -203,13 +231,23 @@ func (s *Service) Login(ctx context.Context, email, password, userAgent string) 
 		if s.secretKey == nil {
 			return nil, ErrMFADisabled // fail closed: never let a password alone open an account that has a second factor
 		}
-		ch, err := s.startChallenge(ctx, u.ID)
+		ch, err := s.startChallenge(ctx, q, u.ID)
 		if err != nil {
+			return nil, err
+		}
+		if err := tx.Commit(ctx); err != nil {
 			return nil, err
 		}
 		return nil, ch
 	}
-	return s.openSession(ctx, u, userAgent)
+	sess, err := s.openSessionWith(ctx, q, current, userAgent)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return sess, nil
 }
 
 // OpenSessionFor opens a session for an already authenticated user (OIDC, passkey, 2FA).
@@ -225,6 +263,10 @@ func (s *Service) OpenSessionFor(ctx context.Context, userID uuid.UUID, userAgen
 }
 
 func (s *Service) openSession(ctx context.Context, u dbsqlc.User, userAgent string) (*Session, error) {
+	return s.openSessionWith(ctx, s.q, u, userAgent)
+}
+
+func (s *Service) openSessionWith(ctx context.Context, q *dbsqlc.Queries, u dbsqlc.User, userAgent string) (*Session, error) {
 	token, err := randomToken(32)
 	if err != nil {
 		return nil, err
@@ -237,7 +279,7 @@ func (s *Service) openSession(ctx context.Context, u dbsqlc.User, userAgent stri
 	if len(userAgent) > 300 {
 		userAgent = userAgent[:300]
 	}
-	err = s.q.CreateSession(ctx, dbsqlc.CreateSessionParams{
+	err = q.CreateSession(ctx, dbsqlc.CreateSessionParams{
 		TokenHash: hashToken(token), UserID: u.ID, CsrfToken: csrf, ExpiresAt: exp, UserAgent: userAgent,
 	})
 	if err != nil {
@@ -295,10 +337,38 @@ func (s *Service) ChangePassword(ctx context.Context, userID uuid.UUID, current,
 	if err != nil {
 		return err
 	}
-	if err := s.q.UpdateUserPassword(ctx, dbsqlc.UpdateUserPasswordParams{ID: userID, PasswordHash: &hash}); err != nil {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("auth: begin password change: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := s.q.WithTx(tx)
+	if _, err := q.LockOAuthUser(ctx, userID); err != nil {
+		return fmt.Errorf("auth: lock user: %w", err)
+	}
+	locked, err := q.GetUser(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("auth: load user: %w", err)
+	}
+	if locked.PasswordHash == nil || *locked.PasswordHash != *u.PasswordHash || locked.DisabledAt != nil {
+		return ErrInvalidCredentials
+	}
+	if err := q.UpdateUserPassword(ctx, dbsqlc.UpdateUserPasswordParams{ID: userID, PasswordHash: &hash}); err != nil {
 		return fmt.Errorf("auth: update password: %w", err)
 	}
-	return s.q.DeleteUserSessions(ctx, userID)
+	if err := q.DeleteUserSessions(ctx, userID); err != nil {
+		return fmt.Errorf("auth: revoke sessions: %w", err)
+	}
+	if err := q.DeleteUserMFAChallenges(ctx, userID); err != nil {
+		return fmt.Errorf("auth: revoke challenges: %w", err)
+	}
+	if err := q.DeleteUserPasswordResets(ctx, userID); err != nil {
+		return fmt.Errorf("auth: revoke password resets: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("auth: commit password change: %w", err)
+	}
+	return nil
 }
 
 // PurgeExpired deletes expired sessions and returns how many were removed.

@@ -83,6 +83,34 @@ func (p *idp) login(t *testing.T, s *oidc.Service) (string, error) {
 	return uid.String(), err
 }
 
+func TestFirstOIDCUserIsAdmin(t *testing.T) {
+	ctx := context.Background()
+	pool := dbtest.Pool(t)
+	a, err := auth.NewService(pool, auth.RegistrationFirstUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idp := newIDP(t)
+	svc := oidc.New(oidc.Config{Issuer: idp.srv.URL, ClientID: "client1", AutoCreate: true}, pool, a, http.DefaultClient)
+	idp.claims = map[string]any{"sub": "first", "email": "first@example.org", "email_verified": true}
+	if _, err := idp.login(t, svc); err != nil {
+		t.Fatal(err)
+	}
+	q := dbsqlc.New(pool)
+	u, err := q.GetUserByEmail(ctx, "first@example.org")
+	if err != nil || !u.IsAdmin {
+		t.Fatalf("first user admin: %v, %v", u.IsAdmin, err)
+	}
+	idp.claims = map[string]any{"sub": "second", "email": "second@example.org", "email_verified": true}
+	if _, err := idp.login(t, svc); err != nil {
+		t.Fatal(err)
+	}
+	u, err = q.GetUserByEmail(ctx, "second@example.org")
+	if err != nil || u.IsAdmin {
+		t.Fatalf("second user admin: %v, %v", u.IsAdmin, err)
+	}
+}
+
 func TestOIDC(t *testing.T) {
 	ctx := context.Background()
 	pool := dbtest.Pool(t)

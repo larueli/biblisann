@@ -206,3 +206,96 @@ func TestPasswordReset(t *testing.T) {
 	}
 	_ = u
 }
+
+func TestAdminPasswordChangeRevokesPendingCredentials(t *testing.T) {
+	for _, mode := range []string{"disable", "set"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx := context.Background()
+			svc, err := auth.NewService(dbtest.Pool(t), auth.RegistrationOpen)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := svc.EnableMFA(bytes.Repeat([]byte{1}, 32)); err != nil {
+				t.Fatal(err)
+			}
+			mailer := &captureMailer{}
+			svc.SetMailer(mailer)
+			u, err := svc.Register(ctx, "a@example.org", "tulips in the garden", "A")
+			if err != nil {
+				t.Fatal(err)
+			}
+			sess, err := svc.Login(ctx, u.Email, "tulips in the garden", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			secret, _, err := svc.EnrollTOTP(ctx, u.ID, "Biblisann")
+			if err != nil {
+				t.Fatal(err)
+			}
+			recovery, err := svc.ConfirmTOTP(ctx, u.ID, auth.CurrentTOTP(secret, time.Now()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = svc.Login(ctx, u.Email, "tulips in the garden", "")
+			var challenge *auth.MFARequired
+			if !errors.As(err, &challenge) {
+				t.Fatalf("expected challenge: %v", err)
+			}
+			if err := svc.RequestReset(ctx, u.Email, "https://example.org"); err != nil {
+				t.Fatal(err)
+			}
+			token := strings.Fields(mailer.body[strings.Index(mailer.body, "token=")+6:])[0]
+			if mode == "disable" {
+				err = svc.AdminDisablePassword(ctx, u.ID)
+			} else {
+				err = svc.AdminSetPassword(ctx, u.ID, "another long passphrase")
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := svc.Lookup(ctx, sess.Token); !errors.Is(err, auth.ErrSessionNotFound) {
+				t.Errorf("session survived: %v", err)
+			}
+			if _, err := svc.VerifyMFA(ctx, challenge.Challenge, recovery[0], ""); !errors.Is(err, auth.ErrInvalidToken) {
+				t.Errorf("challenge survived: %v", err)
+			}
+			if err := svc.Reset(ctx, token, "a brand new passphrase"); !errors.Is(err, auth.ErrInvalidToken) {
+				t.Errorf("reset survived: %v", err)
+			}
+		})
+	}
+}
+
+func TestConcurrentPasswordChangeAndDisable(t *testing.T) {
+	ctx := context.Background()
+	svc, err := auth.NewService(dbtest.Pool(t), auth.RegistrationOpen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := svc.Register(ctx, "a@example.org", "tulips in the garden", "A")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 4 {
+		if err := svc.AdminSetPassword(ctx, u.ID, "tulips in the garden"); err != nil {
+			t.Fatal(err)
+		}
+		start := make(chan struct{})
+		result := make(chan error, 2)
+		go func() {
+			<-start
+			result <- svc.ChangePassword(ctx, u.ID, "tulips in the garden", "another long passphrase")
+		}()
+		go func() { <-start; result <- svc.AdminDisablePassword(ctx, u.ID) }()
+		close(start)
+		for range 2 {
+			err := <-result
+			if err != nil && !errors.Is(err, auth.ErrNoPassword) && !errors.Is(err, auth.ErrInvalidCredentials) {
+				t.Fatal(err)
+			}
+		}
+		if svc.HasPassword(ctx, u.ID) {
+			t.Fatal("password restored after operator disabled it")
+		}
+	}
+}
