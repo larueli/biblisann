@@ -64,7 +64,7 @@ func Repair(ctx context.Context, pool *pgxpool.Pool, covers storage.Store, log *
 		ids := make([]uuid.UUID, 0, min(500, len(rows)))
 		for i := range rows {
 			c := rows[(start+i)%len(rows)]
-			if !present[hex.EncodeToString(c.Sha256)] {
+			if c.Editions > 0 && !present[hex.EncodeToString(c.Sha256)] {
 				ids = append(ids, c.ID)
 				if len(ids) == 500 {
 					break
@@ -87,6 +87,9 @@ func Repair(ctx context.Context, pool *pgxpool.Pool, covers storage.Store, log *
 		c := rows[(start+i)%len(rows)]
 		if err := ctx.Err(); err != nil {
 			return Report{}, err
+		}
+		if c.Editions == 0 {
+			continue
 		}
 		key := hex.EncodeToString(c.Sha256)
 		if present[key] && !present[key+".thumb"] && thumbnailAttempts < 500 {

@@ -2,7 +2,9 @@
 
 Every setting is an environment variable named `BIBLISANN_<NAME>`. Sensitive settings also accept `BIBLISANN_<NAME>_FILE`, containing the path of a file that holds the value (Docker/Kubernetes secrets).
 
-An optional file in `KEY=value` form (full variable names, `#` comments) can be given with `BIBLISANN_CONFIG_FILE`.
+An optional file in `KEY=value` form can be selected with `BIBLISANN_CONFIG_FILE` in the environment. Use full variable names, one per line. Blank lines and lines beginning with `#` are ignored; inline comments are part of the value. Matching surrounding single or double quotes are removed; shell expansion is not performed. Duplicate keys fail. A setting may appear only once across the environment and config file, including its `_FILE` form. Secret files are limited to 1 MiB and trailing line endings are removed.
+
+Boolean settings accept `true` or `false` (also `1`, `0`, `t`, `f` and their uppercase forms). Integer settings accept decimal integers from 1 to 65535. Durations are positive Go durations such as `30s` or `2m`. Comma-separated lists are trimmed and lowercased. An explicitly empty value is different from an unset value and may fail validation. `BIBLISANN_VERSION` in the Compose example selects the container image tag; it is not an application setting.
 
 !!! warning "One source per value"
     Giving the same value twice (variable and `_FILE`, or environment and config file) stops the server at startup with an error that names the setting. Error messages never print values.
@@ -12,17 +14,17 @@ A commented starting point is in `deploy/compose/.env.example`.
 | Variable | Default | Sensitive | Description |
 |----------|---------|-----------|-------------|
 | `BIBLISANN_DATABASE_URL` | none, required | yes (`_FILE`) | PostgreSQL connection string; see [PostgreSQL connection](#postgresql-connection). |
-| `BIBLISANN_BASE_URL` | `http://localhost:8080` | no | Public origin, no path. `https` enables HSTS. |
+| `BIBLISANN_BASE_URL` | `http://localhost:8080` | no | Absolute `http` or `https` origin with optional port, without credentials, path, query or fragment. `https` enables HSTS. |
 | `BIBLISANN_LISTEN_ADDR` | `:8080` | no | Address the server listens on. |
 | `BIBLISANN_TRUSTED_PROXIES` | empty | no | Comma-separated CIDRs or IPs of reverse proxies allowed to set `X-Forwarded-For`. Empty: the header is ignored. |
 | `BIBLISANN_LOG_LEVEL` | `info` | no | `debug`, `info`, `warn`, `error`. |
 | `BIBLISANN_LOG_FORMAT` | `json` | no | `json` or `text`. |
-| `BIBLISANN_SHUTDOWN_TIMEOUT` | `20s` | no | Time allowed to finish in-flight requests on SIGTERM. |
+| `BIBLISANN_SHUTDOWN_TIMEOUT` | `20s` | no | Positive duration allowed to finish in-flight requests on SIGTERM, for example `30s`. |
 | `BIBLISANN_MIGRATE_ON_START` | `true` | no | Apply database migrations at start. |
 | `BIBLISANN_REGISTRATION` | `first-user` | no | `first-user`: only the very first account may register (it becomes the administrator). `open`: anyone. `closed`: nobody (administrators create accounts). |
 | `BIBLISANN_FILE_DATA_DIR` | `data` (`/data` in the image) | no | Root directory for persistent local file data, distinct from the PostgreSQL database. With `BIBLISANN_STORAGE_BACKEND=local`, covers and thumbnails are stored in its `covers` subdirectory. Use a writable, persistent directory or volume. Relative paths are resolved from the process working directory. |
-| `BIBLISANN_PROVIDERS` | `bnf,openlibrary` | no | Default metadata providers, in priority order. Libraries, users and single requests can override the list. |
-| `BIBLISANN_DISABLED_PROVIDERS` | empty | no | Providers disabled for everyone. Each lookup sends an ISBN to the provider: disable providers you do not want to leak to. |
+| `BIBLISANN_PROVIDERS` | `bnf,openlibrary` | no | Comma-separated provider names in priority order: `bnf`, `openlibrary`, `google`, `loc`, `k10plus`, `static`, or a configured addon name. Libraries, users and single requests can override the list. |
+| `BIBLISANN_DISABLED_PROVIDERS` | empty | no | Comma-separated provider names disabled for everyone. Each lookup sends an ISBN to the provider: disable providers you do not want to leak to. |
 | `BIBLISANN_STATIC_PROVIDER_FILE` | none | no | JSON file `{"<isbn13>": {"title": "...", "authors": [...]}}` served by the `static` provider (add `static` to `BIBLISANN_PROVIDERS`). No network. |
 | `BIBLISANN_STORAGE_BACKEND` | `local` | no | File storage: `local` (currently covers under `BIBLISANN_FILE_DATA_DIR/covers`) or `s3`. PostgreSQL remains the database in either case. |
 | `BIBLISANN_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY`, `_PREFIX` | none | no | S3 location (endpoint is `host:port`, no scheme). The bucket must exist. Covers use `covers/` under the configured prefix. |
@@ -32,9 +34,9 @@ A commented starting point is in `deploy/compose/.env.example`.
 | `BIBLISANN_VAPID_PUBLIC_KEY`, `BIBLISANN_VAPID_PRIVATE_KEY` | none | private key: yes (`_FILE`) | Web Push keys; generate with `biblisann vapid`. Set both or none. `BIBLISANN_VAPID_SUBJECT` is the contact URL (defaults to the base URL). |
 | `BIBLISANN_SECRET_KEY` | none | yes (`_FILE`) | Base64 of 32 random bytes (`openssl rand -base64 32`). Seals authenticator secrets; without it two-factor is off. Losing it disables enrolled authenticators. |
 | `BIBLISANN_PASSKEYS` | `true` | no | `false` turns passkey sign-in off. Passkeys need `BIBLISANN_BASE_URL` to be the real https address (or localhost). |
-| `BIBLISANN_OIDC_ISSUER`, `_CLIENT_ID`, `_SCOPES`, `_GROUPS_CLAIM` (`groups`), `_ADMIN_GROUP`, `_AUTO_CREATE` (`true`), `_LABEL` | none | no | Single sign-on. Redirect URI to register at the provider: `<BASE_URL>/v1/auth/oidc/callback`. |
+| `BIBLISANN_OIDC_ISSUER`, `_CLIENT_ID`, `_SCOPES`, `_GROUPS_CLAIM` (`groups`), `_ADMIN_GROUP`, `_AUTO_CREATE` (`true`), `_LABEL` | none | no | Single sign-on: issuer URL, client ID, comma-separated scopes (default `openid,email,profile,groups` when empty), group claim name, administrator group, auto-create boolean and display label. Set client ID and secret with the issuer. Redirect URI to register at the provider: `<BASE_URL>/v1/auth/oidc/callback`. |
 | `BIBLISANN_EMAIL_DAILY_CAP` | `20` | no | Most mails one user can trigger per day (notifications and email confirmation codes). Extra mails are skipped until tomorrow. |
-| `BIBLISANN_API_RATE_LIMIT` | `600` | no | Request quota per user and minute (`0` turns it off). Calls that reach external providers weigh 5, refreshes 10, imports 20; MCP calls count like API calls (adding a book through MCP weighs 5) and OPDS feeds are metered per client address; cover images and other anonymous routes are not metered. Shared by all replicas when `BIBLISANN_VALKEY_URL` is set. |
+| `BIBLISANN_API_RATE_LIMIT` | `600` | no | Request quota per user and minute (1–65535; the current parser rejects `0`). Calls that reach external providers weigh 5, refreshes 10, imports 20; MCP calls count like API calls (adding a book through MCP weighs 5) and OPDS feeds are metered per client address; cover images and other anonymous routes are not metered. Shared by all replicas when `BIBLISANN_VALKEY_URL` is set. |
 | `BIBLISANN_OIDC_CLIENT_SECRET` | none | yes (`_FILE`) | OIDC client secret. |
 | `BIBLISANN_GOOGLE_BOOKS_KEY` | none | yes (`_FILE`) | Optional Google Books API key (add `google` to `BIBLISANN_PROVIDERS` to use the provider). Other providers: `loc`, `k10plus`. |
 | `BIBLISANN_ADDON_PROVIDERS_FILE` | none | no (the file holds tokens) | JSON list `[{"name":"mine","url":"https://...","token":"..."}]` of addon providers. |
@@ -44,7 +46,7 @@ A commented starting point is in `deploy/compose/.env.example`.
 | `BIBLISANN_METRICS_TOKEN` | none | yes (`_FILE`) | Enables `/metrics` (Prometheus) protected by `Authorization: Bearer <token>`. |
 | `BIBLISANN_METRICS_PUBLIC` | `false` | no | `true` enables `/metrics` **without** authentication: only behind a reverse proxy or network policy that protects it. Without a token and without this flag the route does not exist. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` (and the other standard `OTEL_*` variables) | none | no | Sends OpenTelemetry traces over OTLP/HTTP. Not set: tracing is off. |
-| `BIBLISANN_SOURCE_URL` | `https://github.com/larueli/biblisann` | no | Where users can get the source of this version (shown in the footer; AGPL section 13). **Forks that change the code must set their own.** |
+| `BIBLISANN_SOURCE_URL` | `https://github.com/larueli/biblisann` | no | Absolute HTTP(S) URL without credentials pointing to the source of the running version. Exposed in `/v1/about` and shown in the footer (AGPL section 13). For GitHub URLs, release builds append `/tree/v<version>`; other URLs are used as configured. Operators of modified versions should point to the matching source. |
 | `BIBLISANN_GC_SOFT_DELETE_DAYS` | `90` | no | How long a deleted copy can be restored before the daily cleanup purges it. |
 | `BIBLISANN_CONFIG_FILE` | none | no | Path of an optional config file. |
 

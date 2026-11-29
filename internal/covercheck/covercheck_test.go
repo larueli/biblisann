@@ -163,6 +163,13 @@ func TestRepairBoundsFailedThumbnailReads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var workID uuid.UUID
+	if err := pool.QueryRow(ctx, "INSERT INTO works (title) VALUES ('Book') RETURNING id").Scan(&workID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, "INSERT INTO editions (work_id, title, cover_id) SELECT $1, 'Book', id FROM covers", workID); err != nil {
+		t.Fatal(err)
+	}
 	store := &failingThumbnailStore{}
 	for i := 1; i <= 501; i++ {
 		store.keys = append(store.keys, fmt.Sprintf("%064x", i))
@@ -173,5 +180,21 @@ func TestRepairBoundsFailedThumbnailReads(t *testing.T) {
 	}
 	if store.opens != 500 {
 		t.Fatalf("thumbnail reads = %d, want 500", store.opens)
+	}
+}
+
+func TestRepairSkipsUnreferencedCover(t *testing.T) {
+	ctx := context.Background()
+	pool := dbtest.Pool(t)
+	sum := make32(1)
+	if _, err := pool.Exec(ctx, "INSERT INTO covers (sha256, width, height, created_at) VALUES ($1, 10, 10, now() - interval '2 hours')", sum); err != nil {
+		t.Fatal(err)
+	}
+	store := &failingThumbnailStore{keys: []string{hex.EncodeToString(sum)}}
+	if _, err := covercheck.Repair(ctx, pool, store, slog.New(slog.NewTextHandler(io.Discard, nil)), nil); err != nil {
+		t.Fatal(err)
+	}
+	if store.opens != 0 {
+		t.Fatalf("unreferenced cover opened %d times", store.opens)
 	}
 }

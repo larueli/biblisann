@@ -25,6 +25,7 @@ import (
 	"github.com/larueli/biblisann/internal/covercheck"
 	"github.com/larueli/biblisann/internal/db"
 	"github.com/larueli/biblisann/internal/gc"
+	"github.com/larueli/biblisann/internal/jobs"
 	"github.com/larueli/biblisann/internal/storage"
 	"github.com/larueli/biblisann/internal/version"
 )
@@ -259,7 +260,16 @@ func gcCmd(ctx context.Context, out io.Writer) error {
 	}
 	opts := gc.Defaults()
 	opts.SoftDeleteDays = cfg.GCSoftDeleteDays
-	rep, err := gc.Run(ctx, pool, covers, opts, newLogger(cfg, os.Stderr))
+	gate := db.NewAdvisoryGate(pool)
+	if err := gate.Validate(); err != nil {
+		return fmt.Errorf("gc: %w", err)
+	}
+	var rep gc.Report
+	err = db.WithAdvisoryLock(ctx, pool, gate, jobs.MaintenanceLockKey, func(runCtx context.Context) error {
+		var runErr error
+		rep, runErr = gc.Run(runCtx, pool, covers, opts, newLogger(cfg, os.Stderr))
+		return runErr
+	})
 	if err != nil {
 		return err
 	}

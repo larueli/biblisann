@@ -112,4 +112,6 @@ openssl rand -base64 32 | tr -d '\n' > secrets/secret_key
 docker compose -f compose.example.yaml up -d
 ```
 
+Set `BIBLISANN_VERSION` in `.env` to a published release tag without the leading `v`. Set `BIBLISANN_BASE_URL` to the public HTTPS origin when using a reverse proxy. The secret key is a base64-encoded random 32-byte value, not a password. Preserve it with your backups: changing or losing it prevents decryption of existing authenticator secrets. The application can start without a key, but TOTP is unavailable; the Compose example requires the file so TOTP is ready to use.
+
 The example runs the published image with a read-only root filesystem and no capabilities, keeps secrets in files, and publishes the port on loopback for your reverse proxy. Every setting is listed in [Configuration](configuration.md).

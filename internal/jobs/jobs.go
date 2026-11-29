@@ -115,6 +115,9 @@ type MaintenanceArgs struct{}
 // Kind implements river.JobArgs.
 func (MaintenanceArgs) Kind() string { return "maintenance" }
 
+// MaintenanceLockKey coordinates cleanup with cover repair and the gc command.
+const MaintenanceLockKey = "biblisann.job.maintenance"
+
 // CoverCheckArgs looks for covers whose files are missing from the cover storage.
 type CoverCheckArgs struct{}
 
@@ -475,7 +478,7 @@ type maintenanceWorker struct {
 }
 
 func (w *maintenanceWorker) Work(ctx context.Context, _ *river.Job[MaintenanceArgs]) error {
-	return runExclusive(ctx, w.pool, w.gate.gate, MaintenanceArgs{}.Kind(), func(runCtx context.Context) error {
+	return runExclusiveKey(ctx, w.pool, w.gate.gate, MaintenanceLockKey, func(runCtx context.Context) error {
 		if w.purge != nil {
 			if err := w.purge(runCtx); err != nil {
 				return err
@@ -650,13 +653,17 @@ type coverCheckWorker struct {
 func (w *coverCheckWorker) Timeout(*river.Job[CoverCheckArgs]) time.Duration { return 15 * time.Minute }
 
 func (w *coverCheckWorker) Work(ctx context.Context, _ *river.Job[CoverCheckArgs]) error {
-	return runExclusive(ctx, w.pool, w.gate.gate, CoverCheckArgs{}.Kind(), func(runCtx context.Context) error { return w.check(runCtx) })
+	return runExclusiveKey(ctx, w.pool, w.gate.gate, MaintenanceLockKey, func(runCtx context.Context) error { return w.check(runCtx) })
 }
 
 // runExclusive prevents a scheduled and manual run from overlapping across replicas.
 // Snoozing keeps the queued run available after the current run completes.
 func runExclusive(ctx context.Context, pool *pgxpool.Pool, gate *db.AdvisoryGate, kind string, fn func(context.Context) error) error {
-	err := db.WithAdvisoryLock(ctx, pool, gate, "biblisann.job."+kind, fn)
+	return runExclusiveKey(ctx, pool, gate, "biblisann.job."+kind, fn)
+}
+
+func runExclusiveKey(ctx context.Context, pool *pgxpool.Pool, gate *db.AdvisoryGate, key string, fn func(context.Context) error) error {
+	err := db.WithAdvisoryLock(ctx, pool, gate, key, fn)
 	if errors.Is(err, db.ErrAdvisoryBusy) {
 		return river.JobSnooze(time.Minute)
 	}
