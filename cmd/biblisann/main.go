@@ -42,7 +42,8 @@ commands:
   openapi      print the OpenAPI 3.1 document as JSON
   backup       write a logical backup (tar) to stdout
   restore      load a backup from stdin into an empty instance
-  migrate-covers <from> <to>  copy cover files between local and s3
+  migrate-file-data <from> <to>  copy file data between local and s3 (currently covers)
+  migrate-covers <from> <to>  deprecated alias for migrate-file-data
   gc           remove unreferenced data now (also runs daily in the server)
   covers-check report covers whose files are missing from the storage (exit 1 when any)
   vapid        generate Web Push (VAPID) keys
@@ -78,8 +79,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		err = backupCmd(ctx, stdout)
 	case "restore":
 		err = restoreCmd(ctx, os.Stdin)
-	case "migrate-covers":
-		err = migrateCovers(ctx, args[1:])
+	case "migrate-file-data", "migrate-covers":
+		err = migrateFileData(ctx, args[1:], stderr)
 	case "gc":
 		err = gcCmd(ctx, stdout)
 	case "covers-check":
@@ -212,11 +213,11 @@ func restoreCmd(ctx context.Context, in io.Reader) error {
 	return backup.Restore(ctx, pool, covers, in, key)
 }
 
-// migrateCovers copies every cover file from one backend to the other. Switch
-// BIBLISANN_STORAGE_BACKEND afterwards. It can be repeated safely.
-func migrateCovers(ctx context.Context, args []string) error {
-	if len(args) != 2 {
-		return errors.New("usage: biblisann migrate-covers <local|s3> <local|s3>")
+// migrateFileData copies all supported file data from one backend to the other. Currently the
+// only supported kind is covers. Unknown source data fails closed rather than being skipped.
+func migrateFileData(ctx context.Context, args []string, out io.Writer) error {
+	if len(args) != 2 || (args[0] != "local" && args[0] != "s3") || (args[1] != "local" && args[1] != "s3") || args[0] == args[1] {
+		return errors.New("usage: biblisann migrate-file-data <local|s3> <local|s3> (different source and destination)")
 	}
 	cfg, err := config.Load(config.Sources{}, config.Options{})
 	if err != nil {
@@ -226,6 +227,15 @@ func migrateCovers(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	if args[0] == "local" {
+		if err := storage.ValidateLocalFileData(cfg.DataDir); err != nil {
+			return err
+		}
+	} else {
+		if err := src.(*storage.S3).ValidateFileData(ctx); err != nil {
+			return err
+		}
+	}
 	dst, err := app.OpenStorage(ctx, cfg, args[1])
 	if err != nil {
 		return err
@@ -234,8 +244,8 @@ func migrateCovers(ctx context.Context, args []string) error {
 	if err != nil {
 		return fmt.Errorf("copied %d files before failing: %w", n, err)
 	}
-	_, _ = fmt.Fprintf(os.Stderr, "copied %d files from %s to %s\n", n, args[0], args[1])
-	return nil
+	_, err = fmt.Fprintf(out, "copied %d files from %s to %s (supported file data: covers)\n", n, args[0], args[1])
+	return err
 }
 
 func gcCmd(ctx context.Context, out io.Writer) error {

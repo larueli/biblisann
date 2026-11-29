@@ -8,6 +8,7 @@ import { useLibraries } from "../library/useLibraries";
 import { AccountSection } from "./Account";
 import { AdminCatalog } from "./AdminCatalog";
 import { AdminGroups } from "./AdminGroups";
+import { AdminJobs } from "./AdminJobs";
 import { AdminUsers } from "./AdminUsers";
 import { ChannelConfirm } from "./ChannelConfirm";
 import { Hardcover } from "./Hardcover";
@@ -366,6 +367,7 @@ export function SettingsPage() {
       {session.data?.user.is_admin && <AdminUsers />}
       {session.data?.user.is_admin && <AdminGroups />}
       {session.data?.user.is_admin && <AdminCatalog />}
+      {session.data?.user.is_admin && <AdminJobs />}
       {session.data?.user.is_admin && <Backup />}
     </main>
   );

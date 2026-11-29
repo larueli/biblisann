@@ -382,5 +382,25 @@
     "library": "Refresh metadata of unknown books",
     "book": "Refresh metadata",
     "started": "Started. It runs in the background."
+  },
+  "adminJobs": {
+    "title": "Background jobs",
+    "help": "Run scheduled work now. Jobs execute in the background; repeated starts in the same ten-minute window are combined. Maintenance includes garbage collection.",
+    "start": "Run now",
+    "unavailable": "Not configured",
+    "started": "Queued to run in the background.",
+    "names": {
+      "loan_reminders": "Loan reminders",
+      "maintenance": "Maintenance and garbage collection",
+      "hardcover_sync": "Hardcover ratings",
+      "hardcover_user_sync": "Hardcover user synchronization",
+      "metadata_refresh": "Metadata refresh for unknown books",
+      "cover_check": "Missing cover check and recovery"
+    },
+    "failedNotifications": "Failed notifications",
+    "retryWarning": "Retrying may send a duplicate to channels that already received this notification. At most 50 discarded jobs are shown.",
+    "noneFailed": "No discarded notifications.",
+    "notification": "Notification #{{id}}",
+    "retry": "Retry"
   }
 }

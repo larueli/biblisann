@@ -20,11 +20,11 @@ A commented starting point is in `deploy/compose/.env.example`.
 | `BIBLISANN_SHUTDOWN_TIMEOUT` | `20s` | no | Time allowed to finish in-flight requests on SIGTERM. |
 | `BIBLISANN_MIGRATE_ON_START` | `true` | no | Apply database migrations at start. |
 | `BIBLISANN_REGISTRATION` | `first-user` | no | `first-user`: only the very first account may register (it becomes the administrator). `open`: anyone. `closed`: nobody (administrators create accounts). |
-| `BIBLISANN_DATA_DIR` | `data` (`/data` in the image) | no | Root directory for persistent local application files. With `BIBLISANN_STORAGE_BACKEND=local`, covers and thumbnails are stored in its `covers` subdirectory. Use a writable, persistent directory or volume. Relative paths are resolved from the process working directory. |
+| `BIBLISANN_FILE_DATA_DIR` | `data` (`/data` in the image) | no | Root directory for persistent local file data, distinct from the PostgreSQL database. With `BIBLISANN_STORAGE_BACKEND=local`, covers and thumbnails are stored in its `covers` subdirectory. Use a writable, persistent directory or volume. Relative paths are resolved from the process working directory. `BIBLISANN_DATA_DIR` remains supported as a legacy fallback. |
 | `BIBLISANN_PROVIDERS` | `bnf,openlibrary` | no | Default metadata providers, in priority order. Libraries, users and single requests can override the list. |
 | `BIBLISANN_DISABLED_PROVIDERS` | empty | no | Providers disabled for everyone. Each lookup sends an ISBN to the provider: disable providers you do not want to leak to. |
 | `BIBLISANN_STATIC_PROVIDER_FILE` | none | no | JSON file `{"<isbn13>": {"title": "...", "authors": [...]}}` served by the `static` provider (add `static` to `BIBLISANN_PROVIDERS`). No network. |
-| `BIBLISANN_STORAGE_BACKEND` | `local` | no | `local` (covers under `BIBLISANN_DATA_DIR/covers`) or `s3`. |
+| `BIBLISANN_STORAGE_BACKEND` | `local` | no | File storage: `local` (currently covers under `BIBLISANN_FILE_DATA_DIR/covers`) or `s3`. PostgreSQL remains the database in either case. |
 | `BIBLISANN_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY`, `_PREFIX` | none | no | S3 location (endpoint is `host:port`, no scheme). The bucket must exist. |
 | `BIBLISANN_S3_SECRET_KEY` | none | yes (`_FILE`) | S3 secret key. `BIBLISANN_S3_USE_SSL` (default `true`). |
 | `BIBLISANN_SMTP_HOST`, `_PORT` (587), `_USERNAME`, `_FROM`, `_MODE` | none | no | Outgoing email. `_FROM` is required with a host. `_MODE`: `starttls` (default), `tls`, `none` (trusted local relay only). |
@@ -53,10 +53,14 @@ jobs and settings are stored in PostgreSQL. Imports also need a writable tempora
 (`TMPDIR` or the operating system default); those temporary files are not the cover store and may
 be removed after an import completes. With S3 storage, covers are kept in the configured bucket.
 
-`BIBLISANN_DATA_DIR` replaces `BIBLISANN_COVERS_DIR`. If you configured the old variable, set the
-new variable to the parent directory containing `covers` (or move the old directory into the new
-data directory as `covers`). Startup rejects the old setting so an upgrade cannot silently point
-at an empty store.
+The PostgreSQL connection pool needs at least three connections so background-job locks leave
+capacity for application work. If you override pgx pool settings in the database URL, set
+`pool_max_conns` to at least 3; startup rejects smaller values.
+
+`BIBLISANN_FILE_DATA_DIR` takes precedence over `BIBLISANN_DATA_DIR`, which remains a supported
+fallback for existing deployments and older container defaults. Both name the same parent directory;
+changing names does not move files. The still older `BIBLISANN_COVERS_DIR` is rejected: set the new
+variable to the parent directory containing `covers`, or move the old directory there as `covers`.
 
 ## Endpoints for operators
 

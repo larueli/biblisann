@@ -96,7 +96,21 @@ SELECT DISTINCT library_id FROM instances WHERE edition_id = $1 AND deleted_at I
 
 -- name: CoversForFileCheck :many
 -- Covers old enough that their files must exist, with the number of editions that show them.
-SELECT c.id, c.sha256, (SELECT count(*) FROM editions e WHERE e.cover_id = c.id)::bigint AS editions
-FROM covers c
+SELECT c.id, c.sha256, count(e.id)::bigint AS editions
+FROM covers c LEFT JOIN editions e ON e.cover_id = c.id
 WHERE c.created_at < now() - make_interval(hours => $1::int)
+GROUP BY c.id
 ORDER BY c.created_at;
+
+-- name: CoverRecoveryCandidates :many
+-- Only an edition with a provider-attributed cover and an ISBN can suggest a source.
+-- Rank candidates for the whole batch in one pass, rather than scanning editions once per cover.
+SELECT cover_id, id, isbn13, provenance FROM (
+    SELECT e.cover_id, e.id, e.isbn13, e.provenance,
+           row_number() OVER (PARTITION BY e.cover_id ORDER BY e.id) AS candidate_rank
+    FROM editions e
+    WHERE e.cover_id = ANY(sqlc.arg(cover_ids)::uuid[])
+      AND e.isbn13 IS NOT NULL AND NOT e.sync_excluded AND e.provenance ? 'cover'
+) candidates
+WHERE candidate_rank <= 5
+ORDER BY cover_id, id;

@@ -382,5 +382,25 @@
     "library": "Actualiser les métadonnées des livres inconnus",
     "book": "Actualiser les métadonnées",
     "started": "Lancée. Elle tourne en arrière-plan."
+  },
+  "adminJobs": {
+    "title": "Tâches en arrière-plan",
+    "help": "Lancer une tâche planifiée maintenant. Les demandes répétées dans une même fenêtre de dix minutes sont regroupées. La maintenance comprend le nettoyage des données.",
+    "start": "Lancer",
+    "unavailable": "Non configurée",
+    "started": "Mise en attente pour exécution en arrière-plan.",
+    "names": {
+      "loan_reminders": "Rappels de prêts",
+      "maintenance": "Maintenance et nettoyage",
+      "hardcover_sync": "Notes Hardcover",
+      "hardcover_user_sync": "Synchronisation des comptes Hardcover",
+      "metadata_refresh": "Actualisation des métadonnées inconnues",
+      "cover_check": "Vérification et récupération des couvertures manquantes"
+    },
+    "failedNotifications": "Notifications échouées",
+    "retryWarning": "Une relance peut envoyer un doublon aux canaux ayant déjà reçu cette notification. Au plus 50 tâches abandonnées sont affichées.",
+    "noneFailed": "Aucune notification abandonnée.",
+    "notification": "Notification n° {{id}}",
+    "retry": "Relancer"
   }
 }

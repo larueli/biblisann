@@ -2,6 +2,7 @@ package jobs_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"sync"
@@ -17,6 +18,52 @@ import (
 	"github.com/larueli/biblisann/internal/loans"
 	"github.com/larueli/biblisann/internal/notify"
 )
+
+func TestManualPeriodicJobs(t *testing.T) {
+	ctx := context.Background()
+	pool := dbtest.Pool(t)
+	if err := jobs.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	client, err := jobs.New(pool, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), nil, nil, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := auth.NewService(pool, auth.RegistrationOpen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := a.Register(ctx, "admin@example.org", "tulips in the garden", "Admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin := authz.With(ctx, &authz.Principal{UserID: u.ID, IsAdmin: true, Via: "session"})
+	regular := authz.With(ctx, &authz.Principal{Via: "session"})
+	if _, err := client.PeriodicJobs(regular); !errors.Is(err, authz.ErrNotFound) {
+		t.Fatalf("regular list: %v", err)
+	}
+	if err := client.EnqueuePeriodic(regular, "maintenance", "test-key-0001"); !errors.Is(err, authz.ErrNotFound) {
+		t.Fatalf("regular run: %v", err)
+	}
+	if err := client.EnqueuePeriodic(admin, "notify", "test-key-0001"); !errors.Is(err, jobs.ErrUnknownPeriodic) {
+		t.Fatalf("notification: %v", err)
+	}
+	if err := client.EnqueuePeriodic(admin, "hardcover_sync", "test-key-0001"); !errors.Is(err, jobs.ErrUnknownPeriodic) {
+		t.Fatalf("unavailable: %v", err)
+	}
+	for i := 0; i < 2; i++ {
+		if err := client.EnqueuePeriodic(admin, "maintenance", "test-key-0001"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := client.EnqueuePeriodic(admin, "loan_reminders", "test-key-0001"); !errors.Is(err, jobs.ErrIdempotencyConflict) {
+		t.Fatalf("key conflict: %v", err)
+	}
+	var count int
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM river_job WHERE kind = 'maintenance'").Scan(&count); err != nil || count != 1 {
+		t.Fatalf("duplicate jobs: %d, %v", count, err)
+	}
+}
 
 func TestClassify(t *testing.T) {
 	today := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)

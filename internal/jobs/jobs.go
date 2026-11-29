@@ -4,6 +4,7 @@ package jobs
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -16,9 +17,11 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/riverqueue/river/rivermigrate"
+	"github.com/riverqueue/river/rivertype"
 
 	"github.com/larueli/biblisann/internal/authz"
 	"github.com/larueli/biblisann/internal/catalog"
+	"github.com/larueli/biblisann/internal/db"
 	dbsqlc "github.com/larueli/biblisann/internal/db/sqlc"
 	"github.com/larueli/biblisann/internal/i18n"
 	"github.com/larueli/biblisann/internal/library"
@@ -140,17 +143,23 @@ func Classify(today, due time.Time) (Reminder, bool) {
 
 // Client wraps the River client.
 type Client struct {
-	c *river.Client[pgx.Tx]
+	c         *river.Client[pgx.Tx]
+	pool      *pgxpool.Pool
+	available map[string]bool
+	gate      *gateRef
 }
+
+type gateRef struct{ gate *db.AdvisoryGate }
 
 // New builds the client with its workers and periodic jobs. Call Start to begin processing.
 func New(pool *pgxpool.Pool, d *notify.Dispatcher, log *slog.Logger, purge func(context.Context) error, hc Syncer, us UserSyncer, mr MetadataRefresher, coverCheck func(context.Context) error) (*Client, error) {
 	workers := river.NewWorkers()
+	gate := &gateRef{gate: db.NewAdvisoryGate(pool)}
 	q := dbsqlc.New(pool)
 	access := library.NewService(pool)
-	river.AddWorker(workers, &reminderWorker{pool: pool, q: q, access: access})
+	river.AddWorker(workers, &reminderWorker{pool: pool, gate: gate, q: q, access: access})
 	river.AddWorker(workers, &notifyWorker{d: d, q: q, access: access})
-	river.AddWorker(workers, &maintenanceWorker{purge: purge, q: q})
+	river.AddWorker(workers, &maintenanceWorker{pool: pool, gate: gate, purge: purge, q: q})
 	periodic := []*river.PeriodicJob{
 		river.NewPeriodicJob(river.PeriodicInterval(time.Hour), func() (river.JobArgs, *river.InsertOpts) {
 			return ReminderArgs{}, nil
@@ -160,7 +169,7 @@ func New(pool *pgxpool.Pool, d *notify.Dispatcher, log *slog.Logger, purge func(
 		}, nil),
 	}
 	if hc != nil {
-		river.AddWorker(workers, &hardcoverWorker{s: hc, log: log})
+		river.AddWorker(workers, &hardcoverWorker{pool: pool, gate: gate, s: hc, log: log})
 		// Unique: a long run is never doubled by the next tick.
 		periodic = append(periodic, river.NewPeriodicJob(river.PeriodicInterval(10*time.Minute), func() (river.JobArgs, *river.InsertOpts) {
 			return HardcoverArgs{}, &river.InsertOpts{UniqueOpts: river.UniqueOpts{ByArgs: true, ByPeriod: 9 * time.Minute}}
@@ -173,14 +182,14 @@ func New(pool *pgxpool.Pool, d *notify.Dispatcher, log *slog.Logger, purge func(
 		}, &river.PeriodicJobOpts{RunOnStart: true}))
 	}
 	if mr != nil {
-		river.AddWorker(workers, &metadataRefreshWorker{r: mr, log: log})
+		river.AddWorker(workers, &metadataRefreshWorker{pool: pool, gate: gate, r: mr, log: log})
 		// Weekly: books no provider knew get another chance (a provider may have learned them since).
 		periodic = append(periodic, river.NewPeriodicJob(river.PeriodicInterval(7*24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
 			return MetadataRefreshArgs{}, &river.InsertOpts{UniqueOpts: river.UniqueOpts{ByArgs: true, ByPeriod: 6 * 24 * time.Hour}}
 		}, nil))
 	}
 	if coverCheck != nil {
-		river.AddWorker(workers, &coverCheckWorker{check: coverCheck})
+		river.AddWorker(workers, &coverCheckWorker{pool: pool, gate: gate, check: coverCheck})
 		// Weekly: a missing file is not urgent, but it should not stay unnoticed.
 		periodic = append(periodic, river.NewPeriodicJob(river.PeriodicInterval(7*24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
 			return CoverCheckArgs{}, &river.InsertOpts{UniqueOpts: river.UniqueOpts{ByArgs: true, ByPeriod: 6 * 24 * time.Hour}}
@@ -195,14 +204,202 @@ func New(pool *pgxpool.Pool, d *notify.Dispatcher, log *slog.Logger, purge func(
 	if err != nil {
 		return nil, fmt.Errorf("jobs: client: %w", err)
 	}
-	return &Client{c: c}, nil
+	return &Client{c: c, pool: pool, gate: gate, available: map[string]bool{
+		ReminderArgs{}.Kind(): true, MaintenanceArgs{}.Kind(): true,
+		HardcoverArgs{}.Kind(): hc != nil, UserSyncArgs{}.Kind(): us != nil,
+		MetadataRefreshArgs{}.Kind(): mr != nil, CoverCheckArgs{}.Kind(): coverCheck != nil,
+	}}, nil
 }
+
+// SetAdvisoryGate shares lock capacity with other services; call before Start.
+func (c *Client) SetAdvisoryGate(gate *db.AdvisoryGate) { c.gate.gate = gate }
 
 // Start begins processing in the background.
 func (c *Client) Start(ctx context.Context) error { return c.c.Start(ctx) }
 
 // Stop waits for running jobs to finish (bounded by ctx).
 func (c *Client) Stop(ctx context.Context) error { return c.c.Stop(ctx) }
+
+// Periodic describes a scheduled job that an instance administrator can start.
+type Periodic struct {
+	Kind      string
+	Available bool
+}
+
+// ErrUnknownPeriodic means the job is not available for manual execution.
+var ErrUnknownPeriodic = errors.New("jobs: unknown or unavailable periodic job")
+
+// ErrIdempotencyConflict means the same key was used for a different request.
+var ErrIdempotencyConflict = errors.New("jobs: idempotency key reused with a different request")
+
+// FailedNotification identifies a discarded notification without exposing its contents.
+type FailedNotification struct {
+	ID          int64
+	AttemptedAt *time.Time
+}
+
+// FailedNotifications lists at most 50 discarded notification deliveries.
+func (c *Client) FailedNotifications(ctx context.Context) ([]FailedNotification, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	rows, err := c.c.JobList(ctx, river.NewJobListParams().Kinds(NotifyArgs{}.Kind()).States(rivertype.JobStateDiscarded).First(50))
+	if err != nil {
+		return nil, fmt.Errorf("jobs: list failed notifications: %w", err)
+	}
+	out := make([]FailedNotification, 0, len(rows.Jobs))
+	for _, row := range rows.Jobs {
+		out = append(out, FailedNotification{ID: row.ID, AttemptedAt: row.AttemptedAt})
+	}
+	return out, nil
+}
+
+// RetryNotification retries one discarded notification; completed and other job kinds are rejected.
+func (c *Client) RetryNotification(ctx context.Context, id int64, key string) error {
+	if err := requireAdmin(ctx); err != nil {
+		return err
+	}
+	if id <= 0 || len(key) < 8 || len(key) > 128 {
+		return ErrUnknownPeriodic
+	}
+	p, err := authz.From(ctx)
+	if err != nil {
+		return err
+	}
+	tx, err := c.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("jobs: begin retry: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext($1))", p.UserID.String()+key); err != nil {
+		return fmt.Errorf("jobs: lock idempotency key: %w", err)
+	}
+	q := dbsqlc.New(tx)
+	hash := sha256.Sum256([]byte(fmt.Sprintf("admin-retry-notification|%d", id)))
+	prev, err := q.GetIdempotency(ctx, dbsqlc.GetIdempotencyParams{UserID: p.UserID, Key: key})
+	if err == nil {
+		if string(prev.RequestHash) != string(hash[:]) {
+			return ErrIdempotencyConflict
+		}
+		return nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("jobs: lookup idempotency: %w", err)
+	}
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", fmt.Sprintf("biblisann.notification.retry.%d", id)); err != nil {
+		return fmt.Errorf("jobs: lock retry: %w", err)
+	}
+	job, err := c.c.JobGetTx(ctx, tx, id)
+	if errors.Is(err, rivertype.ErrNotFound) {
+		return ErrUnknownPeriodic
+	}
+	if err != nil {
+		return fmt.Errorf("jobs: get notification: %w", err)
+	}
+	if job.Kind != (NotifyArgs{}).Kind() || job.State != rivertype.JobStateDiscarded {
+		return ErrUnknownPeriodic
+	}
+	if _, err := c.c.JobRetryTx(ctx, tx, id); err != nil {
+		return fmt.Errorf("jobs: retry notification: %w", err)
+	}
+	if err := q.PutIdempotency(ctx, dbsqlc.PutIdempotencyParams{UserID: p.UserID, Key: key, RequestHash: hash[:], ResponseStatus: 202, ResponseBody: []byte(`{}`)}); err != nil {
+		return fmt.Errorf("jobs: record idempotency: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("jobs: commit retry: %w", err)
+	}
+	return nil
+}
+
+func requireAdmin(ctx context.Context) error {
+	p, err := authz.From(ctx)
+	if err != nil {
+		return err
+	}
+	if !p.IsAdmin || p.Via != "session" {
+		return authz.ErrNotFound
+	}
+	return nil
+}
+
+// PeriodicJobs lists the supported periodic jobs and whether their workers are configured.
+func (c *Client) PeriodicJobs(ctx context.Context) ([]Periodic, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	kinds := []string{ReminderArgs{}.Kind(), MaintenanceArgs{}.Kind(), HardcoverArgs{}.Kind(), UserSyncArgs{}.Kind(), MetadataRefreshArgs{}.Kind(), CoverCheckArgs{}.Kind()}
+	out := make([]Periodic, 0, len(kinds))
+	for _, kind := range kinds {
+		out = append(out, Periodic{Kind: kind, Available: c.available[kind]})
+	}
+	return out, nil
+}
+
+// EnqueuePeriodic starts a supported periodic job. An identical request within ten minutes is
+// coalesced. Jobs with per-event arguments such as notifications cannot be created this way.
+func (c *Client) EnqueuePeriodic(ctx context.Context, kind, key string) error {
+	if err := requireAdmin(ctx); err != nil {
+		return err
+	}
+	if !c.available[kind] {
+		return ErrUnknownPeriodic
+	}
+	if len(key) < 8 || len(key) > 128 {
+		return errors.New("jobs: invalid idempotency key")
+	}
+	var a river.JobArgs
+	switch kind {
+	case (ReminderArgs{}).Kind():
+		a = ReminderArgs{}
+	case (MaintenanceArgs{}).Kind():
+		a = MaintenanceArgs{}
+	case (HardcoverArgs{}).Kind():
+		a = HardcoverArgs{}
+	case (UserSyncArgs{}).Kind():
+		a = UserSyncArgs{}
+	case (MetadataRefreshArgs{}).Kind():
+		a = MetadataRefreshArgs{}
+	case (CoverCheckArgs{}).Kind():
+		a = CoverCheckArgs{}
+	default:
+		return ErrUnknownPeriodic
+	}
+	p, err := authz.From(ctx)
+	if err != nil {
+		return err
+	}
+	tx, err := c.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("jobs: begin enqueue: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext($1))", p.UserID.String()+key); err != nil {
+		return fmt.Errorf("jobs: lock idempotency key: %w", err)
+	}
+	q := dbsqlc.New(tx)
+	hash := sha256.Sum256([]byte("admin-job|" + kind))
+	prev, err := q.GetIdempotency(ctx, dbsqlc.GetIdempotencyParams{UserID: p.UserID, Key: key})
+	if err == nil {
+		if string(prev.RequestHash) != string(hash[:]) {
+			return ErrIdempotencyConflict
+		}
+		return nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("jobs: lookup idempotency: %w", err)
+	}
+	_, err = c.c.InsertTx(ctx, tx, a, &river.InsertOpts{UniqueOpts: river.UniqueOpts{ByArgs: true, ByPeriod: 10 * time.Minute}})
+	if err != nil {
+		return fmt.Errorf("jobs: enqueue periodic job: %w", err)
+	}
+	if err := q.PutIdempotency(ctx, dbsqlc.PutIdempotencyParams{UserID: p.UserID, Key: key, RequestHash: hash[:], ResponseStatus: 202, ResponseBody: []byte(`{}`)}); err != nil {
+		return fmt.Errorf("jobs: record idempotency: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("jobs: commit enqueue: %w", err)
+	}
+	return nil
+}
 
 // EnqueueMetadataRefresh starts a metadata refresh in the background (administrator action). The
 // same request twice within ten minutes is one job.
@@ -271,29 +468,34 @@ func reminderAllowed(ctx context.Context, q *dbsqlc.Queries, access *library.Ser
 
 type maintenanceWorker struct {
 	river.WorkerDefaults[MaintenanceArgs]
+	pool  *pgxpool.Pool
+	gate  *gateRef
 	purge func(context.Context) error
 	q     *dbsqlc.Queries
 }
 
 func (w *maintenanceWorker) Work(ctx context.Context, _ *river.Job[MaintenanceArgs]) error {
-	if w.purge != nil {
-		if err := w.purge(ctx); err != nil {
-			return err
+	return runExclusive(ctx, w.pool, w.gate.gate, MaintenanceArgs{}.Kind(), func(runCtx context.Context) error {
+		if w.purge != nil {
+			if err := w.purge(runCtx); err != nil {
+				return err
+			}
 		}
-	}
-	_, err := w.q.DeleteOldIdempotency(ctx)
-	return err
+		_, err := w.q.DeleteOldIdempotency(runCtx)
+		return err
+	})
 }
 
 type reminderWorker struct {
 	river.WorkerDefaults[ReminderArgs]
 	pool   *pgxpool.Pool
+	gate   *gateRef
 	q      *dbsqlc.Queries
 	access *library.Service
 }
 
 func (w *reminderWorker) Work(ctx context.Context, _ *river.Job[ReminderArgs]) error {
-	return w.Run(ctx, time.Now())
+	return runExclusive(ctx, w.pool, w.gate.gate, ReminderArgs{}.Kind(), func(runCtx context.Context) error { return w.Run(runCtx, time.Now()) })
 }
 
 // Run enqueues reminders for loans due by tomorrow. Marking and enqueueing share a transaction,
@@ -363,26 +565,30 @@ func Compose(l dbsqlc.OpenLoansDueByRow, r Reminder) NotifyArgs {
 
 type hardcoverWorker struct {
 	river.WorkerDefaults[HardcoverArgs]
-	s   Syncer
-	log *slog.Logger
+	pool *pgxpool.Pool
+	gate *gateRef
+	s    Syncer
+	log  *slog.Logger
 }
 
 // Timeout: a run makes up to 50 requests spaced by the rate limit.
 func (w *hardcoverWorker) Timeout(*river.Job[HardcoverArgs]) time.Duration { return 10 * time.Minute }
 
 func (w *hardcoverWorker) Work(ctx context.Context, _ *river.Job[HardcoverArgs]) error {
-	n, after, err := w.s.Sync(ctx, 50)
-	if err != nil {
-		return err // River retries with backoff
-	}
-	if n > 0 {
-		w.log.InfoContext(ctx, "hardcover ratings refreshed", "works", n)
-	}
-	if after > 0 {
-		w.log.WarnContext(ctx, "hardcover asked to slow down", "retry_after", after.String())
-		return river.JobSnooze(after)
-	}
-	return nil
+	return runExclusive(ctx, w.pool, w.gate.gate, HardcoverArgs{}.Kind(), func(runCtx context.Context) error {
+		n, after, err := w.s.Sync(runCtx, 50)
+		if err != nil {
+			return err // River retries with backoff
+		}
+		if n > 0 {
+			w.log.InfoContext(ctx, "hardcover ratings refreshed", "works", n)
+		}
+		if after > 0 {
+			w.log.WarnContext(ctx, "hardcover asked to slow down", "retry_after", after.String())
+			return river.JobSnooze(after)
+		}
+		return nil
+	})
 }
 
 type userSyncWorker struct {
@@ -410,8 +616,10 @@ func (w *userSyncWorker) Work(ctx context.Context, _ *river.Job[UserSyncArgs]) e
 
 type metadataRefreshWorker struct {
 	river.WorkerDefaults[MetadataRefreshArgs]
-	r   MetadataRefresher
-	log *slog.Logger
+	pool *pgxpool.Pool
+	gate *gateRef
+	r    MetadataRefresher
+	log  *slog.Logger
 }
 
 func (w *metadataRefreshWorker) Timeout(*river.Job[MetadataRefreshArgs]) time.Duration {
@@ -421,22 +629,36 @@ func (w *metadataRefreshWorker) Timeout(*river.Job[MetadataRefreshArgs]) time.Du
 // Work refreshes up to a bounded number of editions, one lookup per second, so providers are not
 // hammered; what is left waits for the next run.
 func (w *metadataRefreshWorker) Work(ctx context.Context, job *river.Job[MetadataRefreshArgs]) error {
-	a := job.Args
-	rep, err := w.r.RefreshBatch(ctx, catalog.RefreshScope{LibraryID: a.LibraryID, IncludeKnown: a.IncludeKnown, IgnoreWait: a.IgnoreWait, Limit: 500}, time.Second)
-	if err != nil {
-		return err
-	}
-	w.log.InfoContext(ctx, "metadata refresh", "checked", rep.Checked, "updated", rep.Updated, "not_found", rep.NotFound, "providers_unavailable", rep.Stopped)
-	return nil
+	return runExclusive(ctx, w.pool, w.gate.gate, MetadataRefreshArgs{}.Kind(), func(runCtx context.Context) error {
+		a := job.Args
+		rep, err := w.r.RefreshBatch(runCtx, catalog.RefreshScope{LibraryID: a.LibraryID, IncludeKnown: a.IncludeKnown, IgnoreWait: a.IgnoreWait, Limit: 500}, time.Second)
+		if err != nil {
+			return err
+		}
+		w.log.InfoContext(ctx, "metadata refresh", "checked", rep.Checked, "updated", rep.Updated, "not_found", rep.NotFound, "providers_unavailable", rep.Stopped)
+		return nil
+	})
 }
 
 type coverCheckWorker struct {
 	river.WorkerDefaults[CoverCheckArgs]
+	pool  *pgxpool.Pool
+	gate  *gateRef
 	check func(context.Context) error
 }
 
 func (w *coverCheckWorker) Timeout(*river.Job[CoverCheckArgs]) time.Duration { return 15 * time.Minute }
 
 func (w *coverCheckWorker) Work(ctx context.Context, _ *river.Job[CoverCheckArgs]) error {
-	return w.check(ctx)
+	return runExclusive(ctx, w.pool, w.gate.gate, CoverCheckArgs{}.Kind(), func(runCtx context.Context) error { return w.check(runCtx) })
+}
+
+// runExclusive prevents a scheduled and manual run from overlapping across replicas.
+// Snoozing keeps the queued run available after the current run completes.
+func runExclusive(ctx context.Context, pool *pgxpool.Pool, gate *db.AdvisoryGate, kind string, fn func(context.Context) error) error {
+	err := db.WithAdvisoryLock(ctx, pool, gate, "biblisann.job."+kind, fn)
+	if errors.Is(err, db.ErrAdvisoryBusy) {
+		return river.JobSnooze(time.Minute)
+	}
+	return err
 }

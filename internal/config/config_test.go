@@ -39,6 +39,25 @@ func TestDefaults(t *testing.T) {
 	}
 }
 
+func TestFileDataDirCompatibility(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		vars map[string]string
+		want string
+	}{
+		{"new name", map[string]string{"BIBLISANN_FILE_DATA_DIR": "/path/to/new"}, "/path/to/new"},
+		{"legacy name", map[string]string{"BIBLISANN_DATA_DIR": "/path/to/old"}, "/path/to/old"},
+		{"new overrides legacy", map[string]string{"BIBLISANN_DATA_DIR": "/path/to/old", "BIBLISANN_FILE_DATA_DIR": "/path/to/new"}, "/path/to/new"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, err := Load(env(tc.vars), Options{})
+			if err != nil || cfg.DataDir != tc.want {
+				t.Fatalf("directory %q, error %v", cfg.DataDir, err)
+			}
+		})
+	}
+}
+
 func TestDatabaseRequired(t *testing.T) {
 	if _, err := Load(env(nil), Options{RequireDatabase: true}); err == nil {
 		t.Fatal("expected an error when DATABASE_URL is missing")
@@ -119,6 +138,7 @@ func TestInvalidValues(t *testing.T) {
 		{"bad bool", "BIBLISANN_MIGRATE_ON_START", "maybe"},
 		{"bad proxy", "BIBLISANN_TRUSTED_PROXIES", "10.0.0.0/8, nope"},
 		{"empty data directory", "BIBLISANN_DATA_DIR", ""},
+		{"empty file data directory", "BIBLISANN_FILE_DATA_DIR", ""},
 		{"old cover directory", "BIBLISANN_COVERS_DIR", "/path/to/covers"},
 	}
 	for _, tt := range tests {

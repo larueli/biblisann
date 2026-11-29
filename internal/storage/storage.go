@@ -1,8 +1,9 @@
-// Package storage stores cover files behind an interface so a local directory can be replaced
-// by an S3-compatible bucket without touching callers.
+// Package storage stores application file data behind an interface so a local directory can be
+// replaced by an S3-compatible bucket without touching callers. The only supported files are covers.
 package storage
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 )
 
 // ErrNotFound is returned when a key does not exist.
@@ -122,9 +124,38 @@ func (l *Local) List(_ context.Context) ([]string, error) {
 	return out, err
 }
 
-// Copy copies every blob of src into dst. It returns the number of blobs copied. Blobs already
-// present in dst are overwritten with identical content (content-addressed), so the operation can
-// be repeated after an interruption.
+// ValidateLocalFileData refuses to omit files in unknown locations during file-data migration.
+// Covers are currently the only supported file-data kind. Unknown data requires explicit migration
+// support before an operator can move it. Empty directories do not contain file data.
+func ValidateLocalFileData(dataDir string) error {
+	dataDir = filepath.Clean(dataDir)
+	return filepath.WalkDir(dataDir, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return fmt.Errorf("storage: inspect local file data: %w", walkErr)
+		}
+		if entry.Type()&os.ModeSymlink != 0 {
+			return errors.New("storage: local file data contains a symbolic link; migration refused")
+		}
+		if path == dataDir {
+			return nil
+		}
+		rel, err := filepath.Rel(dataDir, path)
+		if err != nil {
+			return fmt.Errorf("storage: inspect local file data: %w", err)
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		parts := strings.Split(filepath.ToSlash(rel), "/")
+		if len(parts) != 3 || parts[0] != "covers" || !keyRe.MatchString(parts[2]) || parts[1] != parts[2][:2] || !entry.Type().IsRegular() {
+			return errors.New("storage: local file data contains an unsupported file; migration refused")
+		}
+		return nil
+	})
+}
+
+// Copy copies every blob of src into dst. Already-present identical blobs are left alone, and a
+// conflicting destination fails closed. The operation can be repeated after an interruption.
 func Copy(ctx context.Context, src Store, dst Store) (int, error) {
 	l, ok := src.(Lister)
 	if !ok {
@@ -139,10 +170,28 @@ func Copy(ctx context.Context, src Store, dst Store) (int, error) {
 		if err != nil {
 			return i, fmt.Errorf("storage: read %s: %w", k, err)
 		}
-		data, err := io.ReadAll(io.LimitReader(rc, 32<<20))
+		data, err := io.ReadAll(io.LimitReader(rc, (32<<20)+1))
 		_ = rc.Close()
 		if err != nil {
 			return i, err
+		}
+		if len(data) > 32<<20 {
+			return i, errors.New("storage: file exceeds migration size limit")
+		}
+		existing, err := dst.Open(ctx, k)
+		if err == nil {
+			current, readErr := io.ReadAll(io.LimitReader(existing, (32<<20)+1))
+			_ = existing.Close()
+			if readErr != nil {
+				return i, fmt.Errorf("storage: read existing destination: %w", readErr)
+			}
+			if !bytes.Equal(current, data) {
+				return i, errors.New("storage: destination file differs; migration refused")
+			}
+			continue
+		}
+		if !errors.Is(err, ErrNotFound) {
+			return i, fmt.Errorf("storage: inspect destination: %w", err)
 		}
 		if err := dst.Put(ctx, k, data); err != nil {
 			return i, err

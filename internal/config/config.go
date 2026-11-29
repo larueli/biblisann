@@ -116,7 +116,7 @@ func Load(src Sources, opts Options) (Config, error) {
 		ShutdownTimeout:      r.duration("SHUTDOWN_TIMEOUT", 20*time.Second),
 		MigrateOnStart:       r.boolean("MIGRATE_ON_START", true),
 		Registration:         r.oneOf("REGISTRATION", "first-user", "first-user", "open", "closed"),
-		DataDir:              r.str("DATA_DIR", "data"),
+		DataDir:              r.fileDataDir(),
 		Providers:            r.list("PROVIDERS", []string{"bnf", "openlibrary"}),
 		DisabledProviders:    r.list("DISABLED_PROVIDERS", nil),
 		StaticProviderFile:   r.str("STATIC_PROVIDER_FILE", ""),
@@ -152,10 +152,10 @@ func Load(src Sources, opts Options) (Config, error) {
 		VAPIDSubject:         r.str("VAPID_SUBJECT", ""),
 	}
 	if _, ok := r.lookup("COVERS_DIR", false); ok {
-		r.fail("%sCOVERS_DIR was replaced by %sDATA_DIR; set it to the parent directory containing covers", prefix, prefix)
+		r.fail("%sCOVERS_DIR was replaced by %sFILE_DATA_DIR; set it to the parent directory containing covers", prefix, prefix)
 	}
 	if c.DataDir == "" {
-		r.fail("%sDATA_DIR must not be empty", prefix)
+		r.fail("%sFILE_DATA_DIR (or legacy %sDATA_DIR) must not be empty", prefix, prefix)
 	}
 	if v, ok := r.lookup("DATABASE_URL", true); ok {
 		c.DatabaseURL = Secret(v)
@@ -238,6 +238,13 @@ func (r *reader) str(name, def string) string {
 		return strings.TrimSpace(v)
 	}
 	return def
+}
+
+// fileDataDir keeps the older name usable, including the default baked into older images.
+// The explicit new name takes precedence so it can override those defaults.
+func (r *reader) fileDataDir() string {
+	old := r.str("DATA_DIR", "data")
+	return r.str("FILE_DATA_DIR", old)
 }
 
 func (r *reader) oneOf(name, def string, allowed ...string) string {

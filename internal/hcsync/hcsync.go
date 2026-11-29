@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/larueli/biblisann/internal/authz"
+	"github.com/larueli/biblisann/internal/db"
 	dbsqlc "github.com/larueli/biblisann/internal/db/sqlc"
 	"github.com/larueli/biblisann/internal/hardcover"
 	"github.com/larueli/biblisann/internal/reading"
@@ -39,8 +40,9 @@ type RemoteFactory func(token string) Remote
 
 // Errors.
 var (
-	ErrDisabled = errors.New("hardcover sync needs BIBLISANN_SECRET_KEY to store tokens")
-	ErrMode     = errors.New("mode must be pull, push or both")
+	ErrDisabled       = errors.New("hardcover sync needs BIBLISANN_SECRET_KEY to store tokens")
+	ErrMode           = errors.New("mode must be pull, push or both")
+	ErrSyncInProgress = errors.New("hardcover sync is already running for this user")
 )
 
 const (
@@ -54,6 +56,7 @@ const (
 // Service runs the synchronization.
 type Service struct {
 	pool    *pgxpool.Pool
+	gate    *db.AdvisoryGate
 	q       *dbsqlc.Queries
 	key     []byte
 	remote  RemoteFactory
@@ -68,7 +71,7 @@ type Service struct {
 
 // New creates the service. key is the 32-byte instance key; without it Hardcover sync is off.
 func New(pool *pgxpool.Pool, key []byte, f RemoteFactory, r *reading.Service) *Service {
-	return &Service{pool: pool, q: dbsqlc.New(pool), key: key, remote: f, reading: r, Interval: 1200 * time.Millisecond, Budget: 40,
+	return &Service{pool: pool, gate: db.NewAdvisoryGate(pool), q: dbsqlc.New(pool), key: key, remote: f, reading: r, Interval: 1200 * time.Millisecond, Budget: 40,
 		Sleep: func(ctx context.Context, d time.Duration) error {
 			t := time.NewTimer(d)
 			defer t.Stop()
@@ -80,6 +83,9 @@ func New(pool *pgxpool.Pool, key []byte, f RemoteFactory, r *reading.Service) *S
 			}
 		}, now: time.Now}
 }
+
+// SetAdvisoryGate shares the database lock capacity; call before starting jobs or requests.
+func (s *Service) SetAdvisoryGate(gate *db.AdvisoryGate) { s.gate = gate }
 
 // Available reports whether tokens can be stored.
 func (s *Service) Available() bool { return len(s.key) == secretbox.KeySize }
@@ -200,9 +206,29 @@ func (r *runner) call() (bool, error) {
 
 // SyncUser runs one budgeted synchronization for a user and schedules the next one.
 func (s *Service) SyncUser(ctx context.Context, userID uuid.UUID) (Result, error) {
+	return s.syncLocked(ctx, userID, false)
+}
+
+func (s *Service) syncLocked(ctx context.Context, userID uuid.UUID, dueOnly bool) (Result, error) {
+	var result Result
+	err := db.WithAdvisoryLock(ctx, s.pool, s.gate, "biblisann.hardcover.user."+userID.String(), func(runCtx context.Context) error {
+		var err error
+		result, err = s.syncUser(runCtx, userID, dueOnly)
+		return err
+	})
+	if errors.Is(err, db.ErrAdvisoryBusy) {
+		return Result{}, ErrSyncInProgress
+	}
+	return result, err
+}
+
+func (s *Service) syncUser(ctx context.Context, userID uuid.UUID, dueOnly bool) (Result, error) {
 	link, err := s.q.GetHardcoverLink(ctx, userID)
 	if err != nil {
 		return Result{}, err
+	}
+	if dueOnly && link.NextSyncAt.After(s.now()) {
+		return Result{}, nil
 	}
 	res, err := s.run(ctx, userID, link)
 	next, msg := s.now().Add(fullSyncEvery), ""
@@ -438,7 +464,7 @@ func (s *Service) DueUsers(ctx context.Context, limit int) ([]uuid.UUID, error) 
 
 // SyncUserForJob runs SyncUser and ignores the outcome that is already recorded on the link.
 func (s *Service) SyncUserForJob(ctx context.Context, userID uuid.UUID) error {
-	_, err := s.SyncUser(ctx, userID)
+	_, err := s.syncLocked(ctx, userID, true)
 	if errors.Is(err, hardcover.ErrUnauthorized) {
 		return nil // the link shows "link your account again"
 	}

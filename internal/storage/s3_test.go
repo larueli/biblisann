@@ -67,6 +67,19 @@ func TestS3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := s.ValidateFileData(ctx); err != nil {
+		t.Fatal(err)
+	}
+	unknown := s.prefix + "/other-file"
+	if _, err := s.c.PutObject(ctx, s.bucket, unknown, strings.NewReader("x"), 1, minio.PutObjectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ValidateFileData(ctx); err == nil {
+		t.Fatal("unsupported object accepted")
+	}
+	if err := s.c.RemoveObject(ctx, s.bucket, unknown, minio.RemoveObjectOptions{}); err != nil {
+		t.Fatal(err)
+	}
 	key := strings.Repeat("cd", 32)
 	if _, err := s.Open(ctx, key); !errors.Is(err, ErrNotFound) {
 		t.Errorf("missing key: %v", err)

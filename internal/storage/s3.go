@@ -124,3 +124,21 @@ func (s *S3) List(ctx context.Context) ([]string, error) {
 	}
 	return out, nil
 }
+
+// ValidateFileData refuses unknown objects rather than silently skipping them when migrating.
+// Configure a dedicated bucket or prefix if unrelated objects share the bucket.
+func (s *S3) ValidateFileData(ctx context.Context) error {
+	prefix := ""
+	if s.prefix != "" {
+		prefix = s.prefix + "/"
+	}
+	for o := range s.c.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: prefix, Recursive: true}) {
+		if o.Err != nil {
+			return fmt.Errorf("storage: s3 list for migration: %w", o.Err)
+		}
+		if !keyRe.MatchString(strings.TrimPrefix(o.Key, prefix)) {
+			return errors.New("storage: s3 prefix contains an unsupported object; migration refused; use a dedicated prefix")
+		}
+	}
+	return nil
+}

@@ -20,6 +20,8 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 
 ## In progress
 
+- Weekly cover checks attempt bounded, hash-verified provider recovery and thumbnail regeneration; `covers-check` still only reports. Admin UI can start the supported periodic jobs. `migrate-file-data` replaces `migrate-covers` (alias retained) and refuses unknown file data. `BIBLISANN_FILE_DATA_DIR` takes precedence over legacy `BIBLISANN_DATA_DIR`; see ADR 0028.
+
 - GitHub security alerts were triaged on `fix/github-security-alerts` in the primary checkout at the owner's request. CodeQL #2 and #3 are addressed by bounding SCIM pagination offsets for Users and Groups. CodeQL #1 is a false positive because the startup logger uses `Config.LogValue`, which excludes the reported secrets.
 - The eight open Dependabot alerts match installed versions, but their vulnerable paths are inapplicable here. Workbox passes fixed build-time globs to minimatch (#12). Stoplight Elements ships a prebuilt client-only HashRouter viewer of the generated OpenAPI document (#8, #9). The shipped bundle contains Lodash 4.18.1 and excludes the Postman dynamic-variable generators and Sentry SDK flagged by the lockfile (#4–#7, #10). GitHub reported no open secret-scanning alerts. Alert states were left untouched.
 
@@ -28,7 +30,7 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 - `BIBLISANN_DATA_DIR` replaces `BIBLISANN_COVERS_DIR`: local covers live under its `covers` subdirectory. Startup rejects the old setting; migration is in `docs/user/configuration.md`.
 - Logical backup v1 restore is refused; v2 preserves identity factors and requires the original key for TOTP. Existing email addresses default unverified, existing shares remain and need review; old SCIM accounts may need administrator-assisted recovery. Unscoped offline queues remain on disk but are not automatically replayed.
 
-- Weekly cover-file check (`internal/covercheck`, job `cover_check`, `biblisann covers-check`, Prometheus gauges); report only, no repair.
+- Weekly cover-file check (`internal/covercheck`, job `cover_check`) reports unrecovered files via logs and Prometheus; the CLI check does not repair.
 - `SECURITY.md` and `CONTRIBUTING.md` added; redoc.html lint warning fixed; `make check` is green with `PATH=/usr/bin:$PATH`.
 
 ## Next

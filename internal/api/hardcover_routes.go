@@ -91,7 +91,7 @@ func (s *Server) registerHardcoverSync(a huma.API) {
 			return nil, mapError(s.Log, s.HCSync.Unlink(ctx, sess.UserID))
 		})
 	Register(a, huma.Operation{OperationID: "sync-hardcover-now", Method: http.MethodPost, Path: "/v1/me/hardcover/sync",
-		Summary: "Synchronize with Hardcover now (one budgeted pass; large libraries continue in the background)", Tags: []string{"reading"}, Errors: []int{401, 429, 502}}, PermAuthenticated,
+		Summary: "Synchronize with Hardcover now (one budgeted pass; large libraries continue in the background)", Tags: []string{"reading"}, Errors: []int{401, 409, 429, 502}}, PermAuthenticated,
 		func(ctx context.Context, _ *struct{}) (*struct {
 			Body struct {
 				Pulled int  `json:"pulled"`
@@ -107,6 +107,9 @@ func (s *Server) registerHardcoverSync(a huma.API) {
 				return nil, err
 			}
 			res, err := s.HCSync.SyncUser(ctx, sess.UserID)
+			if errors.Is(err, hcsync.ErrSyncInProgress) {
+				return nil, huma.Error409Conflict("synchronization is already running")
+			}
 			if errors.Is(err, hardcover.ErrUnauthorized) {
 				return nil, huma.Error401Unauthorized("Hardcover rejected the stored token: link your account again")
 			}
