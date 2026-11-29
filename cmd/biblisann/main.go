@@ -43,7 +43,6 @@ commands:
   backup       write a logical backup (tar) to stdout
   restore      load a backup from stdin into an empty instance
   migrate-file-data <from> <to>  copy file data between local and s3 (currently covers)
-  migrate-covers <from> <to>  deprecated alias for migrate-file-data
   gc           remove unreferenced data now (also runs daily in the server)
   covers-check report covers whose files are missing from the storage (exit 1 when any)
   vapid        generate Web Push (VAPID) keys
@@ -79,7 +78,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		err = backupCmd(ctx, stdout)
 	case "restore":
 		err = restoreCmd(ctx, os.Stdin)
-	case "migrate-file-data", "migrate-covers":
+	case "migrate-file-data":
 		err = migrateFileData(ctx, args[1:], stderr)
 	case "gc":
 		err = gcCmd(ctx, stdout)
