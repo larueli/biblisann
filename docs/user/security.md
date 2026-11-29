@@ -5,7 +5,7 @@
 - **Password** (Argon2id, 10 characters minimum).
 - **Two-factor**: Settings > Two-factor authentication shows a QR code for any authenticator app, then gives ten one-time recovery codes. Needs `BIBLISANN_SECRET_KEY` on the server.
 - **Passkeys**: Settings > Passkeys. A passkey replaces password and second factor. Disable with `BIBLISANN_PASSKEYS=false`.
-- **Single sign-on (OIDC)**: set the `BIBLISANN_OIDC_*` variables. To link an existing account, sign in to it, confirm your identity, and use the linking action in Settings. The provider must verify the same email address. Groups in the token become groups in Biblisann; `BIBLISANN_OIDC_ADMIN_GROUP` makes its members administrators.
+- **Single sign-on (OIDC)**: set the `BIBLISANN_OIDC_*` variables. To link an existing account, sign in to it, confirm your identity, and use the linking action in Settings. The provider must verify the same email address. Groups in the token become groups in Biblisann; `BIBLISANN_OIDC_GROUPS_CLAIM` selects the claim (default `groups`). When `BIBLISANN_OIDC_ADMIN_GROUP` is set, membership determines administrator status at each sign-in. When unset, OIDC sign-in does not change an existing account's administrator status.
 - **Forgot password**: needs SMTP. The link works once for one hour and signs you out everywhere.
 
 ## Confirming sensitive actions (step-up)
