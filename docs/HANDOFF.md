@@ -20,6 +20,7 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 
 ## In progress
 
+- PostgreSQL connection URI, TLS, encoding, pool options and fixed pool timings are documented in `docs/user/configuration.md`.
 - In 0.x, breaking changes may omit compatibility layers, but the squash commit must carry a `BREAKING CHANGE:` footer explaining operator action; Release Please bumps the minor version. For this branch's release note: replace `BIBLISANN_DATA_DIR` with `BIBLISANN_FILE_DATA_DIR`, replace `migrate-covers` with `migrate-file-data`, and note that old flat S3 cover objects are not read by the new `covers/` namespace.
 - Weekly cover checks attempt bounded, hash-verified provider recovery and thumbnail regeneration; `covers-check` still only reports. Admin UI can start the supported periodic jobs. `migrate-file-data` replaces the removed `migrate-covers` command and refuses unknown file data. `BIBLISANN_FILE_DATA_DIR` replaces `BIBLISANN_DATA_DIR` without a fallback; see ADRs 0028, 0029 and 0031.
 - S3 cover keys use a `covers/` namespace under the configured prefix. Old flat objects are not read or migrated; the owner is recreating the instance from scratch (ADR 0030).
