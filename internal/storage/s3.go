@@ -54,9 +54,9 @@ func (s *S3) key(key string) (string, error) {
 		return "", errors.New("storage: invalid key")
 	}
 	if s.prefix == "" {
-		return key, nil
+		return "covers/" + key, nil
 	}
-	return s.prefix + "/" + key, nil
+	return s.prefix + "/covers/" + key, nil
 }
 
 // Put implements Store.
@@ -109,9 +109,9 @@ func (s *S3) Delete(ctx context.Context, key string) error {
 // List returns every stored key (used by the migration command).
 func (s *S3) List(ctx context.Context) ([]string, error) {
 	var out []string
-	prefix := ""
+	prefix := "covers/"
 	if s.prefix != "" {
-		prefix = s.prefix + "/"
+		prefix = s.prefix + "/covers/"
 	}
 	for o := range s.c.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: prefix, Recursive: true}) {
 		if o.Err != nil {
@@ -136,7 +136,8 @@ func (s *S3) ValidateFileData(ctx context.Context) error {
 		if o.Err != nil {
 			return fmt.Errorf("storage: s3 list for migration: %w", o.Err)
 		}
-		if !keyRe.MatchString(strings.TrimPrefix(o.Key, prefix)) {
+		key := strings.TrimPrefix(o.Key, prefix)
+		if !strings.HasPrefix(key, "covers/") || !keyRe.MatchString(strings.TrimPrefix(key, "covers/")) {
 			return errors.New("storage: s3 prefix contains an unsupported object; migration refused; use a dedicated prefix")
 		}
 	}
