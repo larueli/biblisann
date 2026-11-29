@@ -20,6 +20,8 @@ func TestRun(t *testing.T) {
 		{"help", []string{"help"}, 0, "usage:"},
 		{"unknown", []string{"frobnicate"}, 2, ""},
 		{"serve without database fails", []string{"serve"}, 1, ""},
+		{"file migration needs distinct backends", []string{"migrate-file-data", "local", "local"}, 1, ""},
+		{"legacy migration command removed", []string{"migrate-covers", "local", "s3"}, 2, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -36,7 +36,7 @@ On a fresh instance the first person to register becomes an administrator. Keep 
 accessible only to the operator until that account is created; then expose it through a TLS reverse
 proxy with the desired registration policy.
 
-With local storage, the image sets `BIBLISANN_DATA_DIR=/data` and stores covers under `/data/covers`. The named volume keeps
+With local storage, the image defaults to `/data` for file data and stores covers under `/data/covers`. Override it with `BIBLISANN_FILE_DATA_DIR`. The named volume keeps
 original covers and thumbnails across container removal; library records live in PostgreSQL, which
 needs its own persistent storage and backup. Mount an existing writable directory instead if
 preferred, and ensure it is writable by UID 65532. `/tmp` is temporary workspace for imports and

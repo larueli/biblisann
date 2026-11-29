@@ -70,13 +70,14 @@ Default libraries (confirm each with a line in `docs/adr/0005-dependency-policy.
 - Web: no `any`, feature folders, API types are generated from the OpenAPI spec and never hand-written. Every user-visible string is an i18n key (`en` and `fr` always together).
 - Do not edit generated files by hand. Regenerate (`make generate`).
 - Migrations are forward-only and rolling-upgrade safe (expand, then contract in a later release).
+- During `0.x`, breaking changes are allowed without compatibility layers. Mark them with `!` and a `BREAKING CHANGE:` footer explaining the impact and operator action for the release notes; they must not trigger a major bump to `1.0.0`. Data safety and the migration approval rules still apply.
 - Idempotency keys on every write that the offline client can replay.
 
 ## Workflow
 
 - **One worktree per task.** Do not edit files in the primary checkout. You are in a linked worktree when `git rev-parse --git-dir` differs from `git rev-parse --git-common-dir`. If you are in the primary checkout, run `NAME=<slice>-<task> make task`, tell the human the printed path and the command to start a session there, and stop (a running session cannot move itself). Read-only work (exploring, reviewing) is fine anywhere. Never delete a worktree you did not create.
 - One task = one worktree = one branch (`<type>/<slice>-<task>`) = one small PR.
-- Commits and PR titles follow Conventional Commits 1.0.0, for example `feat(api): add ISBN lookup`. Types: feat, fix, perf, refactor, docs, test, build, ci, chore, revert. Breaking change: `!` after the type or scope plus a `BREAKING CHANGE:` footer. PRs are squash-merged, so the PR title is the commit that counts.
+- Commits and PR titles follow Conventional Commits 1.0.0, for example `feat(api): add ISBN lookup`. Types: feat, fix, perf, refactor, docs, test, build, ci, chore, revert. Breaking change: `!` after the type or scope plus a `BREAKING CHANGE:` footer. PRs are squash-merged: preserve the footer in the squash commit body so the release notes include it.
 - Versions follow SemVer and are computed by the releaser from commit messages. Never edit a version number or `CHANGELOG.md` by hand. Details: `docs/dev/versioning.md`.
 - Install the hooks once per clone with `make hooks` (prek). `make check` runs every hook at both stages and is exactly what CI runs. Write tests with the code; `make check` must be green before every commit.
 - Update `docs/` and the OpenAPI spec in the same PR as the behavior change. Record decisions as ADRs.

@@ -13,7 +13,7 @@ A commented starting point is in `deploy/compose/.env.example`.
 
 | Variable | Default | Sensitive | Description |
 |----------|---------|-----------|-------------|
-| `BIBLISANN_DATABASE_URL` | none, required | yes (`_FILE`) | PostgreSQL connection URL. |
+| `BIBLISANN_DATABASE_URL` | none, required | yes (`_FILE`) | PostgreSQL connection string; see [PostgreSQL connection](#postgresql-connection). |
 | `BIBLISANN_BASE_URL` | `http://localhost:8080` | no | Absolute `http` or `https` origin with optional port, without credentials, path, query or fragment. `https` enables HSTS. |
 | `BIBLISANN_LISTEN_ADDR` | `:8080` | no | Address the server listens on. |
 | `BIBLISANN_TRUSTED_PROXIES` | empty | no | Comma-separated CIDRs or IPs of reverse proxies allowed to set `X-Forwarded-For`. Empty: the header is ignored. |
@@ -22,12 +22,12 @@ A commented starting point is in `deploy/compose/.env.example`.
 | `BIBLISANN_SHUTDOWN_TIMEOUT` | `20s` | no | Positive duration allowed to finish in-flight requests on SIGTERM, for example `30s`. |
 | `BIBLISANN_MIGRATE_ON_START` | `true` | no | Apply database migrations at start. |
 | `BIBLISANN_REGISTRATION` | `first-user` | no | `first-user`: only the very first account may register (it becomes the administrator). `open`: anyone. `closed`: nobody (administrators create accounts). |
-| `BIBLISANN_DATA_DIR` | `data` (`/data` in the image) | no | Root directory for persistent local application files. With `BIBLISANN_STORAGE_BACKEND=local`, covers and thumbnails are stored in its `covers` subdirectory. Use a writable, persistent directory or volume. Relative paths are resolved from the process working directory. |
+| `BIBLISANN_FILE_DATA_DIR` | `data` (`/data` in the image) | no | Root directory for persistent local file data, distinct from the PostgreSQL database. With `BIBLISANN_STORAGE_BACKEND=local`, covers and thumbnails are stored in its `covers` subdirectory. Use a writable, persistent directory or volume. Relative paths are resolved from the process working directory. |
 | `BIBLISANN_PROVIDERS` | `bnf,openlibrary` | no | Comma-separated provider names in priority order: `bnf`, `openlibrary`, `google`, `loc`, `k10plus`, `static`, or a configured addon name. Libraries, users and single requests can override the list. |
 | `BIBLISANN_DISABLED_PROVIDERS` | empty | no | Comma-separated provider names disabled for everyone. Each lookup sends an ISBN to the provider: disable providers you do not want to leak to. |
 | `BIBLISANN_STATIC_PROVIDER_FILE` | none | no | JSON file `{"<isbn13>": {"title": "...", "authors": [...]}}` served by the `static` provider (add `static` to `BIBLISANN_PROVIDERS`). No network. |
-| `BIBLISANN_STORAGE_BACKEND` | `local` | no | `local` (covers under `BIBLISANN_DATA_DIR/covers`) or `s3`. |
-| `BIBLISANN_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY`, `_PREFIX` | none | no | S3 location (endpoint is `host:port`, no scheme). The bucket must exist. |
+| `BIBLISANN_STORAGE_BACKEND` | `local` | no | File storage: `local` (currently covers under `BIBLISANN_FILE_DATA_DIR/covers`) or `s3`. PostgreSQL remains the database in either case. |
+| `BIBLISANN_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY`, `_PREFIX` | none | no | S3 location (endpoint is `host:port`, no scheme). The bucket must exist. Covers use `covers/` under the configured prefix. |
 | `BIBLISANN_S3_SECRET_KEY` | none | yes (`_FILE`) | S3 secret key. `BIBLISANN_S3_USE_SSL` (default `true`). |
 | `BIBLISANN_SMTP_HOST`, `_PORT` (587), `_USERNAME`, `_FROM`, `_MODE` | none | no | Outgoing email. `_FROM` is required with a host. `_MODE`: `starttls` (default), `tls`, `none` (trusted local relay only). |
 | `BIBLISANN_SMTP_PASSWORD` | none | yes (`_FILE`) | SMTP password; only sent over TLS. |
@@ -50,15 +50,61 @@ A commented starting point is in `deploy/compose/.env.example`.
 | `BIBLISANN_GC_SOFT_DELETE_DAYS` | `90` | no | How long a deleted copy can be restored before the daily cleanup purges it. |
 | `BIBLISANN_CONFIG_FILE` | none | no | Path of an optional config file. |
 
+## PostgreSQL connection
+
+Set `BIBLISANN_DATABASE_URL` to a PostgreSQL connection URI, or set
+`BIBLISANN_DATABASE_URL_FILE` to the path of a file containing it. The file must be readable by
+the application process; in a container, mount it inside the container. Set only one form, not
+both. Treat the entire URI as a secret: it normally contains a database password.
+
+The URI format is:
+
+```text
+postgresql://USER:PASSWORD@HOST:5432/DATABASE?sslmode=verify-full&sslrootcert=/path/to/ca.pem&pool_max_conns=10
+```
+
+Replace each placeholder. `postgres://` is also accepted. `HOST` is resolved from the app's
+environment: in the supplied Compose example, the database service is named `db`; `localhost`
+inside the app container refers to that container. The port defaults to 5432. Percent-encode
+reserved characters in URI components, including passwords (for example, `@` as `%40`, `:` as
+`%3A`, `/` as `%2F`, and `%` as `%25`). Avoid committing the URI or putting a real password in
+shell history. The [installation guide](install.md) shows how to create the Compose secret file.
+
+Common URI query options include:
+
+| Option | Meaning |
+|--------|---------|
+| `sslmode` | `verify-full` verifies the server certificate and host name; use it for a TLS-enabled remote database. `verify-ca` verifies the certificate chain only. `require` requires TLS without host-name verification. `disable` disables TLS and is appropriate only for a trusted network. If omitted, pgx defaults to `prefer`, which can fall back to an unencrypted connection. |
+| `sslrootcert` | Path to a PEM CA certificate available to the app, or `system` for the system trust store. With a private CA, mount the file into the container and use its container path. |
+| `sslcert`, `sslkey` | Paths to a client certificate and private key when the server requires mutual TLS; mount them securely into the app container. |
+| `connect_timeout` | Connection timeout in seconds, for example `connect_timeout=10`. Biblisann also limits its initial database ping to 10 seconds. |
+| `application_name` | Name shown to the PostgreSQL server for these connections. |
+| `pool_max_conns` | Maximum connections per Biblisann process; default is the larger of 4 or the number of CPUs. Set at least 3 for background-job locking. |
+| `pool_min_conns`, `pool_min_idle_conns` | Minimum total and idle connections, respectively; both default to 0. Size these within the server's connection budget across all replicas. |
+| `pool_max_conn_lifetime_jitter`, `pool_ping_timeout` | pgx pool durations such as `30s`; both default to `0`. |
+
+The driver also parses `pool_max_conn_lifetime`, `pool_max_conn_idle_time`, and
+`pool_health_check_period`, but Biblisann currently **overrides** them to `1h`, `10m`, and `1m`
+respectively after parsing. Setting them in the URI does not change those values. pgx accepts
+keyword/value connection strings as well; see the [pgx pool reference](https://pkg.go.dev/github.com/jackc/pgx/v5/pgxpool#ParseConfig)
+and [PostgreSQL URI reference](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING)
+for further supported connection settings. PostgreSQL 18 or newer is required.
+
+## File data
+
 The data directory is the application's persistent local file storage. Library data, accounts,
 jobs and settings are stored in PostgreSQL. Imports also need a writable temporary directory
 (`TMPDIR` or the operating system default); those temporary files are not the cover store and may
 be removed after an import completes. With S3 storage, covers are kept in the configured bucket.
 
-`BIBLISANN_DATA_DIR` replaces `BIBLISANN_COVERS_DIR`. If you configured the old variable, set the
-new variable to the parent directory containing `covers` (or move the old directory into the new
-data directory as `covers`). Startup rejects the old setting so an upgrade cannot silently point
-at an empty store.
+The PostgreSQL connection pool needs at least three connections so background-job locks leave
+capacity for application work. If you override pgx pool settings in the database URL, set
+`pool_max_conns` to at least 3; startup rejects smaller values.
+
+`BIBLISANN_DATA_DIR` and `BIBLISANN_COVERS_DIR` are rejected. Set `BIBLISANN_FILE_DATA_DIR` to the
+parent directory containing `covers`. If you used `BIBLISANN_COVERS_DIR` for the covers directory
+itself, move that directory into the new file-data directory as `covers`. Renaming the variable does
+not move files.
 
 ## Endpoints for operators
 

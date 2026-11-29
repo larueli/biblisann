@@ -143,3 +143,44 @@ func TestCreateManualWithoutISBNAndWorkReuse(t *testing.T) {
 		t.Error("search text must be populated")
 	}
 }
+
+func TestRecoveryRespectsLibrarySettingsAndExclusion(t *testing.T) {
+	ctx := context.Background()
+	pool := dbtest.Pool(t)
+	provider := &fakeProvider{name: "example", rec: &providers.Record{CoverURL: "https://covers.example.org/image"}}
+	svc := catalog.NewService(pool, catalog.Config{Providers: []providers.Provider{provider}, Fetcher: fakeFetcher{tinyPNG()}})
+	var work, edition, library uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO works (title) VALUES ('Book') RETURNING id`).Scan(&work); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO editions (work_id,title,isbn13) VALUES ($1,'Book','9780000000001') RETURNING id`, work).Scan(&edition); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO libraries (name,settings) VALUES ('Library','{"providers":[]}') RETURNING id`).Scan(&library); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO instances (edition_id,library_id) VALUES ($1,$2)`, edition, library); err != nil {
+		t.Fatal(err)
+	}
+	data, err := svc.RecoveryCover(ctx, edition, "9780000000001", "example")
+	if err != nil || data != nil || provider.calls.Load() != 0 {
+		t.Fatalf("opted-out provider called: %v, %d", err, provider.calls.Load())
+	}
+	if _, err := pool.Exec(ctx, `UPDATE libraries SET settings='{}' WHERE id=$1`, library); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE editions SET sync_excluded=true WHERE id=$1`, edition); err != nil {
+		t.Fatal(err)
+	}
+	data, err = svc.RecoveryCover(ctx, edition, "9780000000001", "example")
+	if err != nil || data != nil || provider.calls.Load() != 0 {
+		t.Fatalf("excluded edition provider called: %v, %d", err, provider.calls.Load())
+	}
+	if _, err := pool.Exec(ctx, `UPDATE editions SET sync_excluded=false WHERE id=$1`, edition); err != nil {
+		t.Fatal(err)
+	}
+	data, err = svc.RecoveryCover(ctx, edition, "9780000000001", "example")
+	if err != nil || len(data) == 0 || provider.calls.Load() != 1 {
+		t.Fatalf("permitted lookup: %v, %d", err, provider.calls.Load())
+	}
+}

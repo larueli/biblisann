@@ -22,10 +22,57 @@ func (q *Queries) CountEditionInstances(ctx context.Context, editionID uuid.UUID
 	return count, err
 }
 
+const coverRecoveryCandidates = `-- name: CoverRecoveryCandidates :many
+SELECT cover_id, id, isbn13, provenance FROM (
+    SELECT e.cover_id, e.id, e.isbn13, e.provenance,
+           row_number() OVER (PARTITION BY e.cover_id ORDER BY e.id) AS candidate_rank
+    FROM editions e
+    WHERE e.cover_id = ANY($1::uuid[])
+      AND e.isbn13 IS NOT NULL AND NOT e.sync_excluded AND e.provenance ? 'cover'
+) candidates
+WHERE candidate_rank <= 5
+ORDER BY cover_id, id
+`
+
+type CoverRecoveryCandidatesRow struct {
+	CoverID    *uuid.UUID
+	ID         uuid.UUID
+	Isbn13     *string
+	Provenance []byte
+}
+
+// Only an edition with a provider-attributed cover and an ISBN can suggest a source.
+// Rank candidates for the whole batch in one pass, rather than scanning editions once per cover.
+func (q *Queries) CoverRecoveryCandidates(ctx context.Context, coverIds []uuid.UUID) ([]CoverRecoveryCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, coverRecoveryCandidates, coverIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CoverRecoveryCandidatesRow{}
+	for rows.Next() {
+		var i CoverRecoveryCandidatesRow
+		if err := rows.Scan(
+			&i.CoverID,
+			&i.ID,
+			&i.Isbn13,
+			&i.Provenance,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const coversForFileCheck = `-- name: CoversForFileCheck :many
-SELECT c.id, c.sha256, (SELECT count(*) FROM editions e WHERE e.cover_id = c.id)::bigint AS editions
-FROM covers c
+SELECT c.id, c.sha256, count(e.id)::bigint AS editions
+FROM covers c LEFT JOIN editions e ON e.cover_id = c.id
 WHERE c.created_at < now() - make_interval(hours => $1::int)
+GROUP BY c.id
 ORDER BY c.created_at
 `
 

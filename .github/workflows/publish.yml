@@ -75,6 +75,15 @@ jobs:
         id: names
         run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
 
+      # metadata-action's event SHA can be the dispatching workflow's commit on a republish.
+      # Use the checked-out tag's commit for the image revision instead.
+      - name: Identify source revision
+        id: source
+        run: |
+          revision="$(git rev-parse HEAD)"
+          echo "revision=${revision}" >> "$GITHUB_OUTPUT"
+          echo "short=${revision:0:7}" >> "$GITHUB_OUTPUT"
+
       - name: Check for Dockerfile
         id: detect
         run: echo "present=$([ -f Dockerfile ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
@@ -95,16 +104,36 @@ jobs:
       - if: steps.detect.outputs.present == 'true'
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        env:
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: index
         with:
           images: ${{ steps.names.outputs.image }}
           flavor: |
             latest=false
+          labels: |
+            org.opencontainers.image.title=Biblisann
+            org.opencontainers.image.description=Self-hosted physical book library manager
+            org.opencontainers.image.url=https://github.com/larueli/biblisann
+            org.opencontainers.image.documentation=https://larueli.github.io/biblisann/
+            org.opencontainers.image.source=https://github.com/larueli/biblisann
+            org.opencontainers.image.licenses=AGPL-3.0-or-later
+            org.opencontainers.image.version=${{ inputs.tag }}
+            org.opencontainers.image.revision=${{ steps.source.outputs.revision }}
+          annotations: |
+            org.opencontainers.image.title=Biblisann
+            org.opencontainers.image.description=Self-hosted physical book library manager
+            org.opencontainers.image.url=https://github.com/larueli/biblisann
+            org.opencontainers.image.documentation=https://larueli.github.io/biblisann/
+            org.opencontainers.image.source=https://github.com/larueli/biblisann
+            org.opencontainers.image.licenses=AGPL-3.0-or-later
+            org.opencontainers.image.version=${{ inputs.tag }}
+            org.opencontainers.image.revision=${{ steps.source.outputs.revision }}
           tags: |
             type=semver,pattern={{version}},value=${{ inputs.tag }}
             type=semver,pattern={{major}}.{{minor}},value=${{ inputs.tag }},enable=${{ steps.floating.outputs.minor == 'true' }}
             type=semver,pattern={{major}},value=${{ inputs.tag }},enable=${{ steps.floating.outputs.major == 'true' }}
             type=raw,value=latest,enable=${{ steps.floating.outputs.latest == 'true' }}
-            type=sha
+            type=raw,value=sha-${{ steps.source.outputs.short }}
 
       - if: steps.detect.outputs.present == 'true'
         id: build
@@ -115,6 +144,7 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
           build-args: |
             VERSION=${{ inputs.tag }}
           provenance: mode=max
