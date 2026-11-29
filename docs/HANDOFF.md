@@ -20,6 +20,8 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 
 ## In progress
 
+- The Compose environment example lists application settings and defaults and explains the required version and secret files. The application secret key is optional outside this Compose setup, but required for TOTP.
+
 - OIDC-created first accounts now receive administrator status under the same registration lock as local accounts. A configured OIDC administrator group remains authoritative at sign-in.
 
 - GitHub security alerts were triaged on `fix/github-security-alerts` in the primary checkout at the owner's request. CodeQL #2 and #3 are addressed by bounding SCIM pagination offsets for Users and Groups. CodeQL #1 is a false positive because the startup logger uses `Config.LogValue`, which excludes the reported secrets.
