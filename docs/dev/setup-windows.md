@@ -43,7 +43,7 @@ Then open `http://localhost:8080` in Chrome on the phone (localhost counts as se
 cd ~/code/biblisann
 make hooks
 make check
-# One worktree per task: creates ../biblisann-wt/0-plan on branch docs/0-plan, then starts claude in it
+# Optional: create a separate worktree and start an agent for a parallel task
 TASK_TYPE=docs NAME=0-plan AGENT=claude make task      # or AGENT=codex
 ```
 

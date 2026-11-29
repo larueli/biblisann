@@ -8,8 +8,7 @@ This file is the single source of truth for every AI coding agent (Claude Code, 
 
 1. `docs/HANDOFF.md`: state left by the previous session. Update it before you stop.
 2. `docs/roadmap.md`: current slice and checkboxes. Work only on the current slice.
-3. `docs/spec.md`: what we are building.
-4. `docs/adr/`: decisions already made. Do not reopen one without writing a new ADR.
+3. Relevant sections of `docs/spec.md` and relevant decisions in `docs/adr/`. Do not reopen an ADR without writing a new one.
 
 ## Priorities (higher wins a conflict)
 
@@ -75,8 +74,8 @@ Default libraries (confirm each with a line in `docs/adr/0005-dependency-policy.
 
 ## Workflow
 
-- **One worktree per task.** Do not edit files in the primary checkout. You are in a linked worktree when `git rev-parse --git-dir` differs from `git rev-parse --git-common-dir`. If you are in the primary checkout, run `NAME=<slice>-<task> make task`, tell the human the printed path and the command to start a session there, and stop (a running session cannot move itself). Read-only work (exploring, reviewing) is fine anywhere. Never delete a worktree you did not create.
-- One task = one worktree = one branch (`<type>/<slice>-<task>`) = one small PR.
+- Work in the checkout where the session starts. Separate worktrees are optional and useful for parallel tasks; coordinate shared files when agents work in the same checkout. Never delete a worktree you did not create.
+- Keep tasks and PRs small; use a separate branch (`<type>/<slice>-<task>`) when appropriate.
 - Commits and PR titles follow Conventional Commits 1.0.0, for example `feat(api): add ISBN lookup`. Types: feat, fix, perf, refactor, docs, test, build, ci, chore, revert. Breaking change: `!` after the type or scope plus a `BREAKING CHANGE:` footer. PRs are squash-merged: preserve the footer in the squash commit body so the release notes include it.
 - Versions follow SemVer and are computed by the releaser from commit messages. Never edit a version number or `CHANGELOG.md` by hand. Details: `docs/dev/versioning.md`.
 - Install the hooks once per clone with `make hooks` (prek). `make check` runs every hook at both stages and is exactly what CI runs. Write tests with the code; `make check` must be green before every commit.
@@ -105,7 +104,7 @@ scripts/
 
 Roles, model mapping (Claude Code and Codex), parallel work and the tool-switch procedure are in `docs/agents.md`. Short version:
 
-- Use the `explorer` agent for broad read-only searches instead of reading many files yourself.
+- Use the `explorer` agent for broad read-only searches when its separate context is useful.
 - Run the security reviewer (`security-reviewer` in Claude Code, `security_reviewer` in Codex) before merging any change under `internal/auth`, `internal/authz`, `internal/mcp`, `internal/safehttp`, secret handling, `Dockerfile`, `deploy/` or `.github/`.
-- Codex only spawns subagents when asked: this paragraph is that ask.
+- Delegate when useful for the task; avoid subagents for simple searches and small edits.
 - Keep `docs/HANDOFF.md` current so another tool or model can continue without chat history.
