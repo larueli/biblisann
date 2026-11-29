@@ -29,7 +29,6 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 - Security-audit fixes were made in the primary checkout at the owner's explicit request (ADR 0027). Imports use a shared transaction, backup downloads use step-up, traces omit request details, and release verification guidance is narrowed. Independent review and `make check` passed.
 - Remaining limits: imported covers are stored best-effort after the database commit; registration capacity can be unavailable for the 24-hour client grace period. The exact image-signature identity must be confirmed on the first real release and republish.
 - Logical backup v1 restore is refused; v2 preserves identity factors and requires the original key for TOTP. Existing email addresses default unverified, existing shares remain and need review; old SCIM accounts may need administrator-assisted recovery. Unscoped offline queues remain on disk but are not automatically replayed.
-- `SECURITY.md` and `CONTRIBUTING.md` added; redoc.html lint warning fixed; `make check` is green with `PATH=/usr/bin:$PATH`.
 
 ## Next
 
