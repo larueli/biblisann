@@ -1,6 +1,6 @@
 # First run
 
-1. Open your instance. The first screen is the sign-in page: choose **No account yet? Create one**. The first account of an instance becomes its administrator; afterwards registration is closed unless `BIBLISANN_REGISTRATION=open`.
+1. Open your instance. Create a local account or sign in with a configured OIDC provider with automatic account creation enabled. The first account becomes an administrator. Local registration then closes unless `BIBLISANN_REGISTRATION=open`; OIDC automatic creation is controlled separately. When an OIDC administrator group is configured, its membership determines administrator status at each OIDC sign-in.
 2. Create a library (for example "Home").
 3. Tap **Scan**, allow the camera, and point it at the barcode on the back of a book (the long one starting with 978 or 979). You can also type the ISBN.
 4. The book is looked up (BnF, then Open Library by default), stored with its cover, and added to your library. If you already own the book, or another edition of it, you are told instead of getting a duplicate.
