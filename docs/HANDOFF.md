@@ -20,12 +20,10 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 
 ## In progress
 
-- PR #13 merge resolution is committed locally; its push was blocked by automatic approval when disabling Git hooks. PR #14 incorporates main and includes the reviewed cover-repair fix; its resolution is committed locally. Neither branch is pushed. CI must validate both PRs, and the second PR may need another base reconciliation after the first merges.
+- PRs #12 and #14 merged. PR #13 incorporates their changes and awaits GitHub checks. The release PR remains open.
+- Operator CLI manages existing accounts and revokes password sessions and pending credentials. OIDC provider examples remain untested against live instances.
+- Cover recovery, file-data migration, storage settings and PostgreSQL connection options are documented; see ADRs 0028–0031.
 
-- PostgreSQL connection URI, TLS, encoding, pool options and fixed pool timings are documented in `docs/user/configuration.md`.
-- In 0.x, breaking changes may omit compatibility layers, but the squash commit must carry a `BREAKING CHANGE:` footer explaining operator action; Release Please bumps the minor version. For this branch's release note: replace `BIBLISANN_DATA_DIR` with `BIBLISANN_FILE_DATA_DIR`, replace `migrate-covers` with `migrate-file-data`, and note that old flat S3 cover objects are not read by the new `covers/` namespace.
-- Weekly cover checks attempt bounded, hash-verified provider recovery and thumbnail regeneration; `covers-check` still only reports. Admin UI can start the supported periodic jobs. `migrate-file-data` replaces the removed `migrate-covers` command and refuses unknown file data. `BIBLISANN_FILE_DATA_DIR` replaces `BIBLISANN_DATA_DIR` without a fallback; see ADRs 0028, 0029 and 0031.
-- S3 cover keys use a `covers/` namespace under the configured prefix. Old flat objects are not read or migrated; the owner is recreating the instance from scratch (ADR 0030).
 - The Compose environment example lists application settings and defaults and explains the required version and secret files. The application secret key is optional outside this Compose setup, but required for TOTP.
 
 - OIDC-created first accounts now receive administrator status under the same registration lock as local accounts. A configured OIDC administrator group remains authoritative at sign-in.

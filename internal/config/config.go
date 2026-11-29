@@ -170,7 +170,7 @@ func Load(src Sources, opts Options) (Config, error) {
 		c.OIDCClientSecret = Secret(v)
 	}
 	if c.OIDCIssuer != "" && (c.OIDCClientID == "" || c.OIDCClientSecret == "") {
-		r.fail("%sOIDC_ISSUER needs OIDC_CLIENT_ID and OIDC_CLIENT_SECRET (or OIDC_CLIENT_SECRET_FILE)", prefix)
+		r.fail("%sOIDC_ISSUER needs %sOIDC_CLIENT_ID and %sOIDC_CLIENT_SECRET (or %sOIDC_CLIENT_SECRET_FILE)", prefix, prefix, prefix, prefix)
 	}
 	if v, ok := r.lookup("METRICS_TOKEN", true); ok {
 		c.MetricsToken = Secret(strings.TrimSpace(v))
@@ -195,7 +195,7 @@ func Load(src Sources, opts Options) (Config, error) {
 		c.S3SecretKey = Secret(v)
 	}
 	if c.StorageBackend == "s3" && (c.S3Endpoint == "" || c.S3Bucket == "" || c.S3AccessKey == "" || c.S3SecretKey == "") {
-		r.fail("%sSTORAGE_BACKEND=s3 needs S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY (or S3_SECRET_KEY_FILE)", prefix)
+		r.fail("%sSTORAGE_BACKEND=s3 needs %sS3_ENDPOINT, %sS3_BUCKET, %sS3_ACCESS_KEY and %sS3_SECRET_KEY (or %sS3_SECRET_KEY_FILE)", prefix, prefix, prefix, prefix, prefix, prefix)
 	}
 	if v, ok := r.lookup("VAPID_PRIVATE_KEY", true); ok {
 		c.VAPIDPrivateKey = Secret(v)

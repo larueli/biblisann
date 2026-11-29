@@ -46,6 +46,7 @@ commands:
   migrate-file-data <from> <to>  copy file data between local and s3 (currently covers)
   gc           remove unreferenced data now (also runs daily in the server)
   covers-check report covers whose files are missing from the storage (exit 1 when any)
+  user         manage a user's administrator status or password
   vapid        generate Web Push (VAPID) keys
   version      print the version
 `
@@ -85,6 +86,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		err = gcCmd(ctx, stdout)
 	case "covers-check":
 		err = coversCheckCmd(ctx, stdout)
+	case "user":
+		err = userCmd(ctx, args[1:], os.Stdin, stdout)
 	case "vapid":
 		var priv, pub string
 		if priv, pub, err = webpush.GenerateVAPIDKeys(); err == nil {

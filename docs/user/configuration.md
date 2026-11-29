@@ -15,7 +15,7 @@ A commented starting point is in `deploy/compose/.env.example`.
 |----------|---------|-----------|-------------|
 | `BIBLISANN_DATABASE_URL` | none, required | yes (`_FILE`) | PostgreSQL connection string; see [PostgreSQL connection](#postgresql-connection). |
 | `BIBLISANN_BASE_URL` | `http://localhost:8080` | no | Absolute `http` or `https` origin with optional port, without credentials, path, query or fragment. `https` enables HSTS. |
-| `BIBLISANN_LISTEN_ADDR` | `:8080` | no | Address the server listens on. |
+| `BIBLISANN_LISTEN_ADDR` | `:8080` | no | TCP listen address in `host:port` form, for example `:8080` or `127.0.0.1:8080`. |
 | `BIBLISANN_TRUSTED_PROXIES` | empty | no | Comma-separated CIDRs or IPs of reverse proxies allowed to set `X-Forwarded-For`. Empty: the header is ignored. |
 | `BIBLISANN_LOG_LEVEL` | `info` | no | `debug`, `info`, `warn`, `error`. |
 | `BIBLISANN_LOG_FORMAT` | `json` | no | `json` or `text`. |
@@ -27,9 +27,9 @@ A commented starting point is in `deploy/compose/.env.example`.
 | `BIBLISANN_DISABLED_PROVIDERS` | empty | no | Comma-separated provider names disabled for everyone. Each lookup sends an ISBN to the provider: disable providers you do not want to leak to. |
 | `BIBLISANN_STATIC_PROVIDER_FILE` | none | no | JSON file `{"<isbn13>": {"title": "...", "authors": [...]}}` served by the `static` provider (add `static` to `BIBLISANN_PROVIDERS`). No network. |
 | `BIBLISANN_STORAGE_BACKEND` | `local` | no | File storage: `local` (currently covers under `BIBLISANN_FILE_DATA_DIR/covers`) or `s3`. PostgreSQL remains the database in either case. |
-| `BIBLISANN_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY`, `_PREFIX` | none | no | S3 location (endpoint is `host:port`, no scheme). The bucket must exist. Covers use `covers/` under the configured prefix. |
-| `BIBLISANN_S3_SECRET_KEY` | none | yes (`_FILE`) | S3 secret key. `BIBLISANN_S3_USE_SSL` (default `true`). |
-| `BIBLISANN_SMTP_HOST`, `_PORT` (587), `_USERNAME`, `_FROM`, `_MODE` | none | no | Outgoing email. `_FROM` is required with a host. `_MODE`: `starttls` (default), `tls`, `none` (trusted local relay only). |
+| `BIBLISANN_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY`, `_PREFIX` | none | no | S3 endpoint (`host:port`, no scheme), existing bucket name, region, access-key ID and optional object-key prefix. Endpoint, bucket and access key are required with the `s3` backend. Covers use `covers/` under the configured prefix. |
+| `BIBLISANN_S3_SECRET_KEY` | none | yes (`_FILE`) | S3 secret key, required with the `s3` backend. `BIBLISANN_S3_USE_SSL` is a boolean (default `true`): use HTTPS when true, HTTP when false. |
+| `BIBLISANN_SMTP_HOST`, `_PORT` (587), `_USERNAME`, `_FROM`, `_MODE` | none | no | Outgoing email: hostname, numeric port, optional authentication username, and sender email address. `_FROM` is required with a host. `_MODE`: `starttls` (default), `tls`, `none` (trusted local relay only). |
 | `BIBLISANN_SMTP_PASSWORD` | none | yes (`_FILE`) | SMTP password; only sent over TLS. |
 | `BIBLISANN_VAPID_PUBLIC_KEY`, `BIBLISANN_VAPID_PRIVATE_KEY` | none | private key: yes (`_FILE`) | Web Push keys; generate with `biblisann vapid`. Set both or none. `BIBLISANN_VAPID_SUBJECT` is the contact URL (defaults to the base URL). |
 | `BIBLISANN_SECRET_KEY` | none | yes (`_FILE`) | Base64 of 32 random bytes (`openssl rand -base64 32`). Seals authenticator secrets; without it two-factor is off. Losing it disables enrolled authenticators. |
@@ -41,13 +41,13 @@ A commented starting point is in `deploy/compose/.env.example`.
 | `BIBLISANN_GOOGLE_BOOKS_KEY` | none | yes (`_FILE`) | Optional Google Books API key (add `google` to `BIBLISANN_PROVIDERS` to use the provider). Other providers: `loc`, `k10plus`. |
 | `BIBLISANN_ADDON_PROVIDERS_FILE` | none | no (the file holds tokens) | JSON list `[{"name":"mine","url":"https://...","token":"..."}]` of addon providers. |
 | `BIBLISANN_HARDCOVER_TOKEN` | none | yes (`_FILE`) | Enables community ratings from Hardcover for every book with an ISBN, refreshed in the background. |
-| `BIBLISANN_HARDCOVER_REFRESH_DAYS`, `_PER_MINUTE` | `3`, `50` | no | Recheck a rated book after this many days; request budget per minute (Hardcover allows 60). |
+| `BIBLISANN_HARDCOVER_REFRESH_DAYS`, `_PER_MINUTE` | `3`, `50` | no | Positive integer days before rechecking a rated book, and positive integer request budget per minute, respectively (Hardcover allows 60). |
 | `BIBLISANN_VALKEY_URL` | none | yes (`_FILE`) | `redis://` or `rediss://` URL; shares rate limits between replicas. |
 | `BIBLISANN_METRICS_TOKEN` | none | yes (`_FILE`) | Enables `/metrics` (Prometheus) protected by `Authorization: Bearer <token>`. |
 | `BIBLISANN_METRICS_PUBLIC` | `false` | no | `true` enables `/metrics` **without** authentication: only behind a reverse proxy or network policy that protects it. Without a token and without this flag the route does not exist. |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` (and the other standard `OTEL_*` variables) | none | no | Sends OpenTelemetry traces over OTLP/HTTP. Not set: tracing is off. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | none | no | Absolute OTLP/HTTP collector URL. Either nonempty setting enables tracing; when both are empty, tracing is off. The trace-specific endpoint takes precedence. The exporter also reads standard OpenTelemetry exporter settings; see the [OTLP exporter specification](https://opentelemetry.io/docs/specs/otel/protocol/exporter/). |
 | `BIBLISANN_SOURCE_URL` | `https://github.com/larueli/biblisann` | no | Absolute HTTP(S) URL without credentials pointing to the source of the running version. Exposed in `/v1/about` and shown in the footer (AGPL section 13). For GitHub URLs, release builds append `/tree/v<version>`; other URLs are used as configured. Operators of modified versions should point to the matching source. |
-| `BIBLISANN_GC_SOFT_DELETE_DAYS` | `90` | no | How long a deleted copy can be restored before the daily cleanup purges it. |
+| `BIBLISANN_GC_SOFT_DELETE_DAYS` | `90` | no | Positive integer days during which a deleted copy can be restored before the daily cleanup purges it. |
 | `BIBLISANN_CONFIG_FILE` | none | no | Path of an optional config file. |
 
 ## PostgreSQL connection

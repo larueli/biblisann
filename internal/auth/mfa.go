@@ -185,12 +185,12 @@ func (s *Service) DisableTOTP(ctx context.Context, userID uuid.UUID, password st
 	return s.q.DeleteRecoveryCodes(ctx, userID)
 }
 
-func (s *Service) startChallenge(ctx context.Context, userID uuid.UUID) (*MFARequired, error) {
+func (s *Service) startChallenge(ctx context.Context, q *dbsqlc.Queries, userID uuid.UUID) (*MFARequired, error) {
 	tok, err := randomToken(32)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.q.CreateMFAChallenge(ctx, dbsqlc.CreateMFAChallengeParams{TokenHash: hashToken(tok), UserID: userID,
+	if err := q.CreateMFAChallenge(ctx, dbsqlc.CreateMFAChallengeParams{TokenHash: hashToken(tok), UserID: userID,
 		ExpiresAt: s.now().Add(mfaChallengeLife)}); err != nil {
 		return nil, err
 	}
@@ -208,26 +208,69 @@ func (s *Service) VerifyMFA(ctx context.Context, challenge, code, userAgent stri
 	if err != nil {
 		return nil, err
 	}
-	if n, err := s.q.BumpMFAAttempts(ctx, h); err != nil || int(n) > maxMFAAttempts {
-		_ = s.q.DeleteMFAChallenge(ctx, h)
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := s.q.WithTx(tx)
+	if _, err := q.LockOAuthUser(ctx, ch.UserID); err != nil {
+		return nil, err
+	}
+	ch, err = q.GetMFAChallenge(ctx, h)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrInvalidToken
+	}
+	if err != nil {
+		return nil, err
+	}
+	u, err := q.GetUser(ctx, ch.UserID)
+	if err != nil {
+		return nil, err
+	}
+	if u.PasswordHash == nil || u.DisabledAt != nil {
+		return nil, ErrInvalidToken
+	}
+	if n, err := q.BumpMFAAttempts(ctx, h); err != nil || int(n) > maxMFAAttempts {
+		if err != nil {
+			return nil, err
+		}
+		if err := q.DeleteMFAChallenge(ctx, h); err != nil {
+			return nil, err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return nil, err
+		}
 		return nil, ErrTooManyTries
 	}
-	ok, err := s.checkTOTP(ctx, s.q, ch.UserID, code)
+	ok, err := s.checkTOTP(ctx, q, ch.UserID, code)
 	if err != nil {
 		return nil, err
 	}
 	if !ok {
-		n, err := s.q.UseRecoveryCode(ctx, dbsqlc.UseRecoveryCodeParams{UserID: ch.UserID, CodeHash: recoveryHash(code)})
+		n, err := q.UseRecoveryCode(ctx, dbsqlc.UseRecoveryCodeParams{UserID: ch.UserID, CodeHash: recoveryHash(code)})
 		if err != nil {
 			return nil, err
 		}
 		ok = n == 1
 	}
 	if !ok {
+		if err := tx.Commit(ctx); err != nil {
+			return nil, err
+		}
 		return nil, ErrInvalidCode
 	}
-	_ = s.q.DeleteMFAChallenge(ctx, h)
-	return s.OpenSessionFor(ctx, ch.UserID, userAgent)
+	if err := q.DeleteMFAChallenge(ctx, h); err != nil {
+		return nil, err
+	}
+	sess, err := s.openSessionWith(ctx, q, u, userAgent)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return sess, nil
 }
 
 // RequestReset emails a one-hour reset link if the address belongs to an account. It always
@@ -251,8 +294,33 @@ func (s *Service) RequestReset(ctx context.Context, email, baseURL string) error
 	if err != nil {
 		return err
 	}
-	if err := s.q.CreatePasswordReset(ctx, dbsqlc.CreatePasswordResetParams{TokenHash: hashToken(tok), UserID: u.ID,
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := s.q.WithTx(tx)
+	if _, err := q.LockOAuthUser(ctx, u.ID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		return err
+	}
+	u, err = q.GetUser(ctx, u.ID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		return err
+	}
+	if u.PasswordHash == nil || u.DisabledAt != nil {
+		return nil
+	}
+	if err := q.CreatePasswordReset(ctx, dbsqlc.CreatePasswordResetParams{TokenHash: hashToken(tok), UserID: u.ID,
 		ExpiresAt: s.now().Add(resetLife)}); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
 	body := fmt.Sprintf("A password reset was requested for your Biblisann account.\n\n%s/reset-password?token=%s\n\nThe link works once for one hour. If you did not ask for it, ignore this message.\n", baseURL, tok)
@@ -270,7 +338,7 @@ func (s *Service) Reset(ctx context.Context, token, newPassword string) error {
 	if err := CheckPassword(probe, "", ""); err != nil {
 		return err
 	}
-	uid, err := s.q.UsePasswordReset(ctx, hashToken(token))
+	uid, err := s.q.PasswordResetUser(ctx, hashToken(token))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrInvalidToken
 	}
@@ -295,6 +363,21 @@ func (s *Service) Reset(ctx context.Context, token, newPassword string) error {
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := s.q.WithTx(tx)
 	if _, err := q.LockOAuthUser(ctx, uid); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrInvalidToken
+		}
+		return err
+	}
+	u, err = q.GetUser(ctx, uid)
+	if err != nil {
+		return err
+	}
+	if u.PasswordHash == nil || u.DisabledAt != nil {
+		return ErrInvalidToken
+	}
+	if _, err := q.UsePasswordReset(ctx, hashToken(token)); errors.Is(err, pgx.ErrNoRows) {
+		return ErrInvalidToken
+	} else if err != nil {
 		return err
 	}
 	if err := q.UpdateUserPassword(ctx, dbsqlc.UpdateUserPasswordParams{ID: uid, PasswordHash: &hash}); err != nil {

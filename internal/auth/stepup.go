@@ -101,10 +101,40 @@ func (s *Service) AdminSetPassword(ctx context.Context, userID uuid.UUID, passwo
 	if err != nil {
 		return err
 	}
-	if err := s.q.UpdateUserPassword(ctx, dbsqlc.UpdateUserPasswordParams{ID: userID, PasswordHash: &hash}); err != nil {
+	return s.adminChangePassword(ctx, userID, &hash)
+}
+
+// AdminDisablePassword removes local password access and revokes browser sessions atomically.
+func (s *Service) AdminDisablePassword(ctx context.Context, userID uuid.UUID) error {
+	return s.adminChangePassword(ctx, userID, nil)
+}
+
+func (s *Service) adminChangePassword(ctx context.Context, userID uuid.UUID, hash *string) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("auth: begin password change: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := s.q.WithTx(tx)
+	if _, err := q.LockOAuthUser(ctx, userID); err != nil {
+		return fmt.Errorf("auth: load user: %w", err)
+	}
+	if err := q.UpdateUserPassword(ctx, dbsqlc.UpdateUserPasswordParams{ID: userID, PasswordHash: hash}); err != nil {
 		return fmt.Errorf("auth: update password: %w", err)
 	}
-	return s.q.DeleteUserSessions(ctx, userID)
+	if err := q.DeleteUserSessions(ctx, userID); err != nil {
+		return fmt.Errorf("auth: revoke sessions: %w", err)
+	}
+	if err := q.DeleteUserMFAChallenges(ctx, userID); err != nil {
+		return fmt.Errorf("auth: revoke challenges: %w", err)
+	}
+	if err := q.DeleteUserPasswordResets(ctx, userID); err != nil {
+		return fmt.Errorf("auth: revoke password resets: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("auth: commit password change: %w", err)
+	}
+	return nil
 }
 
 // HasPassword reports whether the account can sign in with a password (single sign-on and

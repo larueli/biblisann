@@ -24,6 +24,7 @@ nav = [
     { "First run" = "user/first-run.md" },
     { "Organise and lend" = "user/organise.md" },
     { "Sign-in and security" = "user/security.md" },
+    { "OIDC setup" = "user/oidc.md" },
     { "Install" = "user/install.md" },
     { "Configuration" = "user/configuration.md" },
   ] },
