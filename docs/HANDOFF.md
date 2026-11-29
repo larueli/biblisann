@@ -20,9 +20,13 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 
 ## In progress
 
+- PR #12 merged. PR #13 is in a local merge of current main: conflicts resolved and staged, authentication revocation fix committed and security-reviewed. Focused auth tests and an earlier full `make check` passed; rerun the final combined state before committing or pushing. Use `TMPDIR` on the workspace filesystem and `PATH=/usr/bin:$PATH`: `/tmp` was nearly full and a later full run was stopped after severe host slowdown. PR #14 still needs its conflicts resolved and cover repair coordinated with maintenance and CLI garbage collection; skip unreferenced covers. A proposed, untested PR #14 patch is at `/tmp/biblisann-pr14-fix.patch`; review and test it before use. A second full check was stopped after Go linker processes remained blocked on host I/O for several minutes. Release PR remains open.
+
 - User docs now explain the operator CLI, bidirectional cover migration, report-only missing-cover checks, and OIDC setup with sanitized Authentik and Keycloak examples. Provider examples remain untested against live instances.
 
 - Operator CLI: `biblisann user admin <email> <true|false>` and `biblisann user password <email> <set|disable>` manage existing accounts. Password input is read from stdin, and password changes revoke browser sessions. Configuration dependency errors spell out full variable names.
+
+- The Compose environment example lists application settings and defaults and explains the required version and secret files. The application secret key is optional outside this Compose setup, but required for TOTP.
 
 - OIDC-created first accounts now receive administrator status under the same registration lock as local accounts. A configured OIDC administrator group remains authoritative at sign-in.
 
