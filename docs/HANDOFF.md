@@ -20,6 +20,8 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 
 ## In progress
 
+- Agents may work in the current checkout; `docs/agents.md` explains optional worktrees, all five roles and delegation for both tools. Codex defaults to low reasoning effort and selective delegation to reduce usage.
+
 - PRs #12 and #14 merged. PR #13 incorporates their changes and awaits GitHub checks. The release PR remains open.
 - Operator CLI manages existing accounts and revokes password sessions and pending credentials. OIDC provider examples remain untested against live instances.
 - Cover recovery, file-data migration, storage settings and PostgreSQL connection options are documented; see ADRs 0028–0031.

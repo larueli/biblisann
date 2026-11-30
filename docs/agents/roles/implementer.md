@@ -9,6 +9,6 @@ You build exactly one task from `docs/roadmap.md`.
 5. Run `make check` until green. Do not weaken a test or a linter to pass.
 6. Update docs, the OpenAPI spec and the roadmap checkbox in the same change. Add ADR or dependency-table rows if you made a decision.
 7. If the change touches a path listed in `AGENTS.md` under security review, say so in the summary so the security reviewer is run.
-8. Rewrite `docs/HANDOFF.md`, then commit with a Conventional Commit message. Never pass `--no-verify`; fix what the hooks report. Work only in your task worktree (see `AGENTS.md`).
+8. Rewrite `docs/HANDOFF.md`, then commit with a Conventional Commit message. Never pass `--no-verify`; fix what the hooks report.
 
 Report: what changed, how it was verified, what is left. Be honest about anything not tested.

@@ -14,6 +14,28 @@ Role instructions are written once in `docs/agents/roles/`. The files in `.claud
 | explorer | Read-only repo search and summaries. | `haiku` | `gpt-6-luna`, low effort |
 | docs-writer | User and developer docs, i18n docs. | `sonnet` | `gpt-6.1-terra`, medium effort |
 
+These are the five repository-defined roles, in addition to any built-in agents the tool provides:
+
+- **Explorer** (`explorer`): read-only repository searches, architecture questions and impact analysis; returns concise findings with file locations. Use for a broad search, not a quick lookup.
+- **Planner** (`planner`): plans a slice or non-trivial feature, updates the roadmap and handoff, and drafts ADRs. It does not implement feature code.
+- **Implementer** (`implementer`): implements one defined roadmap task, including tests, documentation, handoff and checks. Assign a bounded task and ownership of files when others work concurrently.
+- **Security reviewer** (`security-reviewer` in Claude, `security_reviewer` in Codex): read-only review of a diff or package, with severity, locations, fixes and a verdict. `AGENTS.md` requires this review before merging changes to auth, authorization, MCP, safe HTTP, secret handling, the Dockerfile, deployment or GitHub workflows.
+- **Docs writer** (`docs-writer` in Claude, `docs_writer` in Codex): maintains developer and user documentation, verifies documented behavior, and keeps translations aligned when applicable.
+
+### Launching a subagent
+
+Start Claude Code or Codex in the checkout you want to use and ask the main agent in natural language. For example:
+
+```text
+Use the explorer subagent to identify where library permissions are checked. Report file locations; make no edits.
+```
+
+```text
+Use the security reviewer subagent to review the current diff before merging. Report findings with file locations.
+```
+
+Give the subagent a specific goal, relevant context and expected result; for parallel editing, assign non-overlapping files. The main agent launches it, receives its result and integrates the work. Availability, permissions and whether delegation is automatic depend on the tool and session; explicitly naming the role is the clearest way to request it. A subagent has its own context, but normally works in the session's checkout. It does not automatically create a separate worktree. Subagents consume usage themselves, even when they reduce the main conversation's context.
+
 Tier equivalence used here (a judgment by price and positioning, not a benchmark result):
 
 | Claude | Codex |
@@ -29,21 +51,21 @@ Notes:
 - There is no plain `gpt-6.2` ID. GPT-6.2 exists as `gpt-6.2-astra` and `gpt-6.2-sol`. Terra is still on the 6.1 generation (`gpt-6.1-terra`, Codex CLI 0.159.0 or later) and Luna on the 6 generation (`gpt-6-luna`). Run `/model` in Codex to see what your account offers.
 - If a Terra task fails review twice, rerun it on Sol instead of iterating.
 - Re-check the equivalence after the first slice by comparing review findings per model, and adjust the wrapper files if it does not hold.
-- Model IDs change often. They live only in the wrapper files, nowhere else.
+- Model IDs change often. Check the project config and wrappers when updating this table.
 
-## One worktree per task
+## Parallel work and optional worktrees
 
-Rule (also in `AGENTS.md`): no edits in the primary checkout. Each task or session runs in its own linked worktree on its own branch, so parallel agents never collide and the primary checkout stays clean.
+An agent can work in the checkout where it starts. For parallel sessions that edit different tasks, separate worktrees and branches isolate their changes:
 
 ```bash
 NAME=0-config make task                  # creates ../biblisann-wt/0-config on branch feat/0-config
-NAME=0-config AGENT=claude make task     # same, then starts claude (or codex) inside it
+NAME=0-config AGENT=claude make task     # creates it and starts claude there (or use codex)
 ```
 
-- An agent can create the worktree itself with `make task`, but a running session cannot move its own working directory. If it finds itself in the primary checkout it creates the worktree, prints the path and stops; you start the next session there. Starting through `AGENT=...` avoids that hand-off.
-- Codex CLI has no built-in worktree management. In the Codex desktop app, pick "Worktree" for a thread. Both end up as plain git worktrees, so the branch and hooks behave the same.
-- Hooks installed by `make hooks` live in the shared git directory and apply to every worktree.
-- After merging: `git worktree remove ../biblisann-wt/<name>` and `git branch -d feat/<name>`. Never delete a worktree you did not create.
+Without `AGENT`, start a session yourself in the printed directory. Launch each session in its intended worktree. Worktrees share Git history but have separate files and branches. Coordinate changes to shared files and integrate the branches after review. Agents in the same checkout share changes immediately, so assign non-overlapping files and coordinate tests and Git operations.
+
+- Hooks installed by `make hooks` live in the shared Git directory and apply to every worktree.
+- After merging, remove a worktree you created with `git worktree remove ../biblisann-wt/<name>` and, if appropriate, `git branch -d feat/<name>`. Never delete a worktree you did not create.
 
 ## Typical flow for one task
 
@@ -55,15 +77,17 @@ NAME=0-config AGENT=claude make task     # same, then starts claude (or codex) i
 ## Claude Code
 
 - `.claude/settings.json` sets `opusplan`: Opus plans, Sonnet executes.
-- Subagents have their own context and cannot spawn subagents. Give them a self-contained brief.
-- Every task gets its own git worktree (see "One worktree per task" below).
+- Subagents have their own context; give them a self-contained brief. The wrappers restrict tools for some roles, including the read-only explorer and reviewer. Claude Code supports nested delegation subject to tool access and depth limits.
+- Worktrees are optional; see "Parallel work and optional worktrees" above.
 - Claude Code also has `claude --worktree <name>` (`-w`), gives each desktop-app session its own worktree, and lets a custom subagent set `isolation: worktree` in its frontmatter. Use the last one only for parallel subagents that edit disjoint files.
 
 ## Codex
 
 - `.codex/config.toml` sets the default model and agent limits. Project config is only loaded for trusted projects.
-- Custom agents are `.codex/agents/*.toml` with `name`, `description`, `developer_instructions`, optional `model` and `model_reasoning_effort`. Sandbox and approval settings are inherited from the parent session; set them there.
-- Codex only spawns subagents when asked. `AGENTS.md` contains that ask.
+- Custom agents are `.codex/agents/*.toml` with `name`, `description`, `developer_instructions`, optional `model` and `model_reasoning_effort`. Sandbox and approval settings are inherited from the parent session; set them there. The role wrappers request read-only behavior where appropriate; they do not independently enforce a separate sandbox.
+- Use subagents selectively: each adds context and can increase token usage. The project config sets a concurrency limit of four; it is a ceiling, not a request to start four agents. Session settings and available tooling can impose other limits.
+
+For current Claude Code behavior, see the [subagent documentation](https://code.claude.com/docs/en/sub-agents).
 
 ## Switching tool when a usage cap is hit
 
@@ -73,6 +97,7 @@ NAME=0-config AGENT=claude make task     # same, then starts claude (or codex) i
 
 ## Cost control
 
+- Codex defaults to low reasoning effort in this project; increase it for difficult tasks. The configuration alone cannot establish token usage.
 - Keep the expensive model for planning and review. Do not let it grind through implementation.
 - Prefer many small tasks with a clear checklist to one long session.
-- Use the explorer for "where is X" questions instead of loading many files into the main context.
+- Use the explorer for broad searches when a separate context is worthwhile; handle small searches directly.
