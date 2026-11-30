@@ -32,3 +32,6 @@ web/.vite/
 .claude/worktrees/
 .codex/auth.json
 /site/
+
+# Local test and build caches
+/.check-tmp/
