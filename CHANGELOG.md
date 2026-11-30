@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.2.0](https://github.com/larueli/biblisann/compare/v0.1.1...v0.2.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **ops:** Replace BIBLISANN_DATA_DIR with BIBLISANN_FILE_DATA_DIR and set it to the parent directory containing covers. Replace migrate-covers with migrate-file-data. S3 cover objects now live under covers/ within the configured prefix; old flat objects are not read or migrated.
+
+### Features
+
+* **auth:** add operator user management commands ([#13](https://github.com/larueli/biblisann/issues/13)) ([36c155b](https://github.com/larueli/biblisann/commit/36c155b842260ae1537cf444baf87386475b4ef5))
+* **ops:** recover file data and manage background jobs ([077d185](https://github.com/larueli/biblisann/commit/077d185e6d3b69f0ce1827eef5f14561c03ef65b))
+
+
+### Bug Fixes
+
+* **auth:** bootstrap first OIDC account as admin ([#11](https://github.com/larueli/biblisann/issues/11)) ([734be47](https://github.com/larueli/biblisann/commit/734be47e3770d8880114fc1c939c4909d042445e))
+
+
+### Documentation
+
+* **agents:** simplify local agent workflow ([#16](https://github.com/larueli/biblisann/issues/16)) ([e6e35e0](https://github.com/larueli/biblisann/commit/e6e35e0aad297d0a2d5a1a3a9a5de950f94e196a))
+* **config:** complete compose environment example ([#12](https://github.com/larueli/biblisann/issues/12)) ([f97ae76](https://github.com/larueli/biblisann/commit/f97ae7638a808b8917da4e9e0766b84e20b61520))
+
 ## [0.1.1](https://github.com/larueli/biblisann/compare/v0.1.0...v0.1.1) (2026-11-27)
 
 
