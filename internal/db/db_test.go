@@ -13,10 +13,8 @@ import (
 
 	"github.com/larueli/biblisann/internal/db"
 	dbsqlc "github.com/larueli/biblisann/internal/db/sqlc"
+	"github.com/larueli/biblisann/internal/dbtest"
 )
-
-// postgresImage is pinned by digest-free major tag for tests; production images are pinned in deploy/.
-const postgresImage = "postgres:18-alpine"
 
 func newPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
@@ -25,7 +23,7 @@ func newPool(t *testing.T) *pgxpool.Pool {
 	}
 	testcontainers.SkipIfProviderIsNotHealthy(t)
 	ctx := context.Background()
-	ctr, err := postgres.Run(ctx, postgresImage,
+	ctr, err := postgres.Run(ctx, dbtest.Image(),
 		postgres.WithDatabase("biblisann"), postgres.WithUsername("test"), postgres.WithPassword("test"),
 		postgres.BasicWaitStrategies(),
 		testcontainers.WithWaitStrategy(wait.ForLog("database system is ready to accept connections").WithOccurrence(2)),

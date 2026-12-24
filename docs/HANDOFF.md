@@ -36,7 +36,7 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 - Remaining limits: imported covers are stored best-effort after the database commit; registration capacity can be unavailable for the 24-hour client grace period. The exact image-signature identity must be confirmed on the first real release and republish.
 - Logical backup v1 restore is refused; v2 preserves identity factors and requires the original key for TOTP. Existing email addresses default unverified, existing shares remain and need review; old SCIM accounts may need administrator-assisted recovery. Unscoped offline queues remain on disk but are not automatically replayed.
 
-- Dependency update (uncommitted in the task worktree): Dependabot PRs #24 to #27 combined, plus Go 1.27.5. Their CI `check` failed because `govulncheck` flags the Go 1.27.4 standard library. `make check`, `make e2e` and `make docker` passed. Commit as `fix(deps):` so a patched release is cut; security review of `.github/` and `Dockerfile` is still due before merge. PR #17 (PostgreSQL 19) is excluded: the 19 image refuses to start on an 18 volume, so it needs a documented upgrade first.
+- Dependency update on the task branch (not pushed): Dependabot PRs #24 to #27 plus Go 1.27.5 (`fix(deps)`; CI failed on the 1.27.4 standard library). Compose now ships PostgreSQL 19 with tested upgrade steps in `docs/user/install.md` (ADR 0032), replacing PR #17; 18 stays supported (`postgres-min` CI job). Keep the `BREAKING CHANGE:` footer when squash-merging.
 
 ## Next
 
