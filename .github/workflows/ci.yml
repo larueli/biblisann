@@ -41,6 +41,22 @@ jobs:
           prek-version: "0.5.11"
       - run: make check
 
+  # `check` runs the suite on the PostgreSQL the deployment files ship; this job runs it on the
+  # oldest major version still supported.
+  postgres-min:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: make test
+        env:
+          BIBLISANN_TEST_PG_IMAGE: postgres:18-alpine
+
   # The squash-merge commit is the PR title, and the releaser reads it: it must be a
   # Conventional Commit. The title goes through the environment, never into the shell command.
   pr-title:
