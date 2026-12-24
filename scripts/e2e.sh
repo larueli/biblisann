@@ -8,7 +8,7 @@ cleanup() { kill "${app_pid:-0}" 2>/dev/null || true; docker rm -f "$name" >/dev
 trap cleanup EXIT
 tmp="$(mktemp -d)"
 docker run -d --name "$name" -e POSTGRES_PASSWORD=e2e -e POSTGRES_DB=biblisann -p "127.0.0.1:${port}:5432" \
-  postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71 >/dev/null
+  postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f >/dev/null
 # The image starts a temporary server for initialization, then restarts: wait for the second "ready".
 for _ in $(seq 1 60); do [ "$(docker logs "$name" 2>&1 | grep -c "ready to accept connections")" -ge 2 ] && break; sleep 1; done
 BIBLISANN_DATABASE_URL="postgres://postgres:e2e@127.0.0.1:${port}/biblisann?sslmode=disable" \

@@ -64,5 +64,9 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # A new PostgreSQL major cannot start on the old data: it is moved by hand, with upgrade steps.
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "build(deps)"

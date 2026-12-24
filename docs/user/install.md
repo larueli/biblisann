@@ -1,6 +1,6 @@
 # Install
 
-Biblisann is one static binary that embeds the web app. The only required service is PostgreSQL (tested on 18 and 19).
+Biblisann is one static binary that embeds the web app. The only required service is PostgreSQL (18 or newer; the Compose files ship 19).
 
 Set `BIBLISANN_BASE_URL` to the public address users type in their browser (scheme and host, no path). Passkeys, OAuth and cookies depend on it.
 
@@ -115,3 +115,78 @@ docker compose -f compose.example.yaml up -d
 Set `BIBLISANN_VERSION` in `.env` to a published release tag without the leading `v`. Set `BIBLISANN_BASE_URL` to the public HTTPS origin when using a reverse proxy. The secret key is a base64-encoded random 32-byte value, not a password. Preserve it with your backups: changing or losing it prevents decryption of existing authenticator secrets. The application can start without a key, but TOTP is unavailable; the Compose example requires the file so TOTP is ready to use.
 
 The example runs the published image with a read-only root filesystem and no capabilities, keeps secrets in files, and publishes the port on loopback for your reverse proxy. Every setting is listed in [Configuration](configuration.md).
+
+## Upgrade the Compose database from PostgreSQL 18 to 19
+
+PostgreSQL cannot open the data of an older major version. If you start the new Compose file on an
+existing 18 volume, the `db` container stops with an error and your data is left untouched. Move the
+data with a dump and a restore. The application is down during the procedure.
+
+The commands below are for `compose.example.yaml`. For the development stack, use
+`compose.yaml` in their place.
+
+Run each block as a whole: the commands are chained so that a failure stops before anything is
+deleted or started.
+
+1. **Before** replacing the Compose file, while the database still runs 18, stop the application and
+   dump the database. Keep a copy of the old Compose file until the upgrade is verified.
+
+   ```bash
+   umask 077
+   cp compose.example.yaml compose.pg18.yaml
+   docker compose -f compose.example.yaml stop app &&
+   docker compose -f compose.example.yaml exec -T db \
+     pg_dump -U biblisann -d biblisann --format=custom > biblisann-pg18.dump &&
+   docker compose -f compose.example.yaml exec -T db pg_restore -f /dev/null < biblisann-pg18.dump &&
+   echo "dump is complete"
+   ```
+
+   Do not continue unless the last line printed is `dump is complete`.
+
+2. Stop the stack, copy the old volume, and remove the original only if the copy succeeded. Volume
+   names start with the Compose project name, `biblisann` by default (check with `docker volume ls`).
+
+   ```bash
+   docker compose -f compose.example.yaml down &&
+   docker volume create biblisann_pgdata_18 &&
+   docker run --rm -v biblisann_pgdata:/from:ro -v biblisann_pgdata_18:/to \
+     postgres:18-alpine cp -a /from/. /to/ &&
+   docker volume rm biblisann_pgdata
+   ```
+
+3. Replace the Compose file with the new one, start the database alone, restore in one transaction,
+   then start the rest.
+
+   ```bash
+   docker compose -f compose.example.yaml up -d --wait db &&
+   docker compose -f compose.example.yaml exec -T db \
+     pg_restore -U biblisann -d biblisann --single-transaction < biblisann-pg18.dump &&
+   docker compose -f compose.example.yaml up -d
+   ```
+
+4. Sign in and check your libraries. Then delete the copies and the dump:
+
+   ```bash
+   docker volume rm biblisann_pgdata_18
+   rm biblisann-pg18.dump compose.pg18.yaml
+   ```
+
+The dump and the volume copy hold everything in the database, including password hashes and
+encrypted authenticator secrets. Do not leave them in a shared or synced directory.
+
+### If the upgrade fails
+
+If step 1 or 2 fails, the original volume is still there: start the old Compose file again. If step
+2 succeeded, go back to 18 by restoring the volume from the copy, as below. Anything written while
+running 19 is lost. Never add `-v` to `down`: it also deletes the covers.
+
+```bash
+docker compose -f compose.example.yaml down &&
+docker volume rm -f biblisann_pgdata &&
+docker volume create biblisann_pgdata &&
+docker run --rm -v biblisann_pgdata_18:/from:ro -v biblisann_pgdata:/to \
+  postgres:18-alpine cp -a /from/. /to/ &&
+docker compose -f compose.pg18.yaml up -d
+```
+
+To stay on 18 for now, keep `image: postgres:18-alpine` in your Compose file: it remains supported.

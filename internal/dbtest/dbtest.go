@@ -21,11 +21,12 @@ import (
 	"github.com/larueli/biblisann/internal/db"
 )
 
-// defaultImage is the PostgreSQL the suite runs on; set BIBLISANN_TEST_PG_IMAGE to try another one
-// (CI runs the suite on every supported major version).
-const defaultImage = "postgres:18-alpine"
+// defaultImage is the PostgreSQL the deployment files ship. CI also runs the suite on the oldest
+// supported major version through BIBLISANN_TEST_PG_IMAGE.
+const defaultImage = "postgres:19-alpine"
 
-func image() string {
+// Image returns the PostgreSQL image tests must start.
+func Image() string {
 	if v := os.Getenv("BIBLISANN_TEST_PG_IMAGE"); v != "" {
 		return v
 	}
@@ -63,7 +64,7 @@ func start(ctx context.Context) {
 }
 
 func run(ctx context.Context) (*postgres.PostgresContainer, error) {
-	return postgres.Run(ctx, image(),
+	return postgres.Run(ctx, Image(),
 		postgres.WithDatabase("postgres"), postgres.WithUsername("test"), postgres.WithPassword("test"),
 		// Small and fast: this host may have little RAM and no swap.
 		testcontainers.WithCmdArgs("-c", "shared_buffers=16MB", "-c", "max_connections=50", "-c", "fsync=off", "-c", "work_mem=2MB"),
