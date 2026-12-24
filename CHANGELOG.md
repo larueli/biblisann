@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0](https://github.com/larueli/biblisann/compare/v0.2.0...v0.3.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* **compose:** ship PostgreSQL 19 and update dependencies ([#29](https://github.com/larueli/biblisann/issues/29))
+
+### Features
+
+* **compose:** ship PostgreSQL 19 and update dependencies ([#29](https://github.com/larueli/biblisann/issues/29)) ([92aa946](https://github.com/larueli/biblisann/commit/92aa9469bb912254da63ee54a57f7a108591f7a3))
+
 ## [0.2.0](https://github.com/larueli/biblisann/compare/v0.1.1...v0.2.0) (2026-11-30)
 
 
