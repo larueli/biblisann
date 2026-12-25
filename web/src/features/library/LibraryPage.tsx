@@ -1,32 +1,52 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { field, muted, primary } from "../../app/ui";
+import { field, muted, primary, secondary } from "../../app/ui";
 import { EmptyState } from "../../components/EmptyState";
 import { LibraryIcon } from "../../components/icons";
-import { BookActions } from "./BookActions";
 import { Cover } from "./Cover";
 import { chooseLibrary, useCurrentLibrary } from "./currentLibrary";
 import { canRefresh, RefreshLibraryButton } from "./RefreshButtons";
 import { useCreateLibrary, useInstances, useLibraries } from "./useLibraries";
 
+type Layout = "grid" | "list";
+const layoutKey = "biblisann.layout";
+
 function Shelf({ libraryId }: { libraryId: string }) {
   const { t } = useTranslation();
   const role = useLibraries().data?.find((l) => l.id === libraryId)?.role;
   const [q, setQ] = useState("");
+  const [layout, setLayout] = useState<Layout>(() =>
+    localStorage.getItem(layoutKey) === "list" ? "list" : "grid",
+  );
   const instances = useInstances(libraryId, q);
+  const books = instances.data?.pages.flatMap((page) => page.items ?? []);
+  const grid = layout === "grid";
   return (
     <section className="flex flex-col gap-3">
-      <input
-        type="search"
-        className={field}
-        placeholder={t("library.search")}
-        aria-label={t("library.search")}
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-      />
+      <div className="flex gap-2">
+        <input
+          type="search"
+          className={field}
+          placeholder={t("library.search")}
+          aria-label={t("library.search")}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <button
+          type="button"
+          className={`${secondary} shrink-0`}
+          onClick={() => {
+            const next = grid ? "list" : "grid";
+            localStorage.setItem(layoutKey, next);
+            setLayout(next);
+          }}
+        >
+          {t(grid ? "library.showList" : "library.showCovers")}
+        </button>
+      </div>
       {instances.isPending && <p>{t("common.loading")}</p>}
-      {instances.data?.length === 0 && (
+      {books?.length === 0 && (
         <EmptyState icon={<LibraryIcon />} message={t(q ? "library.noResults" : "library.empty")}>
           {!q && (
             <Link to="/scan/$libraryId" params={{ libraryId }} className={primary}>
@@ -35,19 +55,53 @@ function Shelf({ libraryId }: { libraryId: string }) {
           )}
         </EmptyState>
       )}
-      <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-surface px-3 empty:hidden">
-        {instances.data?.map((i) => (
-          <li key={i.id} className="flex gap-4 py-3">
-            <Cover book={i} />
-            <div>
-              <p className="font-display text-lg leading-snug">{i.title}</p>
-              <p className={muted}>{i.authors.join(", ")}</p>
-              {i.isbn13 && <p className="text-xs text-subtle">{i.isbn13}</p>}
-              <BookActions item={i} />
-            </div>
+      <ul
+        className={
+          grid
+            ? "grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-6"
+            : "flex flex-col divide-y divide-line rounded-xl border border-line bg-surface px-3 empty:hidden"
+        }
+      >
+        {books?.map((i) => (
+          <li key={i.id} className="min-w-0">
+            <Link
+              to="/book/$instanceId"
+              params={{ instanceId: i.id }}
+              className={grid ? "flex flex-col gap-1.5" : "flex gap-4 py-3"}
+            >
+              <Cover
+                book={{
+                  id: i.id,
+                  title: i.title,
+                  src: i.cover_id ? `/v1/covers/${i.cover_id}?thumb=1` : undefined,
+                }}
+                className={grid ? "aspect-2/3 w-full" : "h-24 w-16 shrink-0"}
+              />
+              <span className="flex min-w-0 flex-col">
+                <span
+                  className={`font-display leading-snug ${grid ? "line-clamp-2 text-sm" : "text-lg"}`}
+                >
+                  {i.title}
+                </span>
+                <span className={`${muted} ${grid ? "truncate text-xs" : ""}`}>
+                  {i.authors.join(", ")}
+                </span>
+                {!grid && i.isbn13 && <span className="text-xs text-subtle">{i.isbn13}</span>}
+              </span>
+            </Link>
           </li>
         ))}
       </ul>
+      {instances.hasNextPage && (
+        <button
+          type="button"
+          className={`${secondary} self-center`}
+          disabled={instances.isFetchingNextPage}
+          onClick={() => instances.fetchNextPage()}
+        >
+          {t("library.more")}
+        </button>
+      )}
       {canRefresh(role) && <RefreshLibraryButton libraryId={libraryId} />}
     </section>
   );

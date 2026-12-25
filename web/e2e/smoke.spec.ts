@@ -43,6 +43,14 @@ test("scan to list: register, create a library, add a book by ISBN, find it", as
   await page.getByLabel("Search title, author, ISBN…").fill("petit prnce"); // typo on purpose
   await expect(page.getByText("Le Petit Prince")).toBeVisible();
 
+  // The book has its own page, where the reading status is one tap.
+  await page.getByRole("link", { name: /Le Petit Prince/ }).click();
+  await expect(page.getByRole("heading", { name: "Le Petit Prince", level: 1 })).toBeVisible();
+  const toRead = page.getByRole("button", { name: "To read", exact: true });
+  await toRead.click();
+  await expect(toRead).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("link", { name: "Back to the books" }).click();
+
   // Shelf view: create a place, then move the book onto it from the shelf screen.
   await page.getByRole("link", { name: "Places" }).click();
   await page.getByLabel("Place name").fill("Living room shelf");
