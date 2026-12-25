@@ -27,9 +27,11 @@ render external --set database.external.existingSecret=db
 render metrics --set database.external.existingSecret=db --set metrics.tokenSecret.name=metrics
 render cnpg --set database.mode=cnpg --set ingress.enabled=true
 
-# CRDs (CloudNativePG, Prometheus Operator) have no schema in the default catalogue.
+# CRDs (CloudNativePG, Prometheus Operator) have no schema in the default catalogue. Skip the
+# rendered one by name: looking it up downloads nothing useful and fails on a network error.
 GOMEMLIMIT=1GiB go run "github.com/yannh/kubeconform/cmd/kubeconform@${KUBECONFORM_VERSION}" \
-  -strict -summary -ignore-missing-schemas -kubernetes-version "$KUBE_VERSION" "$out"/*.yaml
+  -strict -summary -ignore-missing-schemas -skip postgresql.cnpg.io/v1/Cluster \
+  -kubernetes-version "$KUBE_VERSION" "$out"/*.yaml
 
 GOMEMLIMIT=1GiB go run "golang.stackrox.io/kube-linter/cmd/kube-linter@${KUBE_LINTER_VERSION}" \
   lint --config scripts/kube-linter.yaml "$out"
