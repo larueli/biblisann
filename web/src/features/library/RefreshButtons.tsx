@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, problemMessage } from "../../api/client";
 import { muted, secondary } from "../../app/ui";
@@ -36,7 +36,9 @@ export function RefreshLibraryButton({ libraryId }: { libraryId: string }) {
 
 export function RefreshBookButton({ editionId }: { editionId: string }) {
   const { t } = useTranslation();
+  const qc = useQueryClient();
   const refresh = useMutation({
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["edition", editionId] }),
     mutationFn: async () => {
       const { data, error } = await api.POST("/v1/editions/{id}/refresh", {
         params: { path: { id: editionId } },

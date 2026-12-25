@@ -1,0 +1,247 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useParams } from "@tanstack/react-router";
+import { type FormEvent, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { api, problemMessage, type Schemas } from "../../api/client";
+import { field, muted, primary, secondary } from "../../app/ui";
+import { useSession } from "../auth/session";
+import { CatalogAdmin } from "../library/CatalogAdmin";
+import { Cover } from "../library/Cover";
+import { canRefresh, RefreshBookButton } from "../library/RefreshButtons";
+import { useLibraries } from "../library/useLibraries";
+import { ReviewForm } from "./ReviewForm";
+
+const statuses = ["to_read", "reading", "read", "abandoned"] as const;
+type Status = (typeof statuses)[number];
+
+function useCopy(id: string) {
+  return useQuery({
+    queryKey: ["instance", id],
+    queryFn: async () => {
+      const { data, response } = await api.GET("/v1/instances/{id}", { params: { path: { id } } });
+      if (response.status === 404) return null;
+      if (!data) throw new Error("copy failed");
+      return data;
+    },
+  });
+}
+
+function useEdition(id: string) {
+  return useQuery({
+    queryKey: ["edition", id],
+    queryFn: async () => {
+      const { data } = await api.GET("/v1/editions/{id}", { params: { path: { id } } });
+      if (!data) throw new Error("edition failed");
+      return data;
+    },
+  });
+}
+
+export function BookPage() {
+  const { t } = useTranslation();
+  const { instanceId } = useParams({ strict: false }) as { instanceId: string };
+  const copy = useCopy(instanceId);
+  if (copy.data) return <Book copy={copy.data} />;
+  if (copy.isPending) return <p aria-busy="true">{t("common.loading")}</p>;
+  return <p role="alert">{t("book.notFound")}</p>;
+}
+
+function Book({ copy }: { copy: Schemas["InstanceBody"] }) {
+  const { t } = useTranslation();
+  const edition = useEdition(copy.edition_id);
+  const places = useQuery({
+    queryKey: ["places", copy.library_id],
+    queryFn: async () => {
+      const { data } = await api.GET("/v1/libraries/{id}/places", {
+        params: { path: { id: copy.library_id } },
+      });
+      if (!data) throw new Error("places failed");
+      return data;
+    },
+  });
+  const isAdmin = useSession().data?.user.is_admin === true;
+  const role = useLibraries().data?.find((l) => l.id === copy.library_id)?.role;
+  const [editing, setEditing] = useState(false);
+  const e = edition.data;
+  if (!e) return <p aria-busy="true">{t("common.loading")}</p>;
+
+  const place = places.data?.find((p) => p.id === copy.place_id)?.name;
+  const details = [
+    [t("book.publisher"), e.publisher],
+    [t("book.year"), e.published_year],
+    [t("book.pages"), e.pages],
+    [t("book.language"), e.language],
+    [t("book.isbn"), e.isbn13],
+    [t("book.place"), place],
+    [t("book.notes"), copy.notes],
+  ].filter(([, value]) => Boolean(value));
+
+  return (
+    <main className="flex flex-col gap-6">
+      <Link to="/" className="self-start underline">
+        {t("book.back")}
+      </Link>
+      <header className="flex gap-4">
+        <Cover
+          book={{ id: e.id, title: e.title, src: e.cover_url }}
+          className="h-44 w-30 shrink-0"
+        />
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="text-3xl leading-tight">{e.title}</h1>
+          {e.subtitle && <p className="font-display text-lg text-subtle">{e.subtitle}</p>}
+          <p>{e.authors.join(", ")}</p>
+          {e.series_name && (
+            <p className={muted}>
+              {e.series_name}
+              {e.series_position ? ` #${e.series_position}` : ""}
+            </p>
+          )}
+        </div>
+      </header>
+
+      <Reading workId={e.work_id} />
+
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+        {details.map(([label, value]) => (
+          <div key={String(label)} className="contents">
+            <dt className="text-subtle">{label}</dt>
+            <dd className="break-words">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {e.description && <p className="max-w-prose whitespace-pre-line">{e.description}</p>}
+
+      <Lend instanceId={copy.id} />
+
+      {(isAdmin || canRefresh(role)) && (
+        <section className="flex flex-col gap-3">
+          <button
+            type="button"
+            className={`${secondary} self-start`}
+            aria-expanded={editing}
+            onClick={() => setEditing(!editing)}
+          >
+            {t("book.edit")}
+          </button>
+          {editing &&
+            (isAdmin ? <CatalogAdmin editionId={e.id} /> : <RefreshBookButton editionId={e.id} />)}
+        </section>
+      )}
+    </main>
+  );
+}
+
+/** My reading status in one tap, then my grade and comment. */
+function Reading({ workId }: { workId: string }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const state = useQuery({
+    queryKey: ["work-state", workId],
+    queryFn: async () => {
+      const { data } = await api.GET("/v1/works/{id}/me", { params: { path: { id: workId } } });
+      if (!data) throw new Error("state failed");
+      return data;
+    },
+  });
+  const params = { params: { path: { id: workId } } };
+  const done = () => qc.invalidateQueries({ queryKey: ["work-state", workId] });
+  const setStatus = useMutation({
+    // Tapping the current status again removes it.
+    mutationFn: async (status: Status | null) => {
+      const { error } = status
+        ? await api.PUT("/v1/works/{id}/reading", { ...params, body: { status } })
+        : await api.DELETE("/v1/works/{id}/reading", params);
+      if (error) throw new Error(problemMessage(error));
+    },
+    onSuccess: done,
+  });
+  const saveReview = useMutation({
+    mutationFn: async (body: { grade?: number; comment: string }) => {
+      const { error } = await api.PUT("/v1/works/{id}/grade", { ...params, body });
+      if (error) throw new Error(problemMessage(error));
+    },
+    onSuccess: done,
+  });
+  if (!state.data) return null;
+  const current = state.data.reading?.status;
+  const error = setStatus.error ?? saveReview.error;
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+      <h2 className="text-lg">{t("book.status")}</h2>
+      <fieldset className="flex flex-wrap gap-2">
+        <legend className="sr-only">{t("book.status")}</legend>
+        {statuses.map((s) => (
+          <button
+            key={s}
+            type="button"
+            aria-pressed={current === s}
+            className={current === s ? primary : secondary}
+            onClick={() => setStatus.mutate(current === s ? null : s)}
+          >
+            {t(`book.statuses.${s}`)}
+          </button>
+        ))}
+      </fieldset>
+      <ReviewForm
+        grade={state.data.grade?.grade}
+        comment={state.data.grade?.comment ?? ""}
+        onSave={(review) => saveReview.mutate(review)}
+      />
+      {state.data.external_grades.length > 0 && (
+        <ul className={`${muted} flex flex-wrap gap-x-4`}>
+          {state.data.external_grades.map((g) => (
+            <li key={g.source}>
+              {g.source}: {g.grade}/{g.scale}
+            </li>
+          ))}
+        </ul>
+      )}
+      {saveReview.isSuccess && <p role="status">{t("book.saved")}</p>}
+      {error && <p role="alert">{error.message}</p>}
+    </section>
+  );
+}
+
+function Lend({ instanceId }: { instanceId: string }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [who, setWho] = useState("");
+  const lend = useMutation({
+    mutationFn: async () => {
+      const { error } = await api.POST("/v1/instances/{id}/lend", {
+        params: { path: { id: instanceId } },
+        body: { counterparty: who },
+      });
+      if (error) throw new Error(problemMessage(error));
+    },
+    onSuccess: async () => {
+      setWho("");
+      await qc.invalidateQueries({ queryKey: ["loans"] });
+    },
+  });
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        lend.mutate();
+      }}
+    >
+      <div className="flex gap-2">
+        <input
+          className={field}
+          required
+          value={who}
+          onChange={(e) => setWho(e.target.value)}
+          placeholder={t("book.lendTo")}
+          aria-label={t("book.lendTo")}
+        />
+        <button type="submit" className={primary}>
+          {t("book.lend")}
+        </button>
+      </div>
+      {lend.isError && <p role="alert">{lend.error.message}</p>}
+      {lend.isSuccess && <p role="status">{t("book.lent")}</p>}
+    </form>
+  );
+}

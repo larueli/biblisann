@@ -56,7 +56,10 @@
     "name": "Nom de la bibliothèque",
     "namePlaceholder": "Ma bibliothèque",
     "create": "Créer la bibliothèque",
-    "addFirst": "Ajouter un premier livre"
+    "addFirst": "Ajouter un premier livre",
+    "showList": "Liste",
+    "showCovers": "Couvertures",
+    "more": "Voir plus de livres"
   },
   "scan": {
     "title": "Scanner des livres",
@@ -171,8 +174,7 @@
     "codeSent": "Code envoyé."
   },
   "book": {
-    "actions": "Lecture, note, prêt",
-    "status": "Statut de lecture",
+    "status": "Ma lecture",
     "statuses": {
       "to_read": "À lire",
       "reading": "En cours",
@@ -184,7 +186,18 @@
     "save": "Enregistrer",
     "lendTo": "Prêter à…",
     "lend": "Prêter",
-    "lent": "Prêté. Voir l'onglet Prêts."
+    "lent": "Prêté. Voir l'onglet Prêts.",
+    "back": "Retour aux livres",
+    "notFound": "Ce livre n’est pas dans vos bibliothèques.",
+    "publisher": "Éditeur",
+    "year": "Année",
+    "pages": "Pages",
+    "language": "Langue",
+    "isbn": "ISBN",
+    "place": "Emplacement",
+    "notes": "Notes",
+    "edit": "Modifier la fiche",
+    "saved": "Enregistré."
   },
   "security": {
     "title": "Authentification à deux facteurs",
