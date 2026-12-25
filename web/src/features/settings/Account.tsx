@@ -5,7 +5,7 @@ import { api, problemMessage } from "../../api/client";
 import { field, muted, primary, secondary } from "../../app/ui";
 import { clearLocalData, useSession } from "../auth/session";
 
-function Sessions() {
+export function Sessions() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const sessions = useQuery({
@@ -88,7 +88,7 @@ function Sessions() {
   );
 }
 
-function DataExchange() {
+export function DataExchange() {
   const { t } = useTranslation();
   const [message, setMessage] = useState<string | null>(null);
   const upload = useMutation({
@@ -141,7 +141,7 @@ function DataExchange() {
   );
 }
 
-function DeleteAccount() {
+export function DeleteAccount() {
   const { t } = useTranslation();
   const session = useSession();
   const [open, setOpen] = useState(false);
@@ -210,15 +210,5 @@ function DeleteAccount() {
         </form>
       )}
     </section>
-  );
-}
-
-export function AccountSection() {
-  return (
-    <>
-      <Sessions />
-      <DataExchange />
-      <DeleteAccount />
-    </>
   );
 }

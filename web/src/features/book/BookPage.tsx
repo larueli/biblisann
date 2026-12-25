@@ -78,7 +78,7 @@ function Book({ copy }: { copy: Schemas["InstanceBody"] }) {
 
   return (
     <main className="flex flex-col gap-6">
-      <Link to="/" className="self-start underline">
+      <Link to="/library" className="self-start underline">
         {t("book.back")}
       </Link>
       <header className="flex gap-4">
@@ -202,20 +202,22 @@ function Reading({ workId }: { workId: string }) {
   );
 }
 
-function Lend({ instanceId }: { instanceId: string }) {
+export function Lend({ instanceId }: { instanceId: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [who, setWho] = useState("");
+  const [due, setDue] = useState("");
   const lend = useMutation({
     mutationFn: async () => {
       const { error } = await api.POST("/v1/instances/{id}/lend", {
         params: { path: { id: instanceId } },
-        body: { counterparty: who },
+        body: { counterparty: who, ...(due ? { due_on: due } : {}) },
       });
       if (error) throw new Error(problemMessage(error));
     },
     onSuccess: async () => {
       setWho("");
+      setDue("");
       await qc.invalidateQueries({ queryKey: ["loans"] });
     },
   });
@@ -240,6 +242,10 @@ function Lend({ instanceId }: { instanceId: string }) {
           {t("book.lend")}
         </button>
       </div>
+      <label className="flex items-center gap-2 text-sm">
+        {t("loans.dueDate")}
+        <input type="date" className={field} value={due} onChange={(e) => setDue(e.target.value)} />
+      </label>
       {lend.isError && <p role="alert">{lend.error.message}</p>}
       {lend.isSuccess && <p role="status">{t("book.lent")}</p>}
     </form>

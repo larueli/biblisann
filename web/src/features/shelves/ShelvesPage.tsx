@@ -25,7 +25,7 @@ function NoLibrary() {
     <main className="flex flex-col gap-4">
       <h1 className="text-3xl">{t("shelves.title")}</h1>
       <EmptyState icon={<ShelvesIcon />} message={t("shelves.noLibrary")}>
-        <Link to="/" className={secondary}>
+        <Link to="/library" className={secondary}>
           {t("nav.library")}
         </Link>
       </EmptyState>

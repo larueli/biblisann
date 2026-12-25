@@ -5,8 +5,10 @@ Biblisann keeps track of the physical books you own: where they are, whether you
 !!! note "Status"
     Biblisann is `0.x`: features land slice by slice (see the [roadmap](../roadmap.md)).
 
-- [First run](first-run.md): create the administrator, a library, and add your first books.
+![The home screen](../assets/screenshots/home.png)
 
+- [First run](first-run.md): create the administrator, a library, and add your first books.
+- [Organise, lend and automate](organise.md): shelves, reading, loans, sharing, imports.
 - [Install](install.md): Docker Compose, container, binary, Kubernetes.
 - [Configuration](configuration.md): every setting and how to provide secrets.
 

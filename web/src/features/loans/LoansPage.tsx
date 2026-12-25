@@ -5,12 +5,11 @@ import { api, problemMessage } from "../../api/client";
 import { field, muted, primary, secondary } from "../../app/ui";
 import { EmptyState } from "../../components/EmptyState";
 import { LoansIcon } from "../../components/icons";
-import { useLibraries } from "../library/useLibraries";
+import { useCurrentLibrary } from "../library/currentLibrary";
 
 export function LoansPage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const libraries = useLibraries();
   const loans = useQuery({
     queryKey: ["loans"],
     queryFn: async () => {
@@ -22,7 +21,7 @@ export function LoansPage() {
   const [title, setTitle] = useState("");
   const [who, setWho] = useState("");
   const [due, setDue] = useState("");
-  const libraryId = libraries.data?.[0]?.id;
+  const libraryId = useCurrentLibrary();
   const borrow = useMutation({
     mutationFn: async () => {
       if (!libraryId) return;
@@ -49,7 +48,8 @@ export function LoansPage() {
   return (
     <main className="flex flex-col gap-6">
       <section>
-        <h2 className="text-lg font-semibold">{t("loans.open")}</h2>
+        <h1 className="text-3xl">{t("nav.loans")}</h1>
+        <h2 className="mt-4 text-lg font-semibold">{t("loans.open")}</h2>
         {loans.data?.length === 0 && <EmptyState icon={<LoansIcon />} message={t("loans.none")} />}
         <ul className="mt-2 flex flex-col divide-y divide-line">
           {loans.data?.map((l) => (

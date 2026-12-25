@@ -14,11 +14,17 @@ import { InvitePage } from "../features/auth/InvitePage";
 import { LoginPage } from "../features/auth/LoginPage";
 import { ResetPage } from "../features/auth/ResetPage";
 import { BookPage } from "../features/book/BookPage";
+import { HomePage } from "../features/home/HomePage";
 import { LibraryPage } from "../features/library/LibraryPage";
 import { ListsPage } from "../features/lists/ListsPage";
 import { LoansPage } from "../features/loans/LoansPage";
 import { ScanPage } from "../features/scan/ScanPage";
-import { SettingsPage } from "../features/settings/SettingsPage";
+import {
+  AccountSettings,
+  AdminSettings,
+  DataSettings,
+  SharingSettings,
+} from "../features/settings/SettingsPage";
 import { PlaceRedirect } from "../features/shelves/PlaceRedirect";
 import { ShelvesPage } from "../features/shelves/ShelvesPage";
 import { MorePage, Shell } from "./Nav";
@@ -91,7 +97,7 @@ const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
   beforeLoad: ({ context }) => requireSession(context.queryClient),
-  component: inShell(LibraryPage),
+  component: inShell(HomePage),
 });
 function inShell(Page: () => React.JSX.Element) {
   return function Wrapped() {
@@ -111,6 +117,7 @@ const guarded = <P extends string>(path: P, component: () => React.JSX.Element) 
     component,
   });
 const bookRoute = guarded("/book/$instanceId", inShell(BookPage));
+const libraryRoute = guarded("/library", inShell(LibraryPage));
 const listsRoute = guarded("/lists", inShell(ListsPage));
 const loansRoute = guarded("/loans", inShell(LoansPage));
 const moreRoute = guarded("/more", inShell(MorePage));
@@ -122,7 +129,10 @@ const placesRoute = createRoute({
     throw redirect({ to: "/shelves" });
   },
 });
-const settingsRoute = guarded("/settings", inShell(SettingsPage));
+const settingsRoute = guarded("/settings", inShell(AccountSettings));
+const sharingRoute = guarded("/settings/sharing", inShell(SharingSettings));
+const dataRoute = guarded("/settings/data", inShell(DataSettings));
+const adminRoute = guarded("/settings/admin", inShell(AdminSettings));
 const shelvesRoute = guarded("/shelves", inShell(ShelvesPage));
 
 const scanRoute = createRoute({
@@ -148,11 +158,15 @@ const routeTree = rootRoute.addChildren([
   scanRoute,
   placeRedirectRoute,
   bookRoute,
+  libraryRoute,
   listsRoute,
   loansRoute,
   moreRoute,
   placesRoute,
   settingsRoute,
+  sharingRoute,
+  dataRoute,
+  adminRoute,
   shelvesRoute,
 ]);
 

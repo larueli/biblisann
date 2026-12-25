@@ -54,7 +54,7 @@ export function AdminUsers() {
               {u.email} {u.is_admin && <strong>({t("admin.admin")})</strong>}{" "}
               {u.disabled && <span className={muted}>{t("admin.disabled")}</span>}
             </span>
-            <span className="flex gap-1">
+            <span className="flex flex-wrap gap-1">
               <button
                 type="button"
                 className={secondary}

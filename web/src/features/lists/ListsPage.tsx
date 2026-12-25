@@ -3,7 +3,7 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, problemMessage } from "../../api/client";
 import { field, muted, primary, secondary } from "../../app/ui";
-import { useLibraries } from "../library/useLibraries";
+import { useCurrentLibrary } from "../library/currentLibrary";
 
 function useLists() {
   return useQuery({
@@ -149,7 +149,6 @@ function MissingVolumes({ libraryId }: { libraryId: string }) {
 export function ListsPage() {
   const { t } = useTranslation();
   const lists = useLists();
-  const libraries = useLibraries();
   const qc = useQueryClient();
   const [name, setName] = useState("");
   const create = useMutation({
@@ -162,9 +161,10 @@ export function ListsPage() {
       await qc.invalidateQueries({ queryKey: ["lists"] });
     },
   });
-  const firstLibrary = libraries.data?.[0]?.id;
+  const libraryId = useCurrentLibrary();
   return (
     <main className="flex flex-col gap-6">
+      <h1 className="text-3xl">{t("nav.lists")}</h1>
       {lists.data?.map((l) => (
         <section key={l.id}>
           <h2 className="text-lg font-semibold">
@@ -192,7 +192,7 @@ export function ListsPage() {
           {t("lists.create")}
         </button>
       </form>
-      {firstLibrary && <MissingVolumes libraryId={firstLibrary} />}
+      {libraryId && <MissingVolumes libraryId={libraryId} />}
     </main>
   );
 }

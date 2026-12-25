@@ -20,3 +20,17 @@
   padding: 2.5rem 1rem;
 }
 .bb-features h2 { font-size: 1.1rem; margin-top: 0; }
+
+.bb-shot {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 0;
+}
+
+.bb-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.6rem;
+}

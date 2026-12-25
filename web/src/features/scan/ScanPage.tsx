@@ -131,7 +131,7 @@ function UserScanPage({ userId }: { userId: string }) {
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col gap-4 p-4">
       <header className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">{t("scan.title")}</h1>
-        <Link to="/" className="underline">
+        <Link to="/library" className="underline">
           {t("scan.back")}
         </Link>
       </header>
