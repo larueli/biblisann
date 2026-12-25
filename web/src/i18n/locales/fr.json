@@ -87,7 +87,6 @@
     "library": "Bibliothèque",
     "lists": "Listes",
     "loans": "Prêts",
-    "places": "Emplacements",
     "settings": "Réglages",
     "shelves": "Étagères",
     "scan": "Scanner",
@@ -121,8 +120,6 @@
     "lendHint": "Pour prêter un de vos livres, ouvrez-le dans votre bibliothèque."
   },
   "places": {
-    "title": "Emplacements",
-    "none": "Aucun emplacement.",
     "name": "Nom de l'emplacement",
     "parent": "Dans",
     "noParent": "Niveau principal",
@@ -135,7 +132,14 @@
     "found": "{{count}} livres trouvés",
     "missing": "Manquants",
     "unexpected": "Pas attendus ici",
-    "unscannable": "Sans ISBN, à vérifier à l'œil"
+    "unscannable": "Sans ISBN, à vérifier à l'œil",
+    "edit": "Modifier",
+    "save": "Enregistrer",
+    "addInside": "Nom d’un emplacement à l’intérieur",
+    "delete": "Supprimer l’emplacement",
+    "deleteWarning": "Supprimer « {{name}} » et les emplacements qu’il contient ? Leurs livres sont conservés, sans emplacement.",
+    "confirmDelete": "Oui, supprimer",
+    "keep": "Le garder"
   },
   "settings": {
     "tokens": "Jetons d'accès",
@@ -333,14 +337,20 @@
   },
   "shelves": {
     "title": "Étagères",
-    "noPlaces": "Créez d'abord des emplacements (page Emplacements) : une étagère est un emplacement, ses niveaux sont des emplacements à l'intérieur.",
+    "noPlaces": "Aucun emplacement. Un emplacement est une pièce, une bibliothèque ou une étagère ; ils peuvent s’emboîter.",
     "choose": "Étagère ou pièce",
-    "hint": "Les livres sont des tranches, plus épaisses quand ils ont plus de pages. Glissez un livre vers un autre niveau, ou sélectionnez-le pour le déplacer.",
+    "hint": "Touchez un livre pour l’ouvrir ou le déplacer. À la souris, vous pouvez aussi le faire glisser sur une autre planche.",
     "onTop": "{{name}} (sur l'étagère elle-même)",
     "unplaced": "Livres sans emplacement",
     "empty": "Rien ici.",
     "moveTo": "Déplacer vers",
-    "close": "Fermer"
+    "close": "Fermer",
+    "newPlace": "Nouvel emplacement",
+    "open": "Ouvrir le livre",
+    "failed": "Impossible de charger les étagères.",
+    "truncated": "Seuls les {{count}} premiers livres sont affichés ici.",
+    "noLibrary": "Créez d’abord une bibliothèque.",
+    "unknownLabel": "Cette étiquette ne correspond à aucun emplacement de vos bibliothèques."
   },
   "stepUp": {
     "title": "Confirmez que c'est bien vous",

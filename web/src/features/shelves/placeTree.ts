@@ -1,0 +1,28 @@
+interface Node {
+  id: string;
+  name: string;
+  parent_id?: string | undefined;
+}
+
+/** Places as a flat list, each after its parent, with its depth and the way to it. */
+export function orderPlaces<P extends Node>(places: P[]) {
+  const out: { place: P; depth: number; path: string }[] = [];
+  const walk = (parent: string | undefined, depth: number, above: string) => {
+    for (const place of places) {
+      if (place.parent_id !== parent) continue;
+      const path = above ? `${above} › ${place.name}` : place.name;
+      out.push({ place, depth, path });
+      walk(place.id, depth + 1, path);
+    }
+  };
+  walk(undefined, 0, "");
+  return out;
+}
+
+/** A place and every place inside it: where it cannot be moved, and what deleting it removes. */
+export function subtreeIds(places: Node[], id: string): Set<string> {
+  const ids = new Set([id]);
+  for (const entry of orderPlaces(places))
+    if (entry.place.parent_id && ids.has(entry.place.parent_id)) ids.add(entry.place.id);
+  return ids;
+}

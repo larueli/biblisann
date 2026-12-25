@@ -60,3 +60,21 @@ body {
     outline-offset: 2px;
   }
 }
+
+/* Printing a place label prints the label alone, not the screen around it. */
+@media print {
+  body:has(.print-label) * {
+    visibility: hidden;
+  }
+
+  .print-label,
+  body:has(.print-label) .print-label * {
+    visibility: visible;
+  }
+
+  .print-label {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+}
