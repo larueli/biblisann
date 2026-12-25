@@ -19,12 +19,7 @@ export interface SyncMeta {
 }
 
 export type OutboxStatus =
-  | "pending"
-  | "sending"
-  | "added"
-  | "already_owned"
-  | "not_found"
-  | "failed";
+  "pending" | "sending" | "added" | "already_owned" | "not_found" | "failed";
 
 /** A scan waiting to be replayed. The key makes the replay idempotent on the server. */
 export interface OutboxItem {
