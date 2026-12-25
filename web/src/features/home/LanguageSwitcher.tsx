@@ -8,7 +8,7 @@ export function LanguageSwitcher() {
     <label className="flex items-center gap-2 text-sm">
       <span>{t("language.label")}</span>
       <select
-        className="rounded border border-slate-400 bg-transparent px-2 py-1"
+        className="rounded-lg border border-line bg-surface px-2 py-1"
         value={current}
         onChange={(e) => void i18n.changeLanguage(e.target.value)}
       >

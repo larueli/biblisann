@@ -67,7 +67,7 @@ export function CatalogAdmin({ editionId }: { editionId: string }) {
   const err = save.error ?? providers.error ?? exclude.error;
 
   return (
-    <fieldset className="flex flex-col gap-2 rounded border border-slate-400 p-2">
+    <fieldset className="flex flex-col gap-2 rounded-lg border border-line p-2">
       <legend className={muted}>{t("catalogAdmin.title")}</legend>
       <form
         className="flex flex-col gap-2"

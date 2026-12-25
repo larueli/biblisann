@@ -55,7 +55,8 @@
     "firstRun": "Create your first library to start adding books.",
     "name": "Library name",
     "namePlaceholder": "My home library",
-    "create": "Create library"
+    "create": "Create library",
+    "addFirst": "Add your first book"
   },
   "scan": {
     "title": "Scan books",
@@ -85,7 +86,9 @@
     "loans": "Loans",
     "places": "Places",
     "settings": "Settings",
-    "shelves": "Shelves"
+    "shelves": "Shelves",
+    "scan": "Scan",
+    "more": "More"
   },
   "lists": {
     "wishlist": "Wishlist",

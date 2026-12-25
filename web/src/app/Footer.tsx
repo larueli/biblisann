@@ -13,9 +13,7 @@ export function Footer() {
   });
   if (!about.data) return null;
   return (
-    <footer
-      className={`${muted} mt-auto flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-300 pt-2 dark:border-slate-700`}
-    >
+    <footer className={`${muted} mt-auto flex flex-wrap gap-x-3 gap-y-1 border-t border-line pt-2`}>
       <span>
         Biblisann {about.data.version} · {about.data.license}
       </span>

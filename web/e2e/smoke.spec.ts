@@ -67,6 +67,12 @@ test("scan to list: register, create a library, add a book by ISBN, find it", as
   await page.getByLabel("Profile name").fill("Contributor");
   await page.getByRole("button", { name: "Create the profile" }).click();
   await expect(page.getByText("Contributor")).toBeVisible();
+
+  // On a phone the navigation moves to a bottom bar, and the rest sits under "More".
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("link", { name: "More" }).click();
+  await page.getByRole("link", { name: "Places" }).click();
+  await expect(page.getByRole("heading", { name: "Places" })).toBeVisible();
 });
 
 // The API viewers are hosted by the server itself and must work under its Content-Security-Policy.

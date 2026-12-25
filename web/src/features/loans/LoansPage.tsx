@@ -3,6 +3,8 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, problemMessage } from "../../api/client";
 import { field, muted, primary, secondary } from "../../app/ui";
+import { EmptyState } from "../../components/EmptyState";
+import { LoansIcon } from "../../components/icons";
 import { useLibraries } from "../library/useLibraries";
 
 export function LoansPage() {
@@ -48,8 +50,8 @@ export function LoansPage() {
     <main className="flex flex-col gap-6">
       <section>
         <h2 className="text-lg font-semibold">{t("loans.open")}</h2>
-        {loans.data?.length === 0 && <p className={muted}>{t("loans.none")}</p>}
-        <ul className="mt-2 flex flex-col divide-y divide-slate-300 dark:divide-slate-700">
+        {loans.data?.length === 0 && <EmptyState icon={<LoansIcon />} message={t("loans.none")} />}
+        <ul className="mt-2 flex flex-col divide-y divide-line">
           {loans.data?.map((l) => (
             <li key={l.id} className="flex items-center justify-between gap-2 py-2">
               <div>

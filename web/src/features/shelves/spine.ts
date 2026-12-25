@@ -19,3 +19,8 @@ export function spine(id: string, title: string, pages: number | undefined): Spi
   const width = pages && pages > 0 ? Math.min(52, Math.max(16, Math.round(12 + pages / 12))) : 28;
   return { width, height: 120 + (hash(id) % 5) * 14, hue: hash(title) % 360 };
 }
+
+/** One colour per hue, dark enough for white lettering on any of them. */
+export function spineColor(hue: number): string {
+  return `hsl(${hue} 45% 30%)`;
+}

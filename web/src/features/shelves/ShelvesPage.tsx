@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, problemMessage, type Schemas } from "../../api/client";
 import { field, muted, secondary } from "../../app/ui";
 import { useLibraries } from "../library/useLibraries";
-import { spine } from "./spine";
+import { spine, spineColor } from "./spine";
 
 type Item = Schemas["InstanceListItem"];
 type Place = Schemas["PlaceBody"];
@@ -66,9 +66,9 @@ function Board({
               aria-label={i.title}
               aria-pressed={selected === i.id}
               title={`${i.title}${i.authors.length ? ` — ${i.authors.join(", ")}` : ""}`}
-              style={{ width: s.width, height: s.height, background: `hsl(${s.hue} 45% 36%)` }}
+              style={{ width: s.width, height: s.height, background: spineColor(s.hue) }}
               className={`shrink-0 overflow-hidden rounded-t-sm border-x border-black/30 text-[11px] leading-none text-white ${
-                selected === i.id ? "outline outline-2 outline-offset-1 outline-sky-400" : ""
+                selected === i.id ? "outline outline-2 outline-offset-1 outline-accent" : ""
               }`}
             >
               <span
@@ -192,7 +192,7 @@ export function ShelvesPage() {
       )}
       {selected && (
         <section
-          className="flex flex-col gap-2 rounded border border-slate-400 p-3"
+          className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3"
           aria-live="polite"
         >
           <h3 className="font-semibold">{selected.title}</h3>
