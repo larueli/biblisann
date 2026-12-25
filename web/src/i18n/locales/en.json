@@ -90,7 +90,8 @@
     "settings": "Settings",
     "shelves": "Shelves",
     "scan": "Scan",
-    "more": "More"
+    "more": "More",
+    "home": "Home"
   },
   "lists": {
     "wishlist": "Wishlist",
@@ -175,7 +176,15 @@
     "confirmCode": "Confirmation code",
     "confirm": "Confirm",
     "resendCode": "Send a new code",
-    "codeSent": "Code sent."
+    "codeSent": "Code sent.",
+    "tabs": {
+      "label": "Settings sections",
+      "account": "Account",
+      "sharing": "Sharing",
+      "data": "Data",
+      "admin": "Administration"
+    },
+    "adminOnly": "This page is for administrators."
   },
   "book": {
     "status": "My reading",
@@ -323,7 +332,8 @@
       "admin": "Everything (administrator)"
     },
     "confirmInvite": "No account uses {{email}}. Send an invitation to this address?",
-    "invitationCreated": "Invitation created (valid 7 days, emailed when the server can send mail). Link:"
+    "invitationCreated": "Invitation created (valid 7 days, emailed when the server can send mail). Link:",
+    "none": "You do not administer any library, so there is nothing to share here."
   },
   "groups": {
     "title": "User groups",
@@ -428,5 +438,16 @@
     "noneFailed": "No discarded notifications.",
     "notification": "Notification #{{id}}",
     "retry": "Retry"
+  },
+  "home": {
+    "overdue": "Overdue loans",
+    "readingNow": "Reading now",
+    "recent": "Recently added",
+    "figures": "My reading",
+    "readThisYear": "Read this year",
+    "readEver": "Read in all",
+    "toRead": "To read",
+    "averageGrade": "Average grade",
+    "failed": "Could not load your library."
   }
 }

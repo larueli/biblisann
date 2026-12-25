@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import {
+  HomeIcon,
   LibraryIcon,
   ListsIcon,
   LoansIcon,
@@ -66,7 +67,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-6 overflow-y-auto border-r border-line bg-surface p-4 md:flex">
         {brand}
         <nav aria-label={t("nav.label")} className="flex flex-col gap-1">
-          <Link to="/" className={side}>
+          <Link to="/" className={side} activeOptions={{ exact: true }}>
+            <HomeIcon />
+            {t("nav.home")}
+          </Link>
+          <Link to="/library" className={side}>
             <LibraryIcon />
             {t("nav.library")}
           </Link>
@@ -101,7 +106,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
         aria-label={t("nav.label")}
         className="fixed inset-x-0 bottom-0 z-10 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        <Link to="/" className={bottom}>
+        <Link to="/" className={bottom} activeOptions={{ exact: true }}>
+          <HomeIcon />
+          {t("nav.home")}
+        </Link>
+        <Link to="/library" className={bottom}>
           <LibraryIcon />
           {t("nav.library")}
         </Link>
@@ -109,10 +118,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <Link to="/shelves" className={bottom}>
           <ShelvesIcon />
           {t("nav.shelves")}
-        </Link>
-        <Link to="/loans" className={bottom}>
-          <LoansIcon />
-          {t("nav.loans")}
         </Link>
         <Link to="/more" className={bottom}>
           <MoreIcon />
@@ -130,6 +135,10 @@ export function MorePage() {
   return (
     <main className="flex flex-col gap-3">
       <h1 className="text-3xl">{t("nav.more")}</h1>
+      <Link to="/loans" className={card}>
+        <LoansIcon />
+        {t("nav.loans")}
+      </Link>
       <Link to="/lists" className={card}>
         <ListsIcon />
         {t("nav.lists")}

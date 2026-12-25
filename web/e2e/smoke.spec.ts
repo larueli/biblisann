@@ -51,6 +51,13 @@ test("scan to list: register, create a library, add a book by ISBN, find it", as
   await expect(toRead).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("link", { name: "Back to the books" }).click();
 
+  // Home shows what arrived last and what waits to be read.
+  await page.getByRole("link", { name: "Home" }).click();
+  await expect(page.getByRole("region", { name: "Recently added" })).toContainText(
+    "Le Petit Prince",
+  );
+  await expect(page.getByRole("region", { name: "My reading" })).toContainText("To read");
+
   // Shelf view: create a place, then move the book onto it from the shelf screen.
   await page.getByRole("link", { name: "Shelves" }).click();
   await page.getByLabel("Place name").fill("Living room shelf");
@@ -73,9 +80,11 @@ test("scan to list: register, create a library, add a book by ISBN, find it", as
 
   // Administration screens: a user group, then a custom permission profile on the library.
   await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("link", { name: "Administration" }).click();
   await page.getByLabel("New group name").fill("Family");
   await page.getByRole("button", { name: "Create group" }).click();
   await expect(page.getByRole("button", { name: "Family" })).toBeVisible();
+  await page.getByRole("link", { name: "Sharing" }).click();
   await page.locator("summary", { hasText: "E2E home" }).click(); // opens the sharing panel of the library
   await page.getByLabel("Profile name").fill("Contributor");
   await page.getByRole("button", { name: "Create the profile" }).click();

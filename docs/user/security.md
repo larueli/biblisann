@@ -3,9 +3,9 @@
 ## Ways to sign in
 
 - **Password** (Argon2id, 10 characters minimum).
-- **Two-factor**: Settings > Two-factor authentication shows a QR code for any authenticator app, then gives ten one-time recovery codes. Needs `BIBLISANN_SECRET_KEY` on the server.
-- **Passkeys**: Settings > Passkeys. A passkey replaces password and second factor. Disable with `BIBLISANN_PASSKEYS=false`.
-- **Single sign-on (OIDC)**: see the [OIDC setup guide](oidc.md). To link an existing account, sign in, confirm your identity and use the linking action in Settings. The provider must verify the same email address. Groups in the token become groups in Biblisann; `BIBLISANN_OIDC_GROUPS_CLAIM` selects the claim (default `groups`). When `BIBLISANN_OIDC_ADMIN_GROUP` is set, membership determines administrator status at each sign-in. When unset, OIDC sign-in does not change an existing account's administrator status.
+- **Two-factor**: Settings > Account > Two-factor authentication shows a QR code for any authenticator app, then gives ten one-time recovery codes. Needs `BIBLISANN_SECRET_KEY` on the server.
+- **Passkeys**: Settings > Account > Passkeys. A passkey replaces password and second factor. Disable with `BIBLISANN_PASSKEYS=false`.
+- **Single sign-on (OIDC)**: see the [OIDC setup guide](oidc.md). To link an existing account, sign in, confirm your identity and use the linking action in Settings > Account. The provider must verify the same email address. Groups in the token become groups in Biblisann; `BIBLISANN_OIDC_GROUPS_CLAIM` selects the claim (default `groups`). When `BIBLISANN_OIDC_ADMIN_GROUP` is set, membership determines administrator status at each sign-in. When unset, OIDC sign-in does not change an existing account's administrator status.
 - **Forgot password**: needs SMTP. The link works once for one hour and signs you out everywhere.
 
 ## Administrator recovery from the command line
@@ -44,7 +44,7 @@ API clients see `403` with the detail `step_up_required`; the answer to `GET /v1
 
 ## Provisioning with SCIM
 
-An administrator creates a provisioning token in Settings (*Create provisioning token (SCIM)*, shown once) and gives it, with `<BASE_URL>/scim/v2`, to the identity provider. Users are created without a password (they sign in through OIDC); "delete" in the provider deactivates the account.
+An administrator creates a provisioning token in Settings > Account (*Create provisioning token (SCIM)*, shown once) and gives it, with `<BASE_URL>/scim/v2`, to the identity provider. Users are created without a password (they sign in through OIDC); "delete" in the provider deactivates the account.
 
 The Users and Groups list endpoints cap the one-based `startIndex` at 2,147,483,648, the last index supported by the database offset. Requests beyond that limit return the page at the cap.
 
@@ -64,7 +64,7 @@ MCP clients that support OAuth find the server by themselves (`/.well-known/oaut
 
 ## OPDS
 
-A calendar/catalog feed token (Settings > Access tokens > *Create calendar feed*) also opens `/opds/<token>/`, a read-only OPDS catalog of your libraries for catalog apps. It lists metadata and covers; Biblisann does not host book files.
+A calendar/catalog feed token (Settings > Account > Access tokens > *Create calendar feed*) also opens `/opds/<token>/`, a read-only OPDS catalog of your libraries for catalog apps. It lists metadata and covers; Biblisann does not host book files.
 
 ## Metadata providers
 

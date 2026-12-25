@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, problemMessage, requestBackup, type Schemas } from "../../api/client";
 import { field, muted, primary, secondary } from "../../app/ui";
 import { useSession } from "../auth/session";
+import { useCurrentLibrary } from "../library/currentLibrary";
 import { useLibraries } from "../library/useLibraries";
-import { AccountSection } from "./Account";
+import { DataExchange, DeleteAccount, Sessions } from "./Account";
 import { AdminCatalog } from "./AdminCatalog";
 import { AdminGroups } from "./AdminGroups";
 import { AdminJobs } from "./AdminJobs";
@@ -285,8 +287,7 @@ function Channels() {
 
 function GoodreadsImport() {
   const { t } = useTranslation();
-  const libraries = useLibraries();
-  const libraryId = libraries.data?.[0]?.id;
+  const libraryId = useCurrentLibrary();
   const [source, setSource] = useState<"goodreads" | "storygraph" | "librarything">("goodreads");
   const imp = useMutation({
     mutationFn: async (file: File) => {
@@ -338,7 +339,7 @@ function AdminLibraries() {
   const { t } = useTranslation();
   const libraries = useLibraries();
   const mine = libraries.data?.filter((l) => l.role === "admin") ?? [];
-  if (mine.length === 0) return null;
+  if (mine.length === 0) return <p className={muted}>{t("sharing.none")}</p>;
   return (
     <section className="flex flex-col gap-2">
       <h2 className="text-lg font-semibold">{t("sharing.title")}</h2>
@@ -352,23 +353,95 @@ function AdminLibraries() {
   );
 }
 
-export function SettingsPage() {
-  const session = useSession();
+const tabs = [
+  { to: "/settings", label: "settings.tabs.account" },
+  { to: "/settings/sharing", label: "settings.tabs.sharing" },
+  { to: "/settings/data", label: "settings.tabs.data" },
+  { to: "/settings/admin", label: "settings.tabs.admin" },
+] as const;
+
+export function SettingsTabs() {
+  const { t } = useTranslation();
+  const isAdmin = useSession().data?.user.is_admin === true;
+  return (
+    <nav aria-label={t("settings.tabs.label")} className="flex flex-wrap gap-1">
+      {tabs
+        .filter((tab) => isAdmin || tab.to !== "/settings/admin")
+        .map((tab) => (
+          <Link
+            key={tab.to}
+            to={tab.to}
+            activeOptions={{ exact: true, includeSearch: false }}
+            className="whitespace-nowrap rounded-lg px-3 py-2 text-subtle hover:bg-accent-soft [&.active]:bg-accent-soft [&.active]:font-semibold [&.active]:text-accent"
+          >
+            {t(tab.label)}
+          </Link>
+        ))}
+    </nav>
+  );
+}
+
+function Tab({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation();
   return (
     <main className="flex flex-col gap-8">
+      <div className="flex flex-col gap-3">
+        <h1 className="text-3xl">{t("nav.settings")}</h1>
+        <SettingsTabs />
+      </div>
+      {children}
+    </main>
+  );
+}
+
+/** Signing in: how, where from, and what may act in my name. Sign-in callbacks land here. */
+export function AccountSettings() {
+  const session = useSession();
+  return (
+    <Tab>
       <Security />
       <OidcLink />
-      <AdminLibraries />
-      <Tokens isAdmin={session.data?.user.is_admin === true} />
+      <Sessions />
       <Channels />
+      <Tokens isAdmin={session.data?.user.is_admin === true} />
+      <DeleteAccount />
+    </Tab>
+  );
+}
+
+export function SharingSettings() {
+  return (
+    <Tab>
+      <AdminLibraries />
+    </Tab>
+  );
+}
+
+export function DataSettings() {
+  return (
+    <Tab>
       <GoodreadsImport />
       <Hardcover />
-      <AccountSection />
-      {session.data?.user.is_admin && <AdminUsers />}
-      {session.data?.user.is_admin && <AdminGroups />}
-      {session.data?.user.is_admin && <AdminCatalog />}
-      {session.data?.user.is_admin && <AdminJobs />}
-      {session.data?.user.is_admin && <Backup />}
-    </main>
+      <DataExchange />
+    </Tab>
+  );
+}
+
+export function AdminSettings() {
+  const { t } = useTranslation();
+  if (useSession().data?.user.is_admin !== true)
+    return (
+      <Tab>
+        <p role="alert">{t("settings.adminOnly")}</p>
+      </Tab>
+    );
+  return (
+    <Tab>
+      <AdminUsers />
+      <AdminGroups />
+      <AdminCatalog />
+      <AdminJobs />
+      <Backup />
+    </Tab>
   );
 }

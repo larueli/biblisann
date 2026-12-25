@@ -90,7 +90,8 @@
     "settings": "Réglages",
     "shelves": "Étagères",
     "scan": "Scanner",
-    "more": "Plus"
+    "more": "Plus",
+    "home": "Accueil"
   },
   "lists": {
     "wishlist": "Liste d'envies",
@@ -175,7 +176,15 @@
     "confirmCode": "Code de confirmation",
     "confirm": "Confirmer",
     "resendCode": "Envoyer un nouveau code",
-    "codeSent": "Code envoyé."
+    "codeSent": "Code envoyé.",
+    "tabs": {
+      "label": "Sections des réglages",
+      "account": "Compte",
+      "sharing": "Partage",
+      "data": "Données",
+      "admin": "Administration"
+    },
+    "adminOnly": "Cette page est réservée aux administrateurs."
   },
   "book": {
     "status": "Ma lecture",
@@ -323,7 +332,8 @@
       "admin": "Tout (administrateur)"
     },
     "confirmInvite": "Aucun compte n'utilise {{email}}. Envoyer une invitation à cette adresse ?",
-    "invitationCreated": "Invitation créée (valable 7 jours, envoyée par courriel si le serveur sait en envoyer). Lien :"
+    "invitationCreated": "Invitation créée (valable 7 jours, envoyée par courriel si le serveur sait en envoyer). Lien :",
+    "none": "Vous n’administrez aucune bibliothèque : il n’y a rien à partager ici."
   },
   "groups": {
     "title": "Groupes d'utilisateurs",
@@ -428,5 +438,16 @@
     "noneFailed": "Aucune notification abandonnée.",
     "notification": "Notification n° {{id}}",
     "retry": "Relancer"
+  },
+  "home": {
+    "overdue": "Prêts en retard",
+    "readingNow": "Lectures en cours",
+    "recent": "Ajouts récents",
+    "figures": "Mes lectures",
+    "readThisYear": "Lus cette année",
+    "readEver": "Lus au total",
+    "toRead": "À lire",
+    "averageGrade": "Note moyenne",
+    "failed": "Impossible de charger votre bibliothèque."
   }
 }

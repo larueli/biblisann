@@ -5,9 +5,10 @@ import { field, muted, primary, secondary } from "../../app/ui";
 import { EmptyState } from "../../components/EmptyState";
 import { LibraryIcon } from "../../components/icons";
 import { Cover } from "./Cover";
+import { CreateLibrary } from "./CreateLibrary";
 import { chooseLibrary, useCurrentLibrary } from "./currentLibrary";
 import { canRefresh, RefreshLibraryButton } from "./RefreshButtons";
-import { useCreateLibrary, useInstances, useLibraries } from "./useLibraries";
+import { useInstances, useLibraries } from "./useLibraries";
 
 type Layout = "grid" | "list";
 const layoutKey = "biblisann.layout";
@@ -110,8 +111,6 @@ function Shelf({ libraryId }: { libraryId: string }) {
 export function LibraryPage() {
   const { t } = useTranslation();
   const libraries = useLibraries();
-  const create = useCreateLibrary();
-  const [newName, setNewName] = useState("");
   const current = useCurrentLibrary();
 
   return (
@@ -132,29 +131,7 @@ export function LibraryPage() {
         </select>
       )}
 
-      {libraries.data?.length === 0 && (
-        <form
-          className="flex flex-col gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            create.mutate(newName);
-          }}
-        >
-          <p>{t("library.firstRun")}</p>
-          <input
-            className={field}
-            required
-            placeholder={t("library.namePlaceholder")}
-            aria-label={t("library.name")}
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-          />
-          <button type="submit" className={primary}>
-            {t("library.create")}
-          </button>
-          {create.isError && <p role="alert">{create.error.message}</p>}
-        </form>
-      )}
+      {libraries.data?.length === 0 && <CreateLibrary />}
 
       {current && <Shelf key={current} libraryId={current} />}
     </main>
