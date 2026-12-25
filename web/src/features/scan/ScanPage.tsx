@@ -2,6 +2,7 @@ import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { field, primary } from "../../app/ui";
 import { normalizeIsbn } from "../../lib/isbn";
 import { dbForUser } from "../../offline/db";
 import {
@@ -147,22 +148,19 @@ function UserScanPage({ userId }: { userId: string }) {
       )}
       <form onSubmit={submitManual} className="flex gap-2">
         <input
-          className="w-full rounded border border-slate-400 bg-transparent px-3 py-2"
+          className={field}
           inputMode="numeric"
           placeholder={t("scan.manualPlaceholder")}
           aria-label={t("scan.manualPlaceholder")}
           value={manual}
           onChange={(e) => setManual(e.target.value)}
         />
-        <button
-          type="submit"
-          className="rounded bg-slate-800 px-4 py-2 text-white dark:bg-slate-200 dark:text-slate-900"
-        >
+        <button type="submit" className={primary}>
           {t("scan.add")}
         </button>
       </form>
       {message && (
-        <p role="status" className="rounded bg-slate-200 p-2 dark:bg-slate-800">
+        <p role="status" className="rounded-lg bg-accent-soft p-2">
           {message}
         </p>
       )}

@@ -148,7 +148,7 @@ export function PlacesPage() {
       </form>
 
       {selected && (
-        <section className="flex flex-col gap-3 rounded border border-slate-400 p-3">
+        <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-3">
           <h3 className="font-semibold">{selected.name}</h3>
           <QrLabel place={selected} />
           <button

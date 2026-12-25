@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { field, primary } from "../../app/ui";
+import { field, muted, primary } from "../../app/ui";
 import { EmptyState } from "../../components/EmptyState";
 import { LibraryIcon } from "../../components/icons";
 import { BookActions } from "./BookActions";
+import { Cover } from "./Cover";
 import { chooseLibrary, useCurrentLibrary } from "./currentLibrary";
 import { canRefresh, RefreshLibraryButton } from "./RefreshButtons";
 import { useCreateLibrary, useInstances, useLibraries } from "./useLibraries";
@@ -24,7 +25,6 @@ function Shelf({ libraryId }: { libraryId: string }) {
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
-      {canRefresh(role) && <RefreshLibraryButton libraryId={libraryId} />}
       {instances.isPending && <p>{t("common.loading")}</p>}
       {instances.data?.length === 0 && (
         <EmptyState icon={<LibraryIcon />} message={t(q ? "library.noResults" : "library.empty")}>
@@ -37,29 +37,18 @@ function Shelf({ libraryId }: { libraryId: string }) {
       )}
       <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-surface px-3 empty:hidden">
         {instances.data?.map((i) => (
-          <li key={i.id} className="flex gap-3 py-2">
-            {i.cover_id ? (
-              <img
-                src={`/v1/covers/${i.cover_id}?thumb=1`}
-                alt=""
-                loading="lazy"
-                className="h-16 w-11 rounded object-cover"
-              />
-            ) : (
-              <div
-                className="h-16 w-11 rounded bg-slate-300 dark:bg-slate-700"
-                aria-hidden="true"
-              />
-            )}
+          <li key={i.id} className="flex gap-4 py-3">
+            <Cover book={i} />
             <div>
-              <p className="font-medium">{i.title}</p>
-              <p className="text-sm text-slate-600 dark:text-slate-300">{i.authors.join(", ")}</p>
-              {i.isbn13 && <p className="text-xs text-slate-500">{i.isbn13}</p>}
+              <p className="font-display text-lg leading-snug">{i.title}</p>
+              <p className={muted}>{i.authors.join(", ")}</p>
+              {i.isbn13 && <p className="text-xs text-subtle">{i.isbn13}</p>}
               <BookActions item={i} />
             </div>
           </li>
         ))}
       </ul>
+      {canRefresh(role) && <RefreshLibraryButton libraryId={libraryId} />}
     </section>
   );
 }
@@ -73,6 +62,7 @@ export function LibraryPage() {
 
   return (
     <main className="flex flex-col gap-4">
+      <h1 className="text-3xl">{t("nav.library")}</h1>
       {libraries.data && libraries.data.length > 0 && (
         <select
           aria-label={t("library.choose")}

@@ -11,6 +11,11 @@
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-accent-soft: var(--accent-soft);
+
+  /* Titles are set like a book's: a serif already on the device, so nothing is downloaded. */
+  --font-display:
+    "Iowan Old Style", "Palatino Linotype", "Book Antiqua", "Source Serif 4", "Noto Serif", Georgia,
+    serif;
 }
 
 :root {
@@ -41,4 +46,17 @@
 body {
   background-color: var(--canvas);
   color: var(--ink);
+}
+
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 }

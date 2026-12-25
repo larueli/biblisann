@@ -58,7 +58,7 @@ function Account() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
   const brand = (
-    <Link to="/" className="text-2xl font-bold text-accent">
+    <Link to="/" className="font-display text-2xl font-bold text-accent">
       {t("app.name")}
     </Link>
   );
@@ -134,7 +134,7 @@ export function MorePage() {
   const card = "flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3";
   return (
     <main className="flex flex-col gap-3">
-      <h1 className="text-xl font-semibold">{t("nav.more")}</h1>
+      <h1 className="text-3xl">{t("nav.more")}</h1>
       <Link to="/lists" className={card}>
         <ListsIcon />
         {t("nav.lists")}
