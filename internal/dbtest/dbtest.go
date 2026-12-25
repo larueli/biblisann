@@ -6,6 +6,7 @@ package dbtest
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"sync"
@@ -72,6 +73,17 @@ func run(ctx context.Context) (*postgres.PostgresContainer, error) {
 		postgres.BasicWaitStrategies())
 }
 
+// open connects to a test database. db.Open gives the first ping ten seconds, which a host with a
+// stalled disk can exceed while PostgreSQL is still healthy, so a timeout is retried.
+func open(ctx context.Context, dsn string) (pool *pgxpool.Pool, err error) {
+	for attempt := 0; attempt < 4; attempt++ {
+		if pool, err = db.Open(ctx, dsn); !errors.Is(err, context.DeadlineExceeded) {
+			break
+		}
+	}
+	return pool, err
+}
+
 // Pool returns a pool on a new migrated database.
 func Pool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
@@ -91,7 +103,7 @@ func Pool(t *testing.T) *pgxpool.Pool {
 	cfg := admin.Config().ConnConfig.Copy()
 	cfg.Database = name
 	dsn := fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=disable", cfg.User, cfg.Password, cfg.Host, cfg.Port, name)
-	pool, err := db.Open(ctx, dsn)
+	pool, err := open(ctx, dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
