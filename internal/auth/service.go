@@ -106,6 +106,19 @@ func (s *Service) LockFirstUser(ctx context.Context, tx pgx.Tx) (bool, error) {
 	return n == 0, nil
 }
 
+// RegistrationState reports whether the public endpoint would accept a new account, and whether
+// that account would be the first one of the instance.
+func (s *Service) RegistrationState(ctx context.Context) (open, first bool, err error) {
+	if s.mode == RegistrationClosed {
+		return false, false, nil
+	}
+	n, err := s.q.CountUsers(ctx)
+	if err != nil {
+		return false, false, fmt.Errorf("auth: count users: %w", err)
+	}
+	return s.mode == RegistrationOpen || n == 0, n == 0, nil
+}
+
 // Register creates the first or an additional account according to the registration mode and
 // returns the user. Admin-created accounts use CreateUser directly.
 func (s *Service) Register(ctx context.Context, email, password, name string) (*dbsqlc.User, error) {

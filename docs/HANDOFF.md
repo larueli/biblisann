@@ -38,6 +38,8 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 
 - PR #29 (dependencies, Go 1.27.5, PostgreSQL 19 in Compose with upgrade steps, ADR 0032) is merged and 0.3.0 released. `scripts/check-helm.sh` now skips the CloudNativePG `Cluster`, whose schema lookup made CI fail on network errors.
 
+- Sign-up is offered only when the server accepts it (`GET /v1/auth/registration`); it was shown even with closed registration.
+
 ## Next
 
 0. Review the remaining operational limits above.
