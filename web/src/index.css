@@ -1,5 +1,44 @@
 @import "tailwindcss";
 
+/* Theme tokens. Screens use these names (bg-surface, text-subtle, bg-accent...), never raw colours,
+   so light and dark stay consistent. The values follow the system preference. */
+@theme {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+}
+
 :root {
   color-scheme: light dark;
+  --canvas: #f6f7f9;
+  --surface: #ffffff;
+  --line: #dde1e8;
+  --ink: #151a23;
+  --subtle: #566073;
+  --accent: #1f3a5f;
+  --on-accent: #ffffff;
+  --accent-soft: #e6ecf5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #0d1017;
+    --surface: #161b25;
+    --line: #2a3140;
+    --ink: #e8ebf2;
+    --subtle: #9aa5b8;
+    --accent: #8fb4ee;
+    --on-accent: #0d1626;
+    --accent-soft: #1f2a3d;
+  }
+}
+
+body {
+  background-color: var(--canvas);
+  color: var(--ink);
 }

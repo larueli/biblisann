@@ -4,6 +4,8 @@ import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type Schemas } from "../../api/client";
 import { field, muted, primary, secondary } from "../../app/ui";
+import { EmptyState } from "../../components/EmptyState";
+import { PlacesIcon } from "../../components/icons";
 import { useLibraries } from "../library/useLibraries";
 
 type Place = Schemas["PlaceBody"];
@@ -108,7 +110,9 @@ export function PlacesPage() {
       <section>
         <h2 className="text-lg font-semibold">{t("places.title")}</h2>
         {places.data && <Tree places={places.data} parent={null} depth={0} onPick={setSelected} />}
-        {places.data?.length === 0 && <p className={muted}>{t("places.none")}</p>}
+        {places.data?.length === 0 && (
+          <EmptyState icon={<PlacesIcon />} message={t("places.none")} />
+        )}
       </section>
       <form
         className="flex flex-wrap gap-2"

@@ -6,4 +6,4 @@ import { inputClass } from "../components/ui/input";
 export const field = inputClass;
 export const primary = buttonVariants({ variant: "default" });
 export const secondary = buttonVariants({ variant: "outline" });
-export const muted = "text-sm text-slate-600 dark:text-slate-300";
+export const muted = "text-sm text-subtle";

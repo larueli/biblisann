@@ -22,7 +22,7 @@ import { PlacesPage } from "../features/places/PlacesPage";
 import { ScanPage } from "../features/scan/ScanPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { ShelvesPage } from "../features/shelves/ShelvesPage";
-import { Shell } from "./Nav";
+import { MorePage, Shell } from "./Nav";
 
 function NotFound() {
   const { t } = useTranslation();
@@ -113,6 +113,7 @@ const guarded = <P extends string>(path: P, component: () => React.JSX.Element) 
   });
 const listsRoute = guarded("/lists", inShell(ListsPage));
 const loansRoute = guarded("/loans", inShell(LoansPage));
+const moreRoute = guarded("/more", inShell(MorePage));
 const placesRoute = guarded("/places", inShell(PlacesPage));
 const settingsRoute = guarded("/settings", inShell(SettingsPage));
 const shelvesRoute = guarded("/shelves", inShell(ShelvesPage));
@@ -151,6 +152,7 @@ const routeTree = rootRoute.addChildren([
   scanRoute,
   listsRoute,
   loansRoute,
+  moreRoute,
   placesRoute,
   settingsRoute,
   shelvesRoute,

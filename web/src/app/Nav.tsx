@@ -1,55 +1,155 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import {
+  LibraryIcon,
+  ListsIcon,
+  LoansIcon,
+  MoreIcon,
+  PlacesIcon,
+  ScanIcon,
+  SettingsIcon,
+  ShelvesIcon,
+} from "../components/icons";
 import { useAuthActions, useSession } from "../features/auth/session";
 import { LanguageSwitcher } from "../features/home/LanguageSwitcher";
+import { useCurrentLibrary } from "../features/library/currentLibrary";
 import { Footer } from "./Footer";
-import { muted } from "./ui";
+import { muted, secondary } from "./ui";
 
-export function Shell({ children }: { children: React.ReactNode }) {
+const side =
+  "flex items-center gap-3 rounded-lg px-3 py-2 text-subtle hover:bg-accent-soft [&.active]:bg-accent-soft [&.active]:font-semibold [&.active]:text-accent";
+const bottom =
+  "flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-xs text-subtle [&.active]:font-semibold [&.active]:text-accent";
+
+/** Scanning adds to the current library, so the entry is inert until one exists. */
+function ScanLink({ className }: { className: string }) {
+  const { t } = useTranslation();
+  const libraryId = useCurrentLibrary();
+  const content = (
+    <>
+      <ScanIcon />
+      <span>{t("nav.scan")}</span>
+    </>
+  );
+  if (!libraryId) return <span className={`${className} opacity-50`}>{content}</span>;
+  return (
+    <Link to="/scan/$libraryId" params={{ libraryId }} className={className}>
+      {content}
+    </Link>
+  );
+}
+
+function Account() {
   const { t } = useTranslation();
   const session = useSession();
   const { logout } = useAuthActions();
-  const link =
-    "px-2 py-1 underline-offset-4 hover:underline [&.active]:font-semibold [&.active]:underline";
   return (
-    <div className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-4 p-4">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <Link to="/" className="text-2xl font-bold">
-          {t("app.name")}
-        </Link>
-        <div className="flex items-center gap-3">
-          <LanguageSwitcher />
-          <span className={muted}>{session.data?.user.email}</span>
-          <button type="button" className="text-sm underline" onClick={() => logout.mutate()}>
-            {t("auth.signOut")}
-          </button>
+    <div className="flex flex-col items-start gap-3">
+      <LanguageSwitcher />
+      <span className={`${muted} break-all`}>{session.data?.user.email}</span>
+      <button type="button" className={secondary} onClick={() => logout.mutate()}>
+        {t("auth.signOut")}
+      </button>
+    </div>
+  );
+}
+
+/** Side bar on wide screens, bottom bar (within thumb reach) on phones. */
+export function Shell({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation();
+  const brand = (
+    <Link to="/" className="text-2xl font-bold text-accent">
+      {t("app.name")}
+    </Link>
+  );
+  return (
+    <div className="md:flex">
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-6 overflow-y-auto border-r border-line bg-surface p-4 md:flex">
+        {brand}
+        <nav aria-label={t("nav.label")} className="flex flex-col gap-1">
+          <Link to="/" className={side}>
+            <LibraryIcon />
+            {t("nav.library")}
+          </Link>
+          <ScanLink className={side} />
+          <Link to="/shelves" className={side}>
+            <ShelvesIcon />
+            {t("nav.shelves")}
+          </Link>
+          <Link to="/places" className={side}>
+            <PlacesIcon />
+            {t("nav.places")}
+          </Link>
+          <Link to="/lists" className={side}>
+            <ListsIcon />
+            {t("nav.lists")}
+          </Link>
+          <Link to="/loans" className={side}>
+            <LoansIcon />
+            {t("nav.loans")}
+          </Link>
+          <Link to="/settings" className={side}>
+            <SettingsIcon />
+            {t("nav.settings")}
+          </Link>
+        </nav>
+        <div className="mt-auto">
+          <Account />
         </div>
-      </header>
+      </aside>
+      <div className="mx-auto flex min-h-dvh w-full max-w-4xl min-w-0 flex-col gap-4 p-4 pb-24 md:p-8">
+        <header className="md:hidden">{brand}</header>
+        {children}
+        <Footer />
+      </div>
       <nav
         aria-label={t("nav.label")}
-        className="flex flex-wrap gap-1 border-b border-slate-300 pb-2 dark:border-slate-700"
+        className="fixed inset-x-0 bottom-0 z-10 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        <Link to="/" className={link}>
+        <Link to="/" className={bottom}>
+          <LibraryIcon />
           {t("nav.library")}
         </Link>
-        <Link to="/lists" className={link}>
-          {t("nav.lists")}
-        </Link>
-        <Link to="/loans" className={link}>
-          {t("nav.loans")}
-        </Link>
-        <Link to="/shelves" className={link}>
+        <ScanLink className={bottom} />
+        <Link to="/shelves" className={bottom}>
+          <ShelvesIcon />
           {t("nav.shelves")}
         </Link>
-        <Link to="/places" className={link}>
-          {t("nav.places")}
+        <Link to="/loans" className={bottom}>
+          <LoansIcon />
+          {t("nav.loans")}
         </Link>
-        <Link to="/settings" className={link}>
-          {t("nav.settings")}
+        <Link to="/more" className={bottom}>
+          <MoreIcon />
+          {t("nav.more")}
         </Link>
       </nav>
-      {children}
-      <Footer />
     </div>
+  );
+}
+
+/** The entries that do not fit in the phone's bottom bar. */
+export function MorePage() {
+  const { t } = useTranslation();
+  const card = "flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3";
+  return (
+    <main className="flex flex-col gap-3">
+      <h1 className="text-xl font-semibold">{t("nav.more")}</h1>
+      <Link to="/lists" className={card}>
+        <ListsIcon />
+        {t("nav.lists")}
+      </Link>
+      <Link to="/places" className={card}>
+        <PlacesIcon />
+        {t("nav.places")}
+      </Link>
+      <Link to="/settings" className={card}>
+        <SettingsIcon />
+        {t("nav.settings")}
+      </Link>
+      <div className="md:hidden">
+        <Account />
+      </div>
+    </main>
   );
 }

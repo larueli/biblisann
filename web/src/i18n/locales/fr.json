@@ -55,7 +55,8 @@
     "firstRun": "Créez votre première bibliothèque pour ajouter des livres.",
     "name": "Nom de la bibliothèque",
     "namePlaceholder": "Ma bibliothèque",
-    "create": "Créer la bibliothèque"
+    "create": "Créer la bibliothèque",
+    "addFirst": "Ajouter un premier livre"
   },
   "scan": {
     "title": "Scanner des livres",
@@ -85,7 +86,9 @@
     "loans": "Prêts",
     "places": "Emplacements",
     "settings": "Réglages",
-    "shelves": "Étagères"
+    "shelves": "Étagères",
+    "scan": "Scanner",
+    "more": "Plus"
   },
   "lists": {
     "wishlist": "Liste d'envies",

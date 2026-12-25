@@ -1,7 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { field, primary } from "../../app/ui";
+import { EmptyState } from "../../components/EmptyState";
+import { LibraryIcon } from "../../components/icons";
 import { BookActions } from "./BookActions";
+import { chooseLibrary, useCurrentLibrary } from "./currentLibrary";
 import { canRefresh, RefreshLibraryButton } from "./RefreshButtons";
 import { useCreateLibrary, useInstances, useLibraries } from "./useLibraries";
 
@@ -12,27 +16,26 @@ function Shelf({ libraryId }: { libraryId: string }) {
   const instances = useInstances(libraryId, q);
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex gap-2">
-        <input
-          type="search"
-          className="w-full rounded border border-slate-400 bg-transparent px-3 py-2"
-          placeholder={t("library.search")}
-          aria-label={t("library.search")}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        <Link
-          to="/scan/$libraryId"
-          params={{ libraryId }}
-          className="whitespace-nowrap rounded bg-slate-800 px-4 py-2 text-white dark:bg-slate-200 dark:text-slate-900"
-        >
-          {t("library.scan")}
-        </Link>
-      </div>
+      <input
+        type="search"
+        className={field}
+        placeholder={t("library.search")}
+        aria-label={t("library.search")}
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+      />
       {canRefresh(role) && <RefreshLibraryButton libraryId={libraryId} />}
       {instances.isPending && <p>{t("common.loading")}</p>}
-      {instances.data?.length === 0 && <p>{t(q ? "library.noResults" : "library.empty")}</p>}
-      <ul className="flex flex-col divide-y divide-slate-300 dark:divide-slate-700">
+      {instances.data?.length === 0 && (
+        <EmptyState icon={<LibraryIcon />} message={t(q ? "library.noResults" : "library.empty")}>
+          {!q && (
+            <Link to="/scan/$libraryId" params={{ libraryId }} className={primary}>
+              {t("library.addFirst")}
+            </Link>
+          )}
+        </EmptyState>
+      )}
+      <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-surface px-3 empty:hidden">
         {instances.data?.map((i) => (
           <li key={i.id} className="flex gap-3 py-2">
             {i.cover_id ? (
@@ -65,18 +68,17 @@ export function LibraryPage() {
   const { t } = useTranslation();
   const libraries = useLibraries();
   const create = useCreateLibrary();
-  const [selected, setSelected] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
+  const current = useCurrentLibrary();
 
-  const current = selected ?? libraries.data?.[0]?.id ?? null;
   return (
     <main className="flex flex-col gap-4">
       {libraries.data && libraries.data.length > 0 && (
         <select
           aria-label={t("library.choose")}
-          className="rounded border border-slate-400 bg-transparent px-2 py-2"
+          className={field}
           value={current ?? ""}
-          onChange={(e) => setSelected(e.target.value)}
+          onChange={(e) => chooseLibrary(e.target.value)}
         >
           {libraries.data.map((l) => (
             <option key={l.id} value={l.id}>
@@ -96,17 +98,14 @@ export function LibraryPage() {
         >
           <p>{t("library.firstRun")}</p>
           <input
-            className="rounded border border-slate-400 bg-transparent px-3 py-2"
+            className={field}
             required
             placeholder={t("library.namePlaceholder")}
             aria-label={t("library.name")}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
           />
-          <button
-            type="submit"
-            className="rounded bg-slate-800 px-4 py-2 text-white dark:bg-slate-200 dark:text-slate-900"
-          >
+          <button type="submit" className={primary}>
             {t("library.create")}
           </button>
           {create.isError && <p role="alert">{create.error.message}</p>}
