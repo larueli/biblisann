@@ -18,7 +18,8 @@ import (
 	"github.com/larueli/biblisann/internal/tokens"
 )
 
-type tokenBody struct {
+// TokenBody describes an access token, without its secret.
+type TokenBody struct {
 	ID         uuid.UUID   `json:"id"`
 	Name       string      `json:"name"`
 	Kind       string      `json:"kind" enum:"pat,feed,scim"`
@@ -41,16 +42,16 @@ type channelBody struct {
 func (s *Server) registerTokens(a huma.API) {
 	Register(a, huma.Operation{OperationID: "list-tokens", Method: http.MethodGet, Path: "/v1/me/tokens",
 		Summary: "My access tokens (secrets are never shown again)", Tags: []string{"tokens"}}, PermAuthenticated,
-		func(ctx context.Context, _ *struct{}) (*struct{ Body []tokenBody }, error) {
+		func(ctx context.Context, _ *struct{}) (*struct{ Body []TokenBody }, error) {
 			rows, err := s.TokenSvc.List(ctx)
 			if err != nil {
 				return nil, mapError(s.Log, err)
 			}
-			out := make([]tokenBody, len(rows))
+			out := make([]TokenBody, len(rows))
 			for i, r := range rows {
-				out[i] = tokenBody{r.ID, r.Name, r.Kind, r.Scopes, r.LibraryIds, r.ExpiresAt, r.LastUsed, r.CreatedAt}
+				out[i] = TokenBody{r.ID, r.Name, r.Kind, r.Scopes, r.LibraryIds, r.ExpiresAt, r.LastUsed, r.CreatedAt}
 			}
-			return &struct{ Body []tokenBody }{out}, nil
+			return &struct{ Body []TokenBody }{out}, nil
 		})
 	Register(a, huma.Operation{OperationID: "create-token", Method: http.MethodPost, Path: "/v1/me/tokens",
 		Summary:     "Create a personal access token (for scripts and MCP clients) or a calendar feed token",
@@ -66,7 +67,7 @@ func (s *Server) registerTokens(a huma.API) {
 			}
 		}) (*struct {
 			Body struct {
-				tokenBody
+				TokenBody
 				Token string `json:"token" doc:"The secret. Shown once."`
 			}
 		}, error) {
@@ -83,12 +84,12 @@ func (s *Server) registerTokens(a huma.API) {
 			}
 			out := &struct {
 				Body struct {
-					tokenBody
+					TokenBody
 					Token string `json:"token" doc:"The secret. Shown once."`
 				}
 			}{}
 			m := c.Meta
-			out.Body.tokenBody = tokenBody{m.ID, m.Name, m.Kind, m.Scopes, m.LibraryIds, m.ExpiresAt, nil, m.CreatedAt}
+			out.Body.TokenBody = TokenBody{m.ID, m.Name, m.Kind, m.Scopes, m.LibraryIds, m.ExpiresAt, nil, m.CreatedAt}
 			out.Body.Token = c.Token
 			return out, nil
 		})

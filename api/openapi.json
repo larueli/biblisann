@@ -716,13 +716,60 @@
       "Create-tokenResponse": {
         "additionalProperties": false,
         "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "pat",
+              "feed",
+              "scim"
+            ],
+            "type": "string"
+          },
+          "last_used": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "library_ids": {
+            "description": "When set, the token only reaches these libraries.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "token": {
             "description": "The secret. Shown once.",
             "type": "string"
           }
         },
         "required": [
-          "token"
+          "token",
+          "id",
+          "name",
+          "kind",
+          "scopes",
+          "created_at"
         ],
         "type": "object"
       },
@@ -1296,13 +1343,51 @@
             },
             "type": "array"
           },
+          "cover_id": {
+            "type": "string"
+          },
+          "finished_on": {
+            "examples": [
+              "2026-12-24"
+            ],
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "instance_id": {
+            "description": "A copy of the book in one of my libraries.",
+            "type": "string"
+          },
+          "started_on": {
+            "examples": [
+              "2026-12-24"
+            ],
+            "format": "date",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "reading",
+              "read",
+              "abandoned"
+            ],
+            "type": "string"
+          },
           "title": {
+            "type": "string"
+          },
+          "work_id": {
             "type": "string"
           }
         },
         "required": [
           "title",
-          "authors"
+          "authors",
+          "id",
+          "work_id",
+          "status"
         ],
         "type": "object"
       },
@@ -2421,11 +2506,18 @@
             },
             "type": "array"
           },
+          "cover_id": {
+            "type": "string"
+          },
           "finished_on": {
             "examples": [
               "2026-12-24"
             ],
             "format": "date",
+            "type": "string"
+          },
+          "instance_id": {
+            "description": "A copy of the book in one of my libraries.",
             "type": "string"
           },
           "started_on": {

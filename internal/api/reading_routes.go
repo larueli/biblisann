@@ -131,7 +131,7 @@ func (s *Server) registerReading(a huma.API) {
 		Status     string    `json:"status"`
 		StartedOn  *Date     `json:"started_on,omitempty"`
 		FinishedOn *Date     `json:"finished_on,omitempty"`
-		copyRef
+		CopyRef
 	}
 	Register(a, huma.Operation{OperationID: "list-reading", Method: http.MethodGet, Path: "/v1/me/reading",
 		Summary: "My works by reading status", Tags: []string{"reading"}}, PermAuthenticated,
