@@ -1,12 +1,22 @@
 # Organise, lend and automate
 
+## Home
+
+![Home screen](../assets/screenshots/home.png)
+
+**Home** shows loans that are late, the books you are reading, what was added last to the chosen library, and a few reading figures. The book grid, search and library selector are under **Library**.
+
 ## Reading, grades, lists
 
-Open **Reading, grade, lending** under a book to set its status (to read, reading, read, abandoned), a grade from 1 to 10 and a comment. These are yours alone. Grades from outside (critics, providers) are shown separately once available.
+![A book page with reading status, grade and comment](../assets/screenshots/book.png)
+
+Open a book to set its status (to read, reading, read, abandoned), a grade from 1 to 10 and a comment. These are yours alone. Grades from outside (critics, providers) are shown separately once available.
 
 Every account has a **wishlist**; **Lists** can hold books you do not own. Items you already own (any edition) are flagged. Under **Missing volumes**, one click adds every missing volume of a series to your wishlist.
 
 ## Shelves and places
+
+![A place drawn as a bookcase](../assets/screenshots/shelves.png)
 
 The **Shelves** page is where you create places and see what stands on them, in the library you have chosen. A place is a room, a bookcase or a shelf, and places can sit inside one another. The chosen place is drawn as a bookcase: one board for each place inside it, then the books on the place itself. Books stand as spines in the colour of their cover, thicker when they have more pages. Select a book to open it or move it; with a mouse you can also drag it to another board. Books without a place wait below the bookcase.
 
@@ -16,7 +26,7 @@ The **Shelves** page is where you create places and see what stands on them, in 
 
 Book data is shared by every library on the server. Under a book's actions, instance administrators see a **Shared catalog** panel: edit the title or authors by hand (API: `PATCH /v1/editions/{id}`; edited fields are locked and never overwritten), **refresh from providers** (replaces only fields that were not edited by hand; a book no provider knows, or without ISBN, is not an error: it keeps its data and shows "no provider knows this book", and you can exclude it from further refreshes), and **exclude from provider refreshes** when a provider returns nonsense for a book. `DELETE /v1/editions/{id}` removes an edition no library holds any more.
 
-**Automatic and bulk refresh.** Once a week the providers are asked again about books none of them knew (or that were never looked up and carry no provider data), one lookup per second, at most 500 per run, never more than once a week for the same book. Anyone who may edit a library (editors and library administrators) can ask for a refresh of one book (*Refresh metadata* under the book) or of the unknown books of that library (button above the shelf, `POST /v1/libraries/{id}/catalog/refresh`); including books providers already described needs library administration. In *Settings > Book metadata refresh* instance administrators start a run for the whole server or any library (`POST /v1/admin/catalog/refresh`). Changing a book's data by hand and excluding it from refreshes stay with instance administrators. A book you excluded from refreshes is never touched by any of these, and fields you edited by hand are never overwritten. When all providers are down the run stops and the next one retries.
+**Automatic and bulk refresh.** Once a week the providers are asked again about books none of them knew (or that were never looked up and carry no provider data), one lookup per second, at most 500 per run, never more than once a week for the same book. Anyone who may edit a library (editors and library administrators) can ask for a refresh of one book (*Refresh metadata* under the book) or of the unknown books of that library (button above the shelf, `POST /v1/libraries/{id}/catalog/refresh`); including books providers already described needs library administration. In *Settings > Administration > Book metadata refresh* instance administrators start a run for the whole server or any library (`POST /v1/admin/catalog/refresh`). Changing a book's data by hand and excluding it from refreshes stay with instance administrators. A book you excluded from refreshes is never touched by any of these, and fields you edited by hand are never overwritten. When all providers are down the run stops and the next one retries.
 
 ## Labels and inventory
 
@@ -30,19 +40,19 @@ Lend one of your copies from its book menu, or record a book you **borrowed** (f
 
 An **email** channel only starts receiving messages after you enter the 6-digit code mailed to the address (valid 30 minutes, five attempts; ask for a new one if needed). Nobody can make the server send reminders to an address they do not control. Every user is limited per day (`BIBLISANN_EMAIL_DAILY_CAP`, default 20 mails, confirmation codes included).
 
-In **Settings > Notifications** add where you want to be told: email (needs SMTP on the server), a webhook (the request body is signed with the secret shown once, header `X-Biblisann-Signature: sha256=<hmac>`), or an ntfy topic URL. **Send a test** checks them. Targets on private networks are refused for webhooks and ntfy.
+In **Settings > Account > Notifications** add where you want to be told: email (needs SMTP on the server), a webhook (the request body is signed with the secret shown once, header `X-Biblisann-Signature: sha256=<hmac>`), or an ntfy topic URL. **Send a test** checks them. Targets on private networks are refused for webhooks and ntfy.
 
-On a phone or computer, **Settings > Notifications > Enable notifications on this device** subscribes this browser to push messages (needs the server's VAPID keys; on iPhone, install the app to the home screen first).
+On a phone or computer, **Settings > Account > Notifications > Enable notifications on this device** subscribes this browser to push messages (needs the server's VAPID keys; on iPhone, install the app to the home screen first).
 
-A **calendar feed** (Settings > Access tokens > *Create calendar feed*) gives a private URL to subscribe to in any calendar app; it only shows due dates and can be revoked.
+A **calendar feed** (Settings > Account > Access tokens > *Create calendar feed*) gives a private URL to subscribe to in any calendar app; it only shows due dates and can be revoked.
 
 ## Sharing
 
-Library administrators share a library with a user (by email) or a group, with the role `read`, `edit`, `admin`, or a **custom profile** (a chosen set of permissions). In **Settings > Sharing my libraries** (open a library you administer) you share with a user by email or with a group, and define custom profiles from checkboxes of permissions. Instance administrators create the groups and their members in **Settings > User groups**. Sharing with an address that has no account does nothing visible, so addresses cannot be probed. Instance administrators are asked whether to send an **invitation** instead: a link valid 7 days (emailed when the server has SMTP, shown on screen otherwise) that lets the person create an account, even when registration is closed, and receive the library; they can change their email afterwards. Creating an invitation needs a recent re-authentication. The same actions exist in the API (`/v1/libraries/{id}/sharing`, `/profiles`, `/v1/groups`).
+Library administrators share a library with a user (by email) or a group, with the role `read`, `edit`, `admin`, or a **custom profile** (a chosen set of permissions). In **Settings > Sharing** (open a library you administer) you share with a user by email or with a group, and define custom profiles from checkboxes of permissions. Instance administrators create the groups and their members in **Settings > Administration > User groups**. Sharing with an address that has no account does nothing visible, so addresses cannot be probed. Instance administrators are asked whether to send an **invitation** instead: a link valid 7 days (emailed when the server has SMTP, shown on screen otherwise) that lets the person create an account, even when registration is closed, and receive the library; they can change their email afterwards. Creating an invitation needs a recent re-authentication. The same actions exist in the API (`/v1/libraries/{id}/sharing`, `/profiles`, `/v1/groups`).
 
 ## Tokens, scripts and AI assistants
 
-**Settings > Access tokens** creates personal access tokens (`Authorization: Bearer bb_pat_…`). A token is read-only unless you allow changes, never exceeds your rights, and can be restricted to some libraries through the API. The MCP endpoint `/mcp` accepts the same tokens, so an AI assistant can search your library, check whether you own a book, add a scanned ISBN or lend a book. It has no delete tool, and everything it reads from your library is flagged to the assistant as untrusted text.
+**Settings > Account > Access tokens** creates personal access tokens (`Authorization: Bearer bb_pat_…`). A token is read-only unless you allow changes, never exceeds your rights, and can be restricted to some libraries through the API. The MCP endpoint `/mcp` accepts the same tokens, so an AI assistant can search your library, check whether you own a book, add a scanned ISBN or lend a book. It has no delete tool, and everything it reads from your library is flagged to the assistant as untrusted text.
 
 ## Adding many books, and request limits
 
@@ -52,9 +62,9 @@ Every authenticated API response carries the IETF rate-limit header fields (a dr
 
 ## Import and backup
 
-**Settings > Import from another service** loads a **Goodreads**, **StoryGraph** or **LibraryThing** export (CSV; LibraryThing's tab-separated export works too): books you read or own get a copy, "to-read" books go to the wishlist, star ratings become grades (five stars is 10), reviews become comments. No metadata provider is queried; re-importing does not duplicate copies.
+**Settings > Data > Import from another service** loads a **Goodreads**, **StoryGraph** or **LibraryThing** export (CSV; LibraryThing's tab-separated export works too): books you read or own get a copy, "to-read" books go to the wishlist, star ratings become grades (five stars is 10), reviews become comments. No metadata provider is queried; re-importing does not duplicate copies.
 
-Backups: `biblisann backup > backup.tar` and `biblisann restore < backup.tar` (into an empty instance) use a versioned logical format, covers and authentication factors included; administrators can also download one in Settings. Set the original `BIBLISANN_SECRET_KEY` when restoring a backup containing TOTP factors. Restore refuses an incorrect or missing key. Legacy version 1 archives omitted authentication factors and are refused to prevent silently disabling MFA; use a database-level backup or make a new logical backup from the original instance. The archive holds password hashes and authentication data: store it like the database. Database-level disaster recovery (`pg_dump`, CloudNativePG/barman) is separate and recommended too.
+Backups: `biblisann backup > backup.tar` and `biblisann restore < backup.tar` (into an empty instance) use a versioned logical format, covers and authentication factors included; administrators can also download one in Settings > Administration. Set the original `BIBLISANN_SECRET_KEY` when restoring a backup containing TOTP factors. Restore refuses an incorrect or missing key. Legacy version 1 archives omitted authentication factors and are refused to prevent silently disabling MFA; use a database-level backup or make a new logical backup from the original instance. The archive holds password hashes and authentication data: store it like the database. Database-level disaster recovery (`pg_dump`, CloudNativePG/barman) is separate and recommended too.
 
 Imports commit their database changes together. Covers are stored afterward on a best-effort basis;
 an unavailable cover store can leave an imported edition without its cover.
@@ -69,10 +79,10 @@ Covers currently make up the file data. Locally, they live under `BIBLISANN_FILE
 
 ## Take your data with you, and leave
 
-- **Export**: *My data > Download all my data* gives one `.tar` with your profile, contacts, lists, reading status, grades and every library you administer (copies, places, loans, covers). A single library: `GET /v1/libraries/{id}/export`. Libraries shared with you belong to their owners and are not included. The file contains no passwords or tokens.
+- **Export**: *Settings > Data > Download all my data* gives one `.tar` with your profile, contacts, lists, reading status, grades and every library you administer (copies, places, loans, covers). A single library: `GET /v1/libraries/{id}/export`. Libraries shared with you belong to their owners and are not included. The file contains no passwords or tokens.
 - **Import**: *Restore from an account export* or *Import a library export* creates new libraries and lists; it never overwrites anything, never changes your email or sign-in, and works on another server.
 - **Sign-in sessions**: *Where I am signed in* lists your browsers; revoke one, or sign out everywhere else. *Authorized applications* lists the MCP clients you approved; revoke any of them.
-- **Delete my account**: removes the account and the libraries only you use. If you alone administer a library that others use, choose a successor first (or tick the option to promote another member). Administrators can disable, sign out or delete accounts in *Settings > Accounts*.
+- **Delete my account**: removes the account and the libraries only you use. If you alone administer a library that others use, choose a successor first (or tick the option to promote another member). Administrators can disable, sign out or delete accounts in *Settings > Administration > Accounts*.
 
 ## Community ratings
 
@@ -80,4 +90,4 @@ With a Hardcover token configured, the server fetches Hardcover's rating for eve
 
 ## Hardcover (two-way)
 
-*Settings > Hardcover*: paste your Hardcover API token and choose the direction: **both ways**, **Hardcover to Biblisann only**, or **Biblisann to Hardcover only**. Reading status and your rating are kept in step, books are matched by ISBN, and when both sides changed a book the most recent edit wins. A large library syncs a bit at a time in the background (Hardcover allows about 60 requests a minute). *Unlink* forgets the token and leaves your data untouched on both sides. If Hardcover rejects the token, the screen asks you to link again.
+*Settings > Data > Hardcover*: paste your Hardcover API token and choose the direction: **both ways**, **Hardcover to Biblisann only**, or **Biblisann to Hardcover only**. Reading status and your rating are kept in step, books are matched by ISBN, and when both sides changed a book the most recent edit wins. A large library syncs a bit at a time in the background (Hardcover allows about 60 requests a minute). *Unlink* forgets the token and leaves your data untouched on both sides. If Hardcover rejects the token, the screen asks you to link again.
