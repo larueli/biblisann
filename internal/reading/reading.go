@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -27,6 +26,7 @@ var ErrNotFound = authz.ErrNotFound
 type Service struct {
 	pool interface {
 		QueryRow(context.Context, string, ...any) pgx.Row
+		Begin(context.Context) (pgx.Tx, error)
 	}
 	q *dbsqlc.Queries
 }
@@ -66,42 +66,6 @@ func (s *Service) workExists(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	return nil
-}
-
-// SetStatus records the reading status. Dates are optional; "reading" gets today as start date
-// and "read" today as finish date when none is given.
-func (s *Service) SetStatus(ctx context.Context, workID uuid.UUID, status string, started, finished *time.Time) (dbsqlc.ReadingState, error) {
-	p, err := s.principal(ctx, true)
-	if err != nil {
-		return dbsqlc.ReadingState{}, err
-	}
-	if !statuses[status] {
-		return dbsqlc.ReadingState{}, ErrInvalid
-	}
-	if err := s.workExists(ctx, workID); err != nil {
-		return dbsqlc.ReadingState{}, err
-	}
-	today := time.Now().UTC().Truncate(24 * time.Hour)
-	if status == "reading" && started == nil {
-		started = &today
-	}
-	if status == "read" && finished == nil {
-		finished = &today
-	}
-	if started != nil && finished != nil && finished.Before(*started) {
-		return dbsqlc.ReadingState{}, ErrInvalid
-	}
-	return s.q.UpsertReadingState(ctx, dbsqlc.UpsertReadingStateParams{UserID: p.UserID, WorkID: workID, Status: status,
-		StartedOn: started, FinishedOn: finished})
-}
-
-// ClearStatus removes the reading status of a work.
-func (s *Service) ClearStatus(ctx context.Context, workID uuid.UUID) error {
-	p, err := s.principal(ctx, true)
-	if err != nil {
-		return err
-	}
-	return s.q.DeleteReadingState(ctx, dbsqlc.DeleteReadingStateParams{UserID: p.UserID, WorkID: workID})
 }
 
 // WorkState is everything a user knows about a work.
@@ -182,7 +146,8 @@ func (s *Service) ListByStatus(ctx context.Context, status string, limit int) ([
 // Stats summarizes the caller's reading.
 type Stats struct {
 	ByStatus     map[string]int
-	ReadPerYear  map[int]int
+	ReadPerYear  map[int]int // finished readings, so a re-read counts again
+	WorksRead    int         // distinct books
 	AverageGrade float64
 	Graded       int
 }
@@ -194,6 +159,11 @@ func (s *Service) Stats(ctx context.Context) (Stats, error) {
 		return Stats{}, err
 	}
 	st := Stats{ByStatus: map[string]int{}, ReadPerYear: map[int]int{}}
+	works, err := s.q.CountWorksRead(ctx, p.UserID)
+	if err != nil {
+		return st, fmt.Errorf("reading: works read: %w", err)
+	}
+	st.WorksRead = int(works)
 	counts, err := s.q.ReadingCounts(ctx, p.UserID)
 	if err != nil {
 		return st, fmt.Errorf("reading: counts: %w", err)

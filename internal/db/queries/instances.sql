@@ -90,3 +90,11 @@ FROM instances i JOIN editions e ON e.id = i.edition_id
 WHERE i.library_id = $1 AND i.deleted_at IS NULL AND i.place_id IS NOT DISTINCT FROM sqlc.narg('place_id')::uuid
 ORDER BY e.series_name, e.series_position NULLS LAST, e.title
 LIMIT $2;
+
+-- name: CopiesOfWorks :many
+-- One copy of each work among the given libraries, which the caller must already be allowed to read.
+SELECT DISTINCT ON (e.work_id) e.work_id, i.id AS instance_id, e.cover_id
+FROM instances i JOIN editions e ON e.id = i.edition_id
+WHERE i.library_id = ANY(sqlc.arg('library_ids')::uuid[]) AND e.work_id = ANY(sqlc.arg('work_ids')::uuid[])
+  AND i.deleted_at IS NULL
+ORDER BY e.work_id, i.created_at DESC, i.id;

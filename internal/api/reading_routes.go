@@ -9,7 +9,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 
-	dbsqlc "github.com/larueli/biblisann/internal/db/sqlc"
 	"github.com/larueli/biblisann/internal/hardcover"
 )
 
@@ -132,6 +131,7 @@ func (s *Server) registerReading(a huma.API) {
 		Status     string    `json:"status"`
 		StartedOn  *Date     `json:"started_on,omitempty"`
 		FinishedOn *Date     `json:"finished_on,omitempty"`
+		copyRef
 	}
 	Register(a, huma.Operation{OperationID: "list-reading", Method: http.MethodGet, Path: "/v1/me/reading",
 		Summary: "My works by reading status", Tags: []string{"reading"}}, PermAuthenticated,
@@ -143,16 +143,25 @@ func (s *Server) registerReading(a huma.API) {
 			if err != nil {
 				return nil, mapError(s.Log, err)
 			}
+			works := make([]uuid.UUID, len(rows))
+			for i, r := range rows {
+				works[i] = r.WorkID
+			}
+			copies, err := s.Library.CopiesOfWorks(ctx, works)
+			if err != nil {
+				return nil, mapError(s.Log, err)
+			}
 			out := make([]readingItem, len(rows))
 			for i, r := range rows {
-				out[i] = readingItem{r.WorkID, r.Title, nonNil(r.Authors), r.Status, toDate(r.StartedOn), toDate(r.FinishedOn)}
+				out[i] = readingItem{r.WorkID, r.Title, nonNil(r.Authors), r.Status, toDate(r.StartedOn), toDate(r.FinishedOn), refTo(copies, r.WorkID)}
 			}
 			return &struct{ Body []readingItem }{out}, nil
 		})
 
 	type statsBody struct {
 		ByStatus     map[string]int `json:"by_status"`
-		ReadPerYear  map[string]int `json:"read_per_year"`
+		ReadPerYear  map[string]int `json:"read_per_year" doc:"Finished readings per year: a re-read counts again."`
+		WorksRead    int            `json:"works_read" doc:"Distinct books read."`
 		AverageGrade float64        `json:"average_grade"`
 		Graded       int            `json:"graded"`
 	}
@@ -167,8 +176,8 @@ func (s *Server) registerReading(a huma.API) {
 			for y, n := range st.ReadPerYear {
 				years[time.Date(y, 1, 1, 0, 0, 0, 0, time.UTC).Format("2006")] = n
 			}
-			return &struct{ Body statsBody }{statsBody{st.ByStatus, years, st.AverageGrade, st.Graded}}, nil
+			return &struct{ Body statsBody }{statsBody{st.ByStatus, years, st.WorksRead, st.AverageGrade, st.Graded}}, nil
 		})
-}
 
-var _ = dbsqlc.Grade{}
+	s.registerHistory(a)
+}

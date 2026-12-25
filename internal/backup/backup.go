@@ -48,7 +48,7 @@ var tables = []struct{ name, order string }{
 	{"webauthn_credentials", "id"},
 	{"permission_profiles", "id"}, {"library_members", "library_id, user_id"}, {"library_group_shares", "library_id, group_id"},
 	{"works", "id"}, {"covers", "id"}, {"editions", "id"}, {"places", "created_at, id"}, {"instances", "id"},
-	{"reading_states", "user_id, work_id"}, {"grades", "user_id, work_id"}, {"external_grades", "work_id, source"},
+	{"reading_states", "user_id, work_id"}, {"readings", "id"}, {"grades", "user_id, work_id"}, {"external_grades", "work_id, source"},
 	{"lists", "id"}, {"list_items", "id"}, {"contacts", "id"}, {"loans", "id"},
 	{"notification_channels", "id"}, {"access_tokens", "id"}, {"instance_settings", "key"},
 }
@@ -255,6 +255,15 @@ func restoreRows(ctx context.Context, pool *pgxpool.Pool, data, secretKey []byte
 	rows.Close()
 	if err != nil {
 		return fmt.Errorf("backup: read restored factors: %w", err)
+	}
+	// Backups made before the reading history hold statuses only: rebuild the entries they imply,
+	// as migration 00025 does. A newer backup already has them.
+	if _, err := tx.Exec(ctx, `INSERT INTO readings (user_id, work_id, status, started_on, finished_on)
+		SELECT s.user_id, s.work_id, s.status, s.started_on,
+		       CASE WHEN s.status <> 'reading' AND (s.started_on IS NULL OR s.finished_on >= s.started_on) THEN s.finished_on END
+		FROM reading_states s WHERE s.status IN ('reading', 'read', 'abandoned')
+		AND NOT EXISTS (SELECT 1 FROM readings r WHERE r.user_id = s.user_id AND r.work_id = s.work_id)`); err != nil {
+		return fmt.Errorf("backup: rebuild reading history: %w", err)
 	}
 	// The change log is not backed up: rebuild it so every offline client does a full resync.
 	if _, err := tx.Exec(ctx, `INSERT INTO changes (library_id, entity, entity_id, op)

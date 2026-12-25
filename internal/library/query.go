@@ -294,3 +294,37 @@ func (s *Service) ListInstancesInPlace(ctx context.Context, libraryID uuid.UUID,
 	}
 	return s.q.ListInstancesInPlace(ctx, dbsqlc.ListInstancesInPlaceParams{LibraryID: libraryID, PlaceID: placeID, Limit: int32(clampLimit(limit))})
 }
+
+// Copy points at one owned copy of a work.
+type Copy struct {
+	InstanceID uuid.UUID
+	CoverID    *uuid.UUID
+}
+
+// CopiesOfWorks finds, for each work, one copy in a library the caller may read. Works without
+// one are absent from the result.
+func (s *Service) CopiesOfWorks(ctx context.Context, workIDs []uuid.UUID) (map[uuid.UUID]Copy, error) {
+	libraries, err := s.ListLibraries(ctx) // checks the scope and a token's library restriction
+	if err != nil {
+		return nil, err
+	}
+	readable := make([]uuid.UUID, 0, len(libraries))
+	for _, l := range libraries {
+		// A custom permission profile may not include reading.
+		if _, err := s.RequirePerm(ctx, nil, l.ID, authz.PermRead); err == nil {
+			readable = append(readable, l.ID)
+		}
+	}
+	out := map[uuid.UUID]Copy{}
+	if len(readable) == 0 || len(workIDs) == 0 {
+		return out, nil
+	}
+	rows, err := s.q.CopiesOfWorks(ctx, dbsqlc.CopiesOfWorksParams{LibraryIds: readable, WorkIds: workIDs})
+	if err != nil {
+		return nil, fmt.Errorf("library: copies of works: %w", err)
+	}
+	for _, r := range rows {
+		out[r.WorkID] = Copy{InstanceID: r.InstanceID, CoverID: r.CoverID}
+	}
+	return out, nil
+}

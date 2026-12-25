@@ -10,7 +10,7 @@
 
 ![A book page with reading status, grade and comment](../assets/screenshots/book.png)
 
-Open a book to set its status (to read, reading, read, abandoned), a grade from 1 to 10 and a comment. These are yours alone. Grades from outside (critics, providers) are shown separately once available.
+Open a book to set its status (to read, reading, read, abandoned), a grade from 1 to 10 and a comment. These are yours alone. Each time you read a book is kept with its own dates, so reading it again does not overwrite the earlier one; a reading you never finished is dropped if you set the book back to *to read* or clear its status. Grades from outside (critics, providers) are shown separately once available.
 
 Every account has a **wishlist**; **Lists** can hold books you do not own. Items you already own (any edition) are flagged. Under **Missing volumes**, one click adds every missing volume of a series to your wishlist.
 
