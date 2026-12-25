@@ -1,7 +1,7 @@
 # 0033. Reading history
 
 Date: 2026-12-25
-Status: Accepted when this record is merged
+Status: Accepted
 
 ## Context
 
@@ -57,7 +57,7 @@ let the collector remove the book and the cascade would delete its history.
 Own data only; another user's entry answers 404. Same token scopes as reading status today.
 
 - `GET /v1/me/readings`: entries, newest first, paginated, filtered by status and year.
-- `POST /v1/works/{id}/readings`, `PATCH` and `DELETE /v1/me/readings/{id}`.
+- `POST /v1/works/{id}/readings`, `PUT` (replaces both dates) and `DELETE /v1/me/readings/{id}`.
 - Statistics: `read_per_year` counts entries, so a re-read counts again; a new `works_read` counts
   distinct books. `by_status` is unchanged.
 - Reading lists and entries gain an optional `instance_id` and `cover_id` of a copy the caller may

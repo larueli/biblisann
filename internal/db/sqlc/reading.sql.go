@@ -28,6 +28,52 @@ func (q *Queries) AverageGrade(ctx context.Context, userID uuid.UUID) (AverageGr
 	return i, err
 }
 
+const changeReading = `-- name: ChangeReading :one
+UPDATE readings SET status = $3, started_on = $4, finished_on = $5, updated_at = now()
+WHERE id = $1 AND user_id = $2 RETURNING id, user_id, work_id, status, started_on, finished_on, created_at, updated_at
+`
+
+type ChangeReadingParams struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	Status     string
+	StartedOn  *time.Time
+	FinishedOn *time.Time
+}
+
+func (q *Queries) ChangeReading(ctx context.Context, arg ChangeReadingParams) (Reading, error) {
+	row := q.db.QueryRow(ctx, changeReading,
+		arg.ID,
+		arg.UserID,
+		arg.Status,
+		arg.StartedOn,
+		arg.FinishedOn,
+	)
+	var i Reading
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.WorkID,
+		&i.Status,
+		&i.StartedOn,
+		&i.FinishedOn,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const countWorksRead = `-- name: CountWorksRead :one
+SELECT count(DISTINCT work_id)::int FROM readings WHERE user_id = $1 AND status = 'read'
+`
+
+func (q *Queries) CountWorksRead(ctx context.Context, userID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countWorksRead, userID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteExternalGrade = `-- name: DeleteExternalGrade :exec
 DELETE FROM external_grades WHERE work_id = $1 AND source = $2
 `
@@ -96,6 +142,48 @@ func (q *Queries) ExportGrades(ctx context.Context, userID uuid.UUID) ([]ExportG
 		if err := rows.Scan(
 			&i.Grade,
 			&i.Comment,
+			&i.Isbn13,
+			&i.Title,
+			&i.Authors,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportPastReadings = `-- name: ExportPastReadings :many
+SELECT r.status, r.started_on, r.finished_on, e.isbn13, e.title, e.authors
+FROM readings r JOIN LATERAL (SELECT id, work_id, isbn13, isbn10, ean, title, subtitle, authors, publisher, published_year, language, pages, description, series_name, series_position, cover_id, provenance, locked_fields, search_text, created_by, created_at, updated_at, sync_excluded, sync_status, synced_at FROM editions WHERE work_id = r.work_id ORDER BY created_at LIMIT 1) e ON true
+WHERE r.user_id = $1 AND r.status <> 'reading' ORDER BY r.created_at, r.id
+`
+
+type ExportPastReadingsRow struct {
+	Status     string
+	StartedOn  *time.Time
+	FinishedOn *time.Time
+	Isbn13     *string
+	Title      string
+	Authors    []string
+}
+
+func (q *Queries) ExportPastReadings(ctx context.Context, userID uuid.UUID) ([]ExportPastReadingsRow, error) {
+	rows, err := q.db.Query(ctx, exportPastReadings, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExportPastReadingsRow{}
+	for rows.Next() {
+		var i ExportPastReadingsRow
+		if err := rows.Scan(
+			&i.Status,
+			&i.StartedOn,
+			&i.FinishedOn,
 			&i.Isbn13,
 			&i.Title,
 			&i.Authors,
@@ -237,6 +325,31 @@ func (q *Queries) GetGrade(ctx context.Context, arg GetGradeParams) (Grade, erro
 	return i, err
 }
 
+const getReading = `-- name: GetReading :one
+SELECT id, user_id, work_id, status, started_on, finished_on, created_at, updated_at FROM readings WHERE id = $1 AND user_id = $2
+`
+
+type GetReadingParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) GetReading(ctx context.Context, arg GetReadingParams) (Reading, error) {
+	row := q.db.QueryRow(ctx, getReading, arg.ID, arg.UserID)
+	var i Reading
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.WorkID,
+		&i.Status,
+		&i.StartedOn,
+		&i.FinishedOn,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getReadingState = `-- name: GetReadingState :one
 SELECT user_id, work_id, status, started_on, finished_on, updated_at FROM reading_states WHERE user_id = $1 AND work_id = $2
 `
@@ -255,6 +368,67 @@ func (q *Queries) GetReadingState(ctx context.Context, arg GetReadingStateParams
 		&i.Status,
 		&i.StartedOn,
 		&i.FinishedOn,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const insertReading = `-- name: InsertReading :one
+INSERT INTO readings (user_id, work_id, status, started_on, finished_on) VALUES ($1, $2, $3, $4, $5) RETURNING id, user_id, work_id, status, started_on, finished_on, created_at, updated_at
+`
+
+type InsertReadingParams struct {
+	UserID     uuid.UUID
+	WorkID     uuid.UUID
+	Status     string
+	StartedOn  *time.Time
+	FinishedOn *time.Time
+}
+
+func (q *Queries) InsertReading(ctx context.Context, arg InsertReadingParams) (Reading, error) {
+	row := q.db.QueryRow(ctx, insertReading,
+		arg.UserID,
+		arg.WorkID,
+		arg.Status,
+		arg.StartedOn,
+		arg.FinishedOn,
+	)
+	var i Reading
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.WorkID,
+		&i.Status,
+		&i.StartedOn,
+		&i.FinishedOn,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const latestReading = `-- name: LatestReading :one
+SELECT id, user_id, work_id, status, started_on, finished_on, created_at, updated_at FROM readings WHERE user_id = $1 AND work_id = $2 AND status = $3
+ORDER BY coalesce(finished_on, started_on) DESC NULLS LAST, created_at DESC, id DESC LIMIT 1
+`
+
+type LatestReadingParams struct {
+	UserID uuid.UUID
+	WorkID uuid.UUID
+	Status string
+}
+
+func (q *Queries) LatestReading(ctx context.Context, arg LatestReadingParams) (Reading, error) {
+	row := q.db.QueryRow(ctx, latestReading, arg.UserID, arg.WorkID, arg.Status)
+	var i Reading
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.WorkID,
+		&i.Status,
+		&i.StartedOn,
+		&i.FinishedOn,
+		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
 	return i, err
@@ -341,9 +515,117 @@ func (q *Queries) ListReadingStates(ctx context.Context, arg ListReadingStatesPa
 	return items, nil
 }
 
+const listReadings = `-- name: ListReadings :many
+SELECT r.id, r.work_id, r.status, r.started_on, r.finished_on, w.title, w.authors,
+       coalesce(r.finished_on, r.started_on, (r.created_at AT TIME ZONE 'UTC')::date)::date AS sort_day
+FROM readings r JOIN works w ON w.id = r.work_id
+WHERE r.user_id = $1
+  AND ($2::text = '' OR r.status = $2::text)
+  AND ($3::int = 0 OR extract(year FROM r.finished_on)::int = $3::int)
+  AND ($4::uuid IS NULL OR r.work_id = $4::uuid)
+  AND (coalesce(r.finished_on, r.started_on, (r.created_at AT TIME ZONE 'UTC')::date), r.id)
+      < ($5::date, $6::uuid)
+ORDER BY sort_day DESC, r.id DESC
+LIMIT $7::int
+`
+
+type ListReadingsParams struct {
+	UserID    uuid.UUID
+	Status    string
+	Year      int32
+	WorkID    *uuid.UUID
+	BeforeDay time.Time
+	BeforeID  uuid.UUID
+	RowLimit  int32
+}
+
+type ListReadingsRow struct {
+	ID         uuid.UUID
+	WorkID     uuid.UUID
+	Status     string
+	StartedOn  *time.Time
+	FinishedOn *time.Time
+	Title      string
+	Authors    []string
+	SortDay    time.Time
+}
+
+// Newest first. The sort day is the finish date, else the start date, else the day of recording.
+func (q *Queries) ListReadings(ctx context.Context, arg ListReadingsParams) ([]ListReadingsRow, error) {
+	rows, err := q.db.Query(ctx, listReadings,
+		arg.UserID,
+		arg.Status,
+		arg.Year,
+		arg.WorkID,
+		arg.BeforeDay,
+		arg.BeforeID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListReadingsRow{}
+	for rows.Next() {
+		var i ListReadingsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkID,
+			&i.Status,
+			&i.StartedOn,
+			&i.FinishedOn,
+			&i.Title,
+			&i.Authors,
+			&i.SortDay,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockReading = `-- name: LockReading :exec
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+// Serialises the changes of one user to their reading status and history.
+func (q *Queries) LockReading(ctx context.Context, key string) error {
+	_, err := q.db.Exec(ctx, lockReading, key)
+	return err
+}
+
+const openReading = `-- name: OpenReading :one
+SELECT id, user_id, work_id, status, started_on, finished_on, created_at, updated_at FROM readings WHERE user_id = $1 AND work_id = $2 AND status = 'reading'
+`
+
+type OpenReadingParams struct {
+	UserID uuid.UUID
+	WorkID uuid.UUID
+}
+
+func (q *Queries) OpenReading(ctx context.Context, arg OpenReadingParams) (Reading, error) {
+	row := q.db.QueryRow(ctx, openReading, arg.UserID, arg.WorkID)
+	var i Reading
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.WorkID,
+		&i.Status,
+		&i.StartedOn,
+		&i.FinishedOn,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const readPerYear = `-- name: ReadPerYear :many
 SELECT extract(year FROM finished_on)::int AS year, count(*)::int AS n
-FROM reading_states WHERE user_id = $1 AND status = 'read' AND finished_on IS NOT NULL
+FROM readings WHERE user_id = $1 AND status = 'read' AND finished_on IS NOT NULL
 GROUP BY 1 ORDER BY 1 DESC
 `
 
@@ -352,6 +634,7 @@ type ReadPerYearRow struct {
 	N    int32
 }
 
+// Every finished reading counts, so a re-read counts again.
 func (q *Queries) ReadPerYear(ctx context.Context, userID uuid.UUID) ([]ReadPerYearRow, error) {
 	rows, err := q.db.Query(ctx, readPerYear, userID)
 	if err != nil {
@@ -401,6 +684,40 @@ func (q *Queries) ReadingCounts(ctx context.Context, userID uuid.UUID) ([]Readin
 	return items, nil
 }
 
+const readingFinishedOn = `-- name: ReadingFinishedOn :one
+SELECT id, user_id, work_id, status, started_on, finished_on, created_at, updated_at FROM readings WHERE user_id = $1 AND work_id = $2 AND status = $3
+  AND finished_on IS NOT DISTINCT FROM $4::date
+ORDER BY created_at, id LIMIT 1
+`
+
+type ReadingFinishedOnParams struct {
+	UserID     uuid.UUID
+	WorkID     uuid.UUID
+	Status     string
+	FinishedOn *time.Time
+}
+
+func (q *Queries) ReadingFinishedOn(ctx context.Context, arg ReadingFinishedOnParams) (Reading, error) {
+	row := q.db.QueryRow(ctx, readingFinishedOn,
+		arg.UserID,
+		arg.WorkID,
+		arg.Status,
+		arg.FinishedOn,
+	)
+	var i Reading
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.WorkID,
+		&i.Status,
+		&i.StartedOn,
+		&i.FinishedOn,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const recordExternalGradeCheck = `-- name: RecordExternalGradeCheck :exec
 INSERT INTO external_grade_checks (work_id, source, status, attempts) VALUES ($1, $2, $3, CASE WHEN $3 = 'error' THEN 1 ELSE 0 END)
 ON CONFLICT (work_id, source) DO UPDATE
@@ -416,6 +733,34 @@ type RecordExternalGradeCheckParams struct {
 
 func (q *Queries) RecordExternalGradeCheck(ctx context.Context, arg RecordExternalGradeCheckParams) error {
 	_, err := q.db.Exec(ctx, recordExternalGradeCheck, arg.WorkID, arg.Source, arg.Status)
+	return err
+}
+
+const removeOpenReading = `-- name: RemoveOpenReading :exec
+DELETE FROM readings WHERE user_id = $1 AND work_id = $2 AND status = 'reading'
+`
+
+type RemoveOpenReadingParams struct {
+	UserID uuid.UUID
+	WorkID uuid.UUID
+}
+
+func (q *Queries) RemoveOpenReading(ctx context.Context, arg RemoveOpenReadingParams) error {
+	_, err := q.db.Exec(ctx, removeOpenReading, arg.UserID, arg.WorkID)
+	return err
+}
+
+const removeReading = `-- name: RemoveReading :exec
+DELETE FROM readings WHERE id = $1 AND user_id = $2
+`
+
+type RemoveReadingParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) RemoveReading(ctx context.Context, arg RemoveReadingParams) error {
+	_, err := q.db.Exec(ctx, removeReading, arg.ID, arg.UserID)
 	return err
 }
 

@@ -258,6 +258,14 @@ func (s *Service) ExportAccount(ctx context.Context, out io.Writer) error {
 			_ = w.add("list_item", listItemRowOf(l.ID.String(), it))
 		}
 	}
+	// The history goes first: restoring a status then finds its entry instead of adding one.
+	past, err := s.q.ExportPastReadings(ctx, p.UserID)
+	if err != nil {
+		return err
+	}
+	for _, r := range past {
+		_ = w.add("past_reading", readingRow{Book: ref(r.Isbn13, r.Title, r.Authors), Status: r.Status, StartedOn: day(r.StartedOn), FinishedOn: day(r.FinishedOn)})
+	}
 	rs, err := s.q.ExportReading(ctx, p.UserID)
 	if err != nil {
 		return err
@@ -616,6 +624,18 @@ func (s *Service) ImportAccount(ctx context.Context, r io.Reader) (ImportReport,
 			listIDs[l.Key] = dst.ID
 		case "list_item":
 			return s.importItem(ctx, raw, listIDs, nil, &rep)
+		case "past_reading":
+			var rr readingRow
+			if json.Unmarshal(raw, &rr) != nil {
+				return ErrArchive
+			}
+			e, err := s.bookFor(ctx, p.UserID, rr.Book)
+			if err != nil {
+				return fmt.Errorf("%w: reading book: %w", ErrArchive, err)
+			}
+			if _, err := s.reading.AddReading(ctx, e.WorkID, rr.Status, parseDay(rr.StartedOn), parseDay(rr.FinishedOn)); err != nil {
+				return fmt.Errorf("%w: past reading: %w", ErrArchive, err)
+			}
 		case "reading":
 			var rr readingRow
 			if json.Unmarshal(raw, &rr) != nil {

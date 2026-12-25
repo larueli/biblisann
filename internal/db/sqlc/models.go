@@ -363,6 +363,17 @@ type ProviderCache struct {
 	FetchedAt time.Time
 }
 
+type Reading struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	WorkID     uuid.UUID
+	Status     string
+	StartedOn  *time.Time
+	FinishedOn *time.Time
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
 type ReadingState struct {
 	UserID     uuid.UUID
 	WorkID     uuid.UUID

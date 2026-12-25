@@ -40,9 +40,13 @@ ON CONFLICT (work_id, source) DO UPDATE SET grade = EXCLUDED.grade, scale = EXCL
 SELECT status, count(*)::int AS n FROM reading_states WHERE user_id = $1 GROUP BY status;
 
 -- name: ReadPerYear :many
+-- Every finished reading counts, so a re-read counts again.
 SELECT extract(year FROM finished_on)::int AS year, count(*)::int AS n
-FROM reading_states WHERE user_id = $1 AND status = 'read' AND finished_on IS NOT NULL
+FROM readings WHERE user_id = $1 AND status = 'read' AND finished_on IS NOT NULL
 GROUP BY 1 ORDER BY 1 DESC;
+
+-- name: CountWorksRead :one
+SELECT count(DISTINCT work_id)::int FROM readings WHERE user_id = $1 AND status = 'read';
 
 -- name: AverageGrade :one
 SELECT coalesce(avg(grade), 0)::float8 AS average, count(grade)::int AS graded FROM grades WHERE user_id = $1 AND grade IS NOT NULL;
@@ -82,3 +86,54 @@ WHERE r.user_id = $1 ORDER BY r.updated_at, r.work_id;
 SELECT g.grade, g.comment, e.isbn13, e.title, e.authors
 FROM grades g JOIN LATERAL (SELECT * FROM editions WHERE work_id = g.work_id ORDER BY created_at LIMIT 1) e ON true
 WHERE g.user_id = $1 ORDER BY g.updated_at, g.work_id;
+
+-- name: LockReading :exec
+-- Serialises the changes of one user to their reading status and history.
+SELECT pg_advisory_xact_lock(hashtextextended(sqlc.arg('key')::text, 0));
+
+-- name: OpenReading :one
+SELECT * FROM readings WHERE user_id = $1 AND work_id = $2 AND status = 'reading';
+
+-- name: LatestReading :one
+SELECT * FROM readings WHERE user_id = $1 AND work_id = $2 AND status = $3
+ORDER BY coalesce(finished_on, started_on) DESC NULLS LAST, created_at DESC, id DESC LIMIT 1;
+
+-- name: ReadingFinishedOn :one
+SELECT * FROM readings WHERE user_id = $1 AND work_id = $2 AND status = $3
+  AND finished_on IS NOT DISTINCT FROM sqlc.narg('finished_on')::date
+ORDER BY created_at, id LIMIT 1;
+
+-- name: GetReading :one
+SELECT * FROM readings WHERE id = $1 AND user_id = $2;
+
+-- name: InsertReading :one
+INSERT INTO readings (user_id, work_id, status, started_on, finished_on) VALUES ($1, $2, $3, $4, $5) RETURNING *;
+
+-- name: ChangeReading :one
+UPDATE readings SET status = $3, started_on = $4, finished_on = $5, updated_at = now()
+WHERE id = $1 AND user_id = $2 RETURNING *;
+
+-- name: RemoveReading :exec
+DELETE FROM readings WHERE id = $1 AND user_id = $2;
+
+-- name: RemoveOpenReading :exec
+DELETE FROM readings WHERE user_id = $1 AND work_id = $2 AND status = 'reading';
+
+-- name: ListReadings :many
+-- Newest first. The sort day is the finish date, else the start date, else the day of recording.
+SELECT r.id, r.work_id, r.status, r.started_on, r.finished_on, w.title, w.authors,
+       coalesce(r.finished_on, r.started_on, (r.created_at AT TIME ZONE 'UTC')::date)::date AS sort_day
+FROM readings r JOIN works w ON w.id = r.work_id
+WHERE r.user_id = sqlc.arg('user_id')
+  AND (sqlc.arg('status')::text = '' OR r.status = sqlc.arg('status')::text)
+  AND (sqlc.arg('year')::int = 0 OR extract(year FROM r.finished_on)::int = sqlc.arg('year')::int)
+  AND (sqlc.narg('work_id')::uuid IS NULL OR r.work_id = sqlc.narg('work_id')::uuid)
+  AND (coalesce(r.finished_on, r.started_on, (r.created_at AT TIME ZONE 'UTC')::date), r.id)
+      < (sqlc.arg('before_day')::date, sqlc.arg('before_id')::uuid)
+ORDER BY sort_day DESC, r.id DESC
+LIMIT sqlc.arg('row_limit')::int;
+
+-- name: ExportPastReadings :many
+SELECT r.status, r.started_on, r.finished_on, e.isbn13, e.title, e.authors
+FROM readings r JOIN LATERAL (SELECT * FROM editions WHERE work_id = r.work_id ORDER BY created_at LIMIT 1) e ON true
+WHERE r.user_id = $1 AND r.status <> 'reading' ORDER BY r.created_at, r.id;

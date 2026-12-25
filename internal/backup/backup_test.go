@@ -136,3 +136,36 @@ func tinyPNG() []byte {
 	_ = png.Encode(&b, img)
 	return b.Bytes()
 }
+
+// A backup made before the reading history existed has statuses only: restoring it rebuilds the
+// history, as the migration does.
+func TestRestoreRebuildsTheReadingHistory(t *testing.T) {
+	ctx := context.Background()
+	src := dbtest.Pool(t)
+	covers, _ := storage.NewLocal(t.TempDir())
+	a, _ := auth.NewService(src, auth.RegistrationOpen)
+	u, err := a.Register(ctx, "me@example.org", "tulips in the garden", "Me")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat := catalog.NewService(src, catalog.Config{})
+	ed, _, err := cat.Create(ctx, u.ID, catalog.EditionInput{Title: "Dune", Authors: []string{"A. Writer"}}, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := src.Exec(ctx, "INSERT INTO reading_states (user_id, work_id, status, finished_on) VALUES ($1, $2, 'read', '2024-05-01')", u.ID, ed.WorkID); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if err := backup.Export(ctx, src, covers, &buf, "test"); err != nil {
+		t.Fatal(err)
+	}
+	dst := dbtest.Pool(t)
+	if err := backup.Restore(ctx, dst, covers, bytes.NewReader(buf.Bytes()), nil); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := dst.QueryRow(ctx, "SELECT count(*) FROM readings WHERE status = 'read' AND finished_on = '2024-05-01'").Scan(&n); err != nil || n != 1 {
+		t.Fatalf("rebuilt entries: %d %v", n, err)
+	}
+}

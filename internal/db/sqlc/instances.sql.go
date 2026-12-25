@@ -33,6 +33,46 @@ func (q *Queries) AddChange(ctx context.Context, arg AddChangeParams) error {
 	return err
 }
 
+const copiesOfWorks = `-- name: CopiesOfWorks :many
+SELECT DISTINCT ON (e.work_id) e.work_id, i.id AS instance_id, e.cover_id
+FROM instances i JOIN editions e ON e.id = i.edition_id
+WHERE i.library_id = ANY($1::uuid[]) AND e.work_id = ANY($2::uuid[])
+  AND i.deleted_at IS NULL
+ORDER BY e.work_id, i.created_at DESC, i.id
+`
+
+type CopiesOfWorksParams struct {
+	LibraryIds []uuid.UUID
+	WorkIds    []uuid.UUID
+}
+
+type CopiesOfWorksRow struct {
+	WorkID     uuid.UUID
+	InstanceID uuid.UUID
+	CoverID    *uuid.UUID
+}
+
+// One copy of each work among the given libraries, which the caller must already be allowed to read.
+func (q *Queries) CopiesOfWorks(ctx context.Context, arg CopiesOfWorksParams) ([]CopiesOfWorksRow, error) {
+	rows, err := q.db.Query(ctx, copiesOfWorks, arg.LibraryIds, arg.WorkIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CopiesOfWorksRow{}
+	for rows.Next() {
+		var i CopiesOfWorksRow
+		if err := rows.Scan(&i.WorkID, &i.InstanceID, &i.CoverID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countInstancesOfEdition = `-- name: CountInstancesOfEdition :one
 SELECT count(*) FROM instances WHERE library_id = $1 AND edition_id = $2 AND deleted_at IS NULL
 `

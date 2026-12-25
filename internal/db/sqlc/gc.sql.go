@@ -125,6 +125,7 @@ WHERE e.created_at < now() - make_interval(days => $1::int)
   AND NOT EXISTS (SELECT 1 FROM instances i WHERE i.edition_id = e.id)
   AND NOT EXISTS (SELECT 1 FROM list_items li WHERE li.edition_id = e.id)
   AND NOT EXISTS (SELECT 1 FROM reading_states rs WHERE rs.work_id = e.work_id)
+  AND NOT EXISTS (SELECT 1 FROM readings r WHERE r.work_id = e.work_id)
   AND NOT EXISTS (SELECT 1 FROM grades g WHERE g.work_id = e.work_id)
 `
 
