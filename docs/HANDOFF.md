@@ -20,7 +20,7 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 
 ## In progress
 
-- UI redesign following `docs/dev/ux-review.md`: steps 1 to 3 merged, step 4 (home screen, settings split) on `feat/ui-home`. Filters and sorting are left for steps 5 and 6, when there is something to filter on. Next: step 5, reading history (ADR first). Known limits: a shelf shows 200 books per place (no cursor on that API path); A single sign-on step-up returns to Settings > Account whatever tab started it.
+- UI redesign following `docs/dev/ux-review.md`: steps 1 to 4 merged. Filters and sorting are left for steps 5 and 6, when there is something to filter on. Step 5 is designed in ADR 0033 (`docs/reading-history`); implement once it is merged: data and API first, then the Reading screen. Known limits: a shelf shows 200 books per place (no cursor on that API path); A single sign-on step-up returns to Settings > Account whatever tab started it.
 - Agents may work in the current checkout; `docs/agents.md` explains optional worktrees, all five roles and delegation for both tools. Codex defaults to low reasoning effort and selective delegation to reduce usage.
 
 - PRs #12 and #14 merged. PR #13 incorporates their changes and awaits GitHub checks. The release PR remains open.
