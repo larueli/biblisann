@@ -52,10 +52,9 @@ test("scan to list: register, create a library, add a book by ISBN, find it", as
   await page.getByRole("link", { name: "Back to the books" }).click();
 
   // Shelf view: create a place, then move the book onto it from the shelf screen.
-  await page.getByRole("link", { name: "Places" }).click();
+  await page.getByRole("link", { name: "Shelves" }).click();
   await page.getByLabel("Place name").fill("Living room shelf");
   await page.getByRole("button", { name: "Add place" }).click();
-  await page.getByRole("link", { name: "Shelves" }).click();
   const unplaced = page.getByRole("region", { name: "Books without a place" });
   await unplaced.getByRole("button", { name: "Le Petit Prince" }).click();
   await page.getByLabel("Move to").selectOption({ label: "Living room shelf" });
@@ -65,6 +64,12 @@ test("scan to list: register, create a library, add a book by ISBN, find it", as
       .getByRole("button", { name: "Le Petit Prince" }),
   ).toBeVisible();
   await expect(unplaced.getByRole("button", { name: "Le Petit Prince" })).toHaveCount(0);
+
+  // A place label opens the app on scanning in that place.
+  const id = await page.getByRole("combobox", { name: "Shelf or room" }).inputValue();
+  await page.goto(`/p/${id}`);
+  await expect(page).toHaveURL(new RegExp(`/scan/.+place=${id}`));
+  await page.getByRole("link", { name: "Back to the library" }).click();
 
   // Administration screens: a user group, then a custom permission profile on the library.
   await page.getByRole("link", { name: "Settings" }).click();
@@ -79,8 +84,8 @@ test("scan to list: register, create a library, add a book by ISBN, find it", as
   // On a phone the navigation moves to a bottom bar, and the rest sits under "More".
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("link", { name: "More" }).click();
-  await page.getByRole("link", { name: "Places" }).click();
-  await expect(page.getByRole("heading", { name: "Places" })).toBeVisible();
+  await page.getByRole("link", { name: "Lists" }).click();
+  await expect(page).toHaveURL(/\/lists$/);
 });
 
 // The API viewers are hosted by the server itself and must work under its Content-Security-Policy.

@@ -6,9 +6,11 @@ Open **Reading, grade, lending** under a book to set its status (to read, readin
 
 Every account has a **wishlist**; **Lists** can hold books you do not own. Items you already own (any edition) are flagged. Under **Missing volumes**, one click adds every missing volume of a series to your wishlist.
 
-## Shelves
+## Shelves and places
 
-The **Shelves** page draws a shelf: a place is the shelf, the places inside it are its layers. Books stand as spines (thicker when they have more pages). Drag a book to another layer, or select it and choose where to move it. Books without a place wait at the bottom.
+The **Shelves** page is where you create places and see what stands on them, in the library you have chosen. A place is a room, a bookcase or a shelf, and places can sit inside one another. The chosen place is drawn as a bookcase: one board for each place inside it, then the books on the place itself. Books stand as spines in the colour of their cover, thicker when they have more pages. Select a book to open it or move it; with a mouse you can also drag it to another board. Books without a place wait below the bookcase.
+
+**Edit place** renames or moves a place, adds one inside it, and deletes it. Deleting a place also deletes the places inside it; their books stay in the library, without a place.
 
 ## Fixing the shared catalog (administrators)
 
@@ -16,9 +18,9 @@ Book data is shared by every library on the server. Under a book's actions, inst
 
 **Automatic and bulk refresh.** Once a week the providers are asked again about books none of them knew (or that were never looked up and carry no provider data), one lookup per second, at most 500 per run, never more than once a week for the same book. Anyone who may edit a library (editors and library administrators) can ask for a refresh of one book (*Refresh metadata* under the book) or of the unknown books of that library (button above the shelf, `POST /v1/libraries/{id}/catalog/refresh`); including books providers already described needs library administration. In *Settings > Book metadata refresh* instance administrators start a run for the whole server or any library (`POST /v1/admin/catalog/refresh`). Changing a book's data by hand and excluding it from refreshes stay with instance administrators. A book you excluded from refreshes is never touched by any of these, and fields you edited by hand are never overwritten. When all providers are down the run stops and the next one retries.
 
-## Places, labels and inventory
+## Labels and inventory
 
-Create places (house, room, shelf…) in a tree. Select one to print its **QR label**. Scan the label in the scanner: the books you scan next go to that place. **Inventory** compares a list of scanned ISBNs with what the place (and everything below it) should contain.
+Under **Edit place**, print the place's **QR label**. Scanning it with the phone's camera opens the scanner on that place: the books you scan next go there. **Inventory** compares a list of scanned ISBNs with what the place (and everything below it) should contain.
 
 ## Loans
 

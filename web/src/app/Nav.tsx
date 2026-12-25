@@ -5,7 +5,6 @@ import {
   ListsIcon,
   LoansIcon,
   MoreIcon,
-  PlacesIcon,
   ScanIcon,
   SettingsIcon,
   ShelvesIcon,
@@ -76,10 +75,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <ShelvesIcon />
             {t("nav.shelves")}
           </Link>
-          <Link to="/places" className={side}>
-            <PlacesIcon />
-            {t("nav.places")}
-          </Link>
           <Link to="/lists" className={side}>
             <ListsIcon />
             {t("nav.lists")}
@@ -138,10 +133,6 @@ export function MorePage() {
       <Link to="/lists" className={card}>
         <ListsIcon />
         {t("nav.lists")}
-      </Link>
-      <Link to="/places" className={card}>
-        <PlacesIcon />
-        {t("nav.places")}
       </Link>
       <Link to="/settings" className={card}>
         <SettingsIcon />

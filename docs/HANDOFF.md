@@ -20,7 +20,7 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 
 ## In progress
 
-- UI redesign following `docs/dev/ux-review.md`: step 1 merged, step 2 (cover grid and book page) on `feat/ui-library`. Filters and sorting are left for steps 5 and 6, when there is something to filter on. Next: step 3, shelves and places.
+- UI redesign following `docs/dev/ux-review.md`: steps 1 and 2 merged, step 3 (shelves and places on one screen) on `feat/ui-shelves`. Filters and sorting are left for steps 5 and 6, when there is something to filter on. Next: step 4, home screen and settings split. Known limits: a shelf shows 200 books per place (no cursor on that API path); Loans and Lists still use the first library rather than the chosen one.
 - Agents may work in the current checkout; `docs/agents.md` explains optional worktrees, all five roles and delegation for both tools. Codex defaults to low reasoning effort and selective delegation to reduce usage.
 
 - PRs #12 and #14 merged. PR #13 incorporates their changes and awaits GitHub checks. The release PR remains open.

@@ -87,7 +87,6 @@
     "library": "Library",
     "lists": "Lists",
     "loans": "Loans",
-    "places": "Places",
     "settings": "Settings",
     "shelves": "Shelves",
     "scan": "Scan",
@@ -121,8 +120,6 @@
     "lendHint": "To lend one of your books, open it in your library."
   },
   "places": {
-    "title": "Places",
-    "none": "No places yet.",
     "name": "Place name",
     "parent": "Inside",
     "noParent": "Top level",
@@ -135,7 +132,14 @@
     "found": "{{count}} books found",
     "missing": "Missing",
     "unexpected": "Not expected here",
-    "unscannable": "No ISBN, check by eye"
+    "unscannable": "No ISBN, check by eye",
+    "edit": "Edit place",
+    "save": "Save",
+    "addInside": "Name of a place inside",
+    "delete": "Delete place",
+    "deleteWarning": "Delete “{{name}}” and the places inside it? Their books are kept, without a place.",
+    "confirmDelete": "Yes, delete",
+    "keep": "Keep it"
   },
   "settings": {
     "tokens": "Access tokens",
@@ -333,14 +337,20 @@
   },
   "shelves": {
     "title": "Shelves",
-    "noPlaces": "Create places first (Places page): a shelf is a place, its layers are places inside it.",
+    "noPlaces": "No places yet. A place is a room, a bookcase or a shelf; places can sit inside one another.",
     "choose": "Shelf or room",
-    "hint": "Books stand as spines, thicker when they have more pages. Drag a book to another layer, or select it to move it.",
+    "hint": "Tap a book to open or move it. With a mouse, you can also drag it to another board.",
     "onTop": "{{name}} (on the shelf itself)",
     "unplaced": "Books without a place",
     "empty": "Nothing here.",
     "moveTo": "Move to",
-    "close": "Close"
+    "close": "Close",
+    "newPlace": "New place",
+    "open": "Open book",
+    "failed": "Could not load the shelves.",
+    "truncated": "Only the first {{count}} books are shown here.",
+    "noLibrary": "Create a library first.",
+    "unknownLabel": "This label does not match a place in your libraries."
   },
   "stepUp": {
     "title": "Confirm it is you",

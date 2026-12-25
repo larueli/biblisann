@@ -4,7 +4,6 @@ import {
   createRoute,
   createRouter,
   Link,
-  Navigate,
   Outlet,
   redirect,
 } from "@tanstack/react-router";
@@ -16,12 +15,11 @@ import { LoginPage } from "../features/auth/LoginPage";
 import { ResetPage } from "../features/auth/ResetPage";
 import { BookPage } from "../features/book/BookPage";
 import { LibraryPage } from "../features/library/LibraryPage";
-import { useLibraries } from "../features/library/useLibraries";
 import { ListsPage } from "../features/lists/ListsPage";
 import { LoansPage } from "../features/loans/LoansPage";
-import { PlacesPage } from "../features/places/PlacesPage";
 import { ScanPage } from "../features/scan/ScanPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
+import { PlaceRedirect } from "../features/shelves/PlaceRedirect";
 import { ShelvesPage } from "../features/shelves/ShelvesPage";
 import { MorePage, Shell } from "./Nav";
 
@@ -116,7 +114,14 @@ const bookRoute = guarded("/book/$instanceId", inShell(BookPage));
 const listsRoute = guarded("/lists", inShell(ListsPage));
 const loansRoute = guarded("/loans", inShell(LoansPage));
 const moreRoute = guarded("/more", inShell(MorePage));
-const placesRoute = guarded("/places", inShell(PlacesPage));
+// Places are managed on the shelves screen; old links keep working.
+const placesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/places",
+  beforeLoad: () => {
+    throw redirect({ to: "/shelves" });
+  },
+});
 const settingsRoute = guarded("/settings", inShell(SettingsPage));
 const shelvesRoute = guarded("/shelves", inShell(ShelvesPage));
 
@@ -129,17 +134,6 @@ const scanRoute = createRoute({
   component: ScanPage,
 });
 
-// Opening a place label with the phone camera lands here: go on to scanning in that place.
-function PlaceRedirect() {
-  const { placeId } = placeRedirectRoute.useParams();
-  const libraries = useLibraries();
-  const first = libraries.data?.[0]?.id;
-  if (first)
-    return (
-      <Navigate to="/scan/$libraryId" params={{ libraryId: first }} search={{ place: placeId }} />
-    );
-  return <p aria-busy="true" />;
-}
 const placeRedirectRoute = guarded("/p/$placeId", PlaceRedirect);
 
 const authorizeRoute = guarded("/oauth/authorize", AuthorizePage);
@@ -152,6 +146,7 @@ const routeTree = rootRoute.addChildren([
   authorizeRoute,
   indexRoute,
   scanRoute,
+  placeRedirectRoute,
   bookRoute,
   listsRoute,
   loansRoute,

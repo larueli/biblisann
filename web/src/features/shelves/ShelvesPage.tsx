@@ -1,110 +1,63 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, problemMessage, type Schemas } from "../../api/client";
 import { field, muted, secondary } from "../../app/ui";
-import { useLibraries } from "../library/useLibraries";
-import { spine, spineColor } from "./spine";
+import { EmptyState } from "../../components/EmptyState";
+import { ShelvesIcon } from "../../components/icons";
+import { useCurrentLibrary } from "../library/currentLibrary";
+import { Board, type Item } from "./Bookcase";
+import { AddPlace, PlaceEditor } from "./PlaceEditor";
+import { orderPlaces } from "./placeTree";
 
-type Item = Schemas["InstanceListItem"];
 type Place = Schemas["PlaceBody"];
 
-function useInstances(libraryId: string, placeId: string | null) {
-  return useQuery({
-    queryKey: ["shelf", libraryId, placeId],
-    queryFn: async () => {
-      const { data } = await api.GET("/v1/libraries/{id}/instances", {
-        params: {
-          path: { id: libraryId },
-          query: placeId ? { place_id: placeId, limit: 200 } : { unplaced: true, limit: 200 },
-        },
-      });
-      return data?.items ?? [];
-    },
-  });
+export function ShelvesPage() {
+  const libraryId = useCurrentLibrary();
+  // Remounting on a library change drops the selection made in the previous one.
+  return libraryId ? <Shelves key={libraryId} libraryId={libraryId} /> : <NoLibrary />;
 }
 
-/** One board of a shelf: the books standing on it, as spines. It accepts dropped books. */
-function Board({
-  libraryId,
-  placeId,
-  label,
-  onSelect,
-  onDropBook,
-  selected,
-}: {
-  libraryId: string;
-  placeId: string | null;
-  label: string;
-  onSelect: (i: Item) => void;
-  onDropBook: (instanceId: string, placeId: string | null) => void;
-  selected: string | null;
-}) {
+function NoLibrary() {
   const { t } = useTranslation();
-  const items = useInstances(libraryId, placeId);
   return (
-    <section
-      aria-label={label}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        e.preventDefault();
-        const id = e.dataTransfer.getData("text/plain");
-        if (id) onDropBook(id, placeId);
-      }}
-    >
-      <h3 className={`${muted} mb-1`}>{label}</h3>
-      <div className="flex min-h-36 items-end gap-px overflow-x-auto border-b-[10px] border-amber-800 px-2 dark:border-amber-900">
-        {items.data?.map((i) => {
-          const s = spine(i.id, i.title, i.pages);
-          return (
-            <button
-              key={i.id}
-              type="button"
-              draggable
-              onDragStart={(e) => e.dataTransfer.setData("text/plain", i.id)}
-              onClick={() => onSelect(i)}
-              aria-label={i.title}
-              aria-pressed={selected === i.id}
-              title={`${i.title}${i.authors.length ? ` — ${i.authors.join(", ")}` : ""}`}
-              style={{ width: s.width, height: s.height, background: spineColor(s.hue) }}
-              className={`shrink-0 overflow-hidden rounded-t-sm border-x border-black/30 text-[11px] leading-none text-white ${
-                selected === i.id ? "outline outline-2 outline-offset-1 outline-accent" : ""
-              }`}
-            >
-              <span
-                className="block max-h-full overflow-hidden whitespace-nowrap p-1"
-                style={{ writingMode: "vertical-rl" }}
-              >
-                {i.title}
-              </span>
-            </button>
-          );
-        })}
-        {items.data?.length === 0 && (
-          <span className={`${muted} self-center p-2`}>{t("shelves.empty")}</span>
-        )}
-      </div>
-    </section>
+    <main className="flex flex-col gap-4">
+      <h1 className="text-3xl">{t("shelves.title")}</h1>
+      <EmptyState icon={<ShelvesIcon />} message={t("shelves.noLibrary")}>
+        <Link to="/" className={secondary}>
+          {t("nav.library")}
+        </Link>
+      </EmptyState>
+    </main>
   );
 }
 
-export function ShelvesPage() {
+function Shelves({ libraryId }: { libraryId: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const libraries = useLibraries();
-  const libraryId = libraries.data?.[0]?.id ?? "";
   const places = useQuery({
     queryKey: ["places", libraryId],
-    enabled: libraryId !== "",
-    queryFn: async () =>
-      (await api.GET("/v1/libraries/{id}/places", { params: { path: { id: libraryId } } })).data ??
-      [],
+    queryFn: async () => {
+      const { data } = await api.GET("/v1/libraries/{id}/places", {
+        params: { path: { id: libraryId } },
+      });
+      if (!data) throw new Error("places failed");
+      return data;
+    },
   });
-  const [placeId, setPlaceId] = useState<string>("");
+  const [placeId, setPlaceId] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState<Item | null>(null);
   const all: Place[] = places.data ?? [];
-  const current = all.find((p) => p.id === placeId) ?? all.find((p) => !p.parent_id);
+  const ordered = orderPlaces(all);
+  const current = all.find((p) => p.id === placeId) ?? ordered[0]?.place;
   const layers = current ? all.filter((p) => p.parent_id === current.id) : [];
+  const show = (id: string) => {
+    setPlaceId(id);
+    setAdding(false);
+  };
 
   const move = useMutation({
     mutationFn: async ({ item, to }: { item: Item; to: string | null }) => {
@@ -126,101 +79,133 @@ export function ShelvesPage() {
       await qc.invalidateQueries({ queryKey: ["shelf", libraryId] });
     },
   });
-  const byId = new Map<string, Item>();
-  for (const q of qc.getQueriesData<Item[]>({ queryKey: ["shelf", libraryId] }))
-    for (const i of q[1] ?? []) byId.set(i.id, i);
   const drop = (instanceId: string, to: string | null) => {
-    const item = byId.get(instanceId);
+    const item = qc
+      .getQueriesData<Item[]>({ queryKey: ["shelf", libraryId] })
+      .flatMap(([, books]) => books ?? [])
+      .find((i) => i.id === instanceId);
     if (item && item.place_id !== (to ?? undefined)) move.mutate({ item, to });
   };
-  const placeName = (id: string | undefined) =>
-    all.find((p) => p.id === id)?.name ?? t("shelves.unplaced");
+  const board = {
+    libraryId,
+    selected: selected?.id ?? null,
+    onSelect: setSelected,
+    onDropBook: drop,
+  };
 
   return (
     <main className="flex flex-col gap-4">
-      <h2 className="text-lg font-semibold">{t("shelves.title")}</h2>
-      {all.length === 0 && <p className={muted}>{t("shelves.noPlaces")}</p>}
-      {all.length > 0 && (
-        <label className="flex items-center gap-2">
-          <span>{t("shelves.choose")}</span>
-          <select
-            className={field}
-            value={current?.id ?? ""}
-            onChange={(e) => setPlaceId(e.target.value)}
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-3xl">{t("shelves.title")}</h1>
+        {current && (
+          <button
+            type="button"
+            className={secondary}
+            aria-expanded={adding}
+            onClick={() => setAdding(!adding)}
           >
-            {all.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
+            {t("shelves.newPlace")}
+          </button>
+        )}
+      </div>
+      {places.isError && <p role="alert">{t("shelves.failed")}</p>}
+      {places.data && all.length === 0 && (
+        <EmptyState icon={<ShelvesIcon />} message={t("shelves.noPlaces")}>
+          <AddPlace libraryId={libraryId} label={t("places.name")} />
+        </EmptyState>
       )}
-      <p className={muted}>{t("shelves.hint")}</p>
-      {libraryId && current && (
-        <div className="flex flex-col gap-4">
-          {layers.map((l) => (
-            <Board
-              key={l.id}
-              libraryId={libraryId}
-              placeId={l.id}
-              label={l.name}
-              onSelect={setSelected}
-              onDropBook={drop}
-              selected={selected?.id ?? null}
-            />
-          ))}
-          <Board
-            libraryId={libraryId}
-            placeId={current.id}
-            label={layers.length > 0 ? t("shelves.onTop", { name: current.name }) : current.name}
-            onSelect={setSelected}
-            onDropBook={drop}
-            selected={selected?.id ?? null}
-          />
-        </div>
+      {adding && (
+        <AddPlace libraryId={libraryId} label={t("places.name")} onAdded={(p) => show(p.id)} />
       )}
-      {libraryId && (
-        <Board
-          libraryId={libraryId}
-          placeId={null}
-          label={t("shelves.unplaced")}
-          onSelect={setSelected}
-          onDropBook={drop}
-          selected={selected?.id ?? null}
-        />
-      )}
-      {selected && (
-        <section
-          className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3"
-          aria-live="polite"
-        >
-          <h3 className="font-semibold">{selected.title}</h3>
-          <p className={muted}>
-            {selected.authors.join(", ")} · {placeName(selected.place_id)}
-          </p>
-          <label className="flex items-center gap-2">
-            <span>{t("shelves.moveTo")}</span>
+      {current && (
+        <>
+          <div className="flex items-center gap-2">
             <select
-              className={field}
-              value={selected.place_id ?? ""}
-              onChange={(e) => move.mutate({ item: selected, to: e.target.value || null })}
+              className={`${field} min-w-0 flex-1`}
+              aria-label={t("shelves.choose")}
+              value={current.id}
+              onChange={(e) => show(e.target.value)}
             >
-              <option value="">{t("shelves.unplaced")}</option>
-              {all.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
+              {ordered.map((e) => (
+                <option key={e.place.id} value={e.place.id}>
+                  {e.path}
                 </option>
               ))}
             </select>
-          </label>
-          <button
-            type="button"
-            className={`${secondary} self-start`}
-            onClick={() => setSelected(null)}
-          >
-            {t("shelves.close")}
-          </button>
+            <button
+              type="button"
+              className={secondary}
+              aria-expanded={editing}
+              onClick={() => setEditing(!editing)}
+            >
+              {t("places.edit")}
+            </button>
+          </div>
+          {editing && (
+            <PlaceEditor
+              key={`${current.id}:${current.name}:${current.parent_id}`}
+              libraryId={libraryId}
+              place={current}
+              places={all}
+              onShow={show}
+            />
+          )}
+          {/* The bookcase: one board per layer, then what stands on the place itself. */}
+          <div className="rounded-lg border-x-[10px] border-t-[10px] border-amber-800 bg-surface dark:border-amber-900">
+            {layers.map((l) => (
+              <Board
+                key={l.id}
+                {...board}
+                placeId={l.id}
+                label={l.name}
+                onOpen={() => show(l.id)}
+              />
+            ))}
+            <Board
+              key={current.id}
+              {...board}
+              placeId={current.id}
+              label={layers.length > 0 ? t("shelves.onTop", { name: current.name }) : current.name}
+            />
+          </div>
+          <p className={muted}>{t("shelves.hint")}</p>
+        </>
+      )}
+      <Board {...board} placeId={null} label={t("shelves.unplaced")} />
+      {selected && (
+        <section
+          aria-live="polite"
+          className="sticky bottom-20 z-10 flex flex-col gap-2 rounded-xl border border-line bg-surface p-3 shadow-lg md:bottom-4"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="truncate text-lg font-semibold">{selected.title}</h2>
+              <p className={`${muted} truncate`}>{selected.authors.join(", ")}</p>
+            </div>
+            <button type="button" className={secondary} onClick={() => setSelected(null)}>
+              {t("shelves.close")}
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex min-w-0 grow basis-72 items-center gap-2 text-sm">
+              <span className="whitespace-nowrap">{t("shelves.moveTo")}</span>
+              <select
+                className={`${field} min-w-0 flex-1`}
+                value={selected.place_id ?? ""}
+                onChange={(e) => move.mutate({ item: selected, to: e.target.value || null })}
+              >
+                <option value="">{t("shelves.unplaced")}</option>
+                {ordered.map((e) => (
+                  <option key={e.place.id} value={e.place.id}>
+                    {e.path}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Link to="/book/$instanceId" params={{ instanceId: selected.id }} className={secondary}>
+              {t("shelves.open")}
+            </Link>
+          </div>
         </section>
       )}
       {move.isError && <p role="alert">{move.error.message}</p>}

@@ -24,8 +24,5 @@ export const ScanIcon = () => (
 export const ShelvesIcon = () => <Icon d="M3 10h18M3 20h18M6 10V5M10 10V4M15 20v-6M18 20v-7" />;
 export const LoansIcon = () => <Icon d="M4 8h13l-3-3M20 16H7l3 3" />;
 export const ListsIcon = () => <Icon d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />;
-export const PlacesIcon = () => (
-  <Icon d="M12 21s-6-5.5-6-11a6 6 0 1 1 12 0c0 5.5-6 11-6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" />
-);
 export const SettingsIcon = () => <Icon d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4" />;
 export const MoreIcon = () => <Icon d="M5 12h.01M12 12h.01M19 12h.01" />;
