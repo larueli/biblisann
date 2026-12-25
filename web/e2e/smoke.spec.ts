@@ -17,17 +17,18 @@ test("scan to list: register, create a library, add a book by ISBN, find it", as
   await expect(page).toHaveURL(/\/login/);
   await expect(page.getByRole("heading", { name: "Biblisann", level: 1 })).toBeVisible();
 
-  // The first account of an instance may register itself; later runs fall back to login.
-  await page.getByRole("button", { name: /Create one/ }).click();
+  // A fresh instance opens on account creation; otherwise registration is closed.
+  const create = page.getByRole("heading", { name: "Create an account" });
+  test.skip(
+    !(await create.waitFor({ timeout: 5000 }).then(
+      () => true,
+      () => false,
+    )),
+    "registration is closed on this instance",
+  );
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("tulips in the garden");
   await page.getByRole("button", { name: "Create an account" }).click();
-
-  const closed = page.getByRole("alert");
-  test.skip(
-    await closed.isVisible({ timeout: 2000 }).catch(() => false),
-    "registration is closed on this instance",
-  );
 
   await page.getByLabel("Library name").fill("E2E home");
   await page.getByRole("button", { name: "Create library" }).click();

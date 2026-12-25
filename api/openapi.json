@@ -2381,6 +2381,24 @@
         ],
         "type": "object"
       },
+      "RegistrationBody": {
+        "additionalProperties": false,
+        "properties": {
+          "first_account": {
+            "description": "The instance has no account yet: the next one is the administrator.",
+            "type": "boolean"
+          },
+          "open": {
+            "description": "Anyone can create an account (invitation links work regardless).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "open",
+          "first_account"
+        ],
+        "type": "object"
+      },
       "ReportBody": {
         "additionalProperties": false,
         "properties": {
@@ -4718,6 +4736,38 @@
           }
         },
         "summary": "Create an account (first account becomes the administrator)",
+        "tags": [
+          "auth"
+        ],
+        "x-permission": "public"
+      }
+    },
+    "/v1/auth/registration": {
+      "get": {
+        "operationId": "registration-info",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Whether public account creation is possible",
         "tags": [
           "auth"
         ],

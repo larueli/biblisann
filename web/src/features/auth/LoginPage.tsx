@@ -41,7 +41,7 @@ export function LoginPage() {
   const { login, register, completeMfa, passkeyLogin } = useAuthActions();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as { next?: string; sso?: string };
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [chosen, setMode] = useState<"login" | "register" | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -51,6 +51,16 @@ export function LoginPage() {
     queryKey: ["oidc-info"],
     queryFn: async () => (await api.GET("/v1/auth/oidc")).data ?? { enabled: false },
   });
+  const registration = useQuery({
+    queryKey: ["registration"],
+    queryFn: async () =>
+      (await api.GET("/v1/auth/registration")).data ?? { open: false, first_account: false },
+  });
+  // Account creation is offered only when the server would accept it.
+  const canRegister = registration.data?.open ?? false;
+  const mode = !canRegister
+    ? "login"
+    : (chosen ?? (registration.data?.first_account ? "register" : "login"));
   const done = () => {
     const next = safeNext(search.next);
     if (next) window.location.assign(next);
@@ -150,13 +160,15 @@ export function LoginPage() {
             <button type="submit" disabled={action.isPending} className={primary}>
               {t(mode === "login" ? "auth.signIn" : "auth.createAccount")}
             </button>
-            <button
-              type="button"
-              className="text-sm underline"
-              onClick={() => setMode(mode === "login" ? "register" : "login")}
-            >
-              {t(mode === "login" ? "auth.switchToRegister" : "auth.switchToLogin")}
-            </button>
+            {canRegister && (
+              <button
+                type="button"
+                className="text-sm underline"
+                onClick={() => setMode(mode === "login" ? "register" : "login")}
+              >
+                {t(mode === "login" ? "auth.switchToRegister" : "auth.switchToLogin")}
+              </button>
+            )}
             {mode === "login" && (
               <a className="text-sm underline" href="/reset">
                 {t("auth.forgot")}

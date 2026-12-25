@@ -154,6 +154,9 @@ func TestFullFlow(t *testing.T) {
 	if st, _, _ := c.do("GET", "/v1/libraries", nil, nil); st != 401 {
 		t.Errorf("anonymous list: %d", st)
 	}
+	if _, info, _ := c.do("GET", "/v1/auth/registration", nil, nil); info["open"] != true || info["first_account"] != true {
+		t.Errorf("registration before the first account: %v", info)
+	}
 	st, out, hdr := c.do("POST", "/v1/auth/register", map[string]string{"email": "me@example.org", "password": "tulips in the garden", "name": "Me"}, nil)
 	if st != 201 {
 		t.Fatalf("register %d %v", st, out)
@@ -163,6 +166,10 @@ func TestFullFlow(t *testing.T) {
 		t.Errorf("cookie flags: %s", setCookie)
 	}
 	c.login("me@example.org", "tulips in the garden")
+
+	if _, info, _ := c.do("GET", "/v1/auth/registration", nil, nil); info["open"] != false || info["first_account"] != false {
+		t.Errorf("registration after the first account: %v", info)
+	}
 
 	// CSRF and origin protection
 	for _, tc := range []struct {

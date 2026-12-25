@@ -82,7 +82,22 @@ func (s *Server) throttle(ctx context.Context, kind, email string) error {
 	return nil
 }
 
+type registrationBody struct {
+	Open         bool `json:"open" doc:"Anyone can create an account (invitation links work regardless)."`
+	FirstAccount bool `json:"first_account" doc:"The instance has no account yet: the next one is the administrator."`
+}
+
 func (s *Server) registerAuth(a huma.API) {
+	Register(a, huma.Operation{OperationID: "registration-info", Method: http.MethodGet, Path: "/v1/auth/registration",
+		Summary: "Whether public account creation is possible", Tags: []string{"auth"}}, PermPublic,
+		func(ctx context.Context, _ *struct{}) (*struct{ Body registrationBody }, error) {
+			open, first, err := s.Auth.RegistrationState(ctx)
+			if err != nil {
+				return nil, mapError(s.Log, err)
+			}
+			return &struct{ Body registrationBody }{registrationBody{Open: open, FirstAccount: first}}, nil
+		})
+
 	Register(a, huma.Operation{OperationID: "register", Method: http.MethodPost, Path: "/v1/auth/register",
 		Summary: "Create an account (first account becomes the administrator)", Tags: []string{"auth"},
 		DefaultStatus: http.StatusCreated, Errors: []int{403, 409, 422, 429}}, PermPublic,
