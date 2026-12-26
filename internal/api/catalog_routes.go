@@ -365,6 +365,7 @@ func (s *Server) registerCatalog(a huma.API) {
 		Instance *instanceBody `json:"instance,omitempty"`
 		Edition  *editionBody  `json:"edition,omitempty"`
 		Owned    []ownedBody   `json:"owned,omitempty"`
+		Similar  []string      `json:"similar_names,omitempty" doc:"Administrators only: authors or series this book brought that look like existing ones."`
 	}
 	Register(a, huma.Operation{OperationID: "scan", Method: http.MethodPost, Path: "/v1/libraries/{id}/scan",
 		Summary: "Add a scanned ISBN to a library (safe to replay with the same Idempotency-Key)",
@@ -391,6 +392,14 @@ func (s *Server) registerCatalog(a huma.API) {
 			if res.Edition != nil {
 				eb := toEditionBody(*res.Edition)
 				out.Edition = &eb
+			}
+			if res.Edition != nil {
+				// A hint, never a reason to fail a scan that has already added the book.
+				if p, err := authz.From(ctx); err == nil && p.IsAdmin && p.Via == "session" {
+					if out.Similar, err = s.Catalog.SimilarNewNames(ctx, res.Edition.ID); err != nil {
+						s.Log.WarnContext(ctx, "similar names", "error", err)
+					}
+				}
 			}
 			return &struct{ Body scanResult }{out}, nil
 		})

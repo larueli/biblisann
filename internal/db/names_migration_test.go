@@ -101,4 +101,18 @@ func TestNameKeysDoNotDependOnTheLocale(t *testing.T) {
 			t.Errorf("name_key(%q) = name_key(%q): got %v (%v)", tc.a, tc.b, same, err)
 		}
 	}
+
+	// pg_trgm counts only the letters the database locale knows: unrelated names in other scripts
+	// must not be suggested as duplicates because their few ASCII characters agree.
+	for _, name := range []string{"進撃の巨人 A", "鬼滅の刃 A", "Иван Иванов A", "Пётр Петров A"} {
+		if _, err := pool.Exec(ctx, "SELECT resolve_authors(ARRAY[$1::text]), resolve_series($1::text)", name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, fn := range []string{"author_candidates", "series_candidates"} {
+		var pairs int
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM "+fn+"(NULL)").Scan(&pairs); err != nil || pairs != 0 {
+			t.Errorf("%s: %d unrelated pairs (%v)", fn, pairs, err)
+		}
+	}
 }

@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, problemMessage } from "../../api/client";
@@ -22,6 +23,9 @@ export function AdminCatalog() {
   return (
     <section className="flex flex-col gap-2">
       <h2 className="text-lg font-semibold">{t("adminCatalog.title")}</h2>
+      <Link to="/names" className="underline">
+        {t("names.title")}
+      </Link>
       <p className={muted}>{t("adminCatalog.help")}</p>
       <div className="flex flex-wrap items-center gap-2">
         <select

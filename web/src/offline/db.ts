@@ -32,6 +32,8 @@ export interface OutboxItem {
   createdAt: number;
   error?: string;
   title?: string;
+  /** Authors or series this book brought that look like existing ones (administrators). */
+  similarNames?: string[];
 }
 
 export class BiblisannDB extends Dexie {

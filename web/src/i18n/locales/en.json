@@ -80,7 +80,8 @@
       "not_found": "Unknown book",
       "failed": "Failed"
     },
-    "placeSet": "Place set: the next books go there."
+    "placeSet": "Place set: the next books go there.",
+    "similar": "Check for a duplicate: {{names}}"
   },
   "nav": {
     "label": "Main",
@@ -387,7 +388,6 @@
   "catalogAdmin": {
     "title": "Shared catalog (administrator)",
     "editTitle": "Title",
-    "editAuthors": "Authors, separated by commas",
     "save": "Save by hand",
     "refresh": "Refresh from providers",
     "exclude": "Exclude from provider refreshes",
@@ -396,7 +396,10 @@
       "not_found": "No provider knows this book. Its data is kept as it is; exclude it from refreshes if you do not want it checked again.",
       "no_isbn": "No ISBN, so there is nothing to look up. Its data is kept as it is.",
       "skipped": "Refresh skipped: no provider is allowed by every library that holds this book."
-    }
+    },
+    "author": "Author {{n}}",
+    "addAuthor": "Add an author",
+    "series": "Series"
   },
   "bulk": {
     "title": "Add a list of ISBNs",
@@ -477,5 +480,38 @@
     "cancel": "Cancel",
     "stopped": "Stopped {{date}}",
     "stoppedOn": "Stopped on"
+  },
+  "names": {
+    "title": "Authors and series",
+    "help": "Shared by every library of this server. Changes here apply everywhere.",
+    "back": "Back to administration",
+    "kind": {
+      "authors": "Authors",
+      "series": "Series"
+    },
+    "duplicates": "Possible duplicates",
+    "noDuplicates": "No names look alike.",
+    "books_one": "{{count}} book",
+    "books_other": "{{count}} books",
+    "keep": "Keep “{{name}}”",
+    "notSame": "Not the same",
+    "find": "Find a name",
+    "search": "Search names",
+    "matches": "Matching names",
+    "edit": "Edit {{name}}",
+    "name": "Name",
+    "rename": "Rename",
+    "spellings": "Spellings",
+    "spellingsHelp": "A book added under one of these spellings joins this record. Forgetting one changes no existing book.",
+    "forget": "Forget {{name}}",
+    "forgetShort": "Forget",
+    "mergeOther": "Merge another name into this one",
+    "searchOther": "Search the name to merge",
+    "others": "Names that can be merged",
+    "mergeInto": "Merge {{name}}",
+    "mergeTitle": "Merge two names?",
+    "mergeWarning": "“{{other}}” becomes “{{keep}}” on every book, in every library. This cannot be undone.",
+    "merge": "Merge",
+    "cancel": "Cancel"
   }
 }

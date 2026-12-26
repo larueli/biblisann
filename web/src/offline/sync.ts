@@ -156,6 +156,7 @@ export async function flushOutbox(db: BiblisannDB, options: FlushOptions = {}): 
         await db.outbox.update(item.key, {
           status: r.status,
           ...(r.edition?.title ? { title: r.edition.title } : {}),
+          ...(r.similar_names?.length ? { similarNames: r.similar_names } : {}),
         });
         sent++;
       } else if ([401, 403, 404].includes(response.status) || response.status >= 500) {

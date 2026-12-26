@@ -80,7 +80,8 @@
       "not_found": "Livre inconnu",
       "failed": "Échec"
     },
-    "placeSet": "Emplacement défini : les prochains livres iront là."
+    "placeSet": "Emplacement défini : les prochains livres iront là.",
+    "similar": "Vérifier un doublon : {{names}}"
   },
   "nav": {
     "label": "Principal",
@@ -387,7 +388,6 @@
   "catalogAdmin": {
     "title": "Catalogue partagé (administrateur)",
     "editTitle": "Titre",
-    "editAuthors": "Auteurs, séparés par des virgules",
     "save": "Enregistrer à la main",
     "refresh": "Actualiser depuis les fournisseurs",
     "exclude": "Exclure des actualisations des fournisseurs",
@@ -396,7 +396,10 @@
       "not_found": "Aucun fournisseur ne connaît ce livre. Ses données sont conservées telles quelles ; excluez-le des actualisations pour ne plus le vérifier.",
       "no_isbn": "Pas d'ISBN, donc rien à chercher. Ses données sont conservées telles quelles.",
       "skipped": "Actualisation ignorée : aucun fournisseur n’est autorisé par toutes les bibliothèques qui possèdent ce livre."
-    }
+    },
+    "author": "Auteur {{n}}",
+    "addAuthor": "Ajouter un auteur",
+    "series": "Série"
   },
   "bulk": {
     "title": "Ajouter une liste d'ISBN",
@@ -477,5 +480,38 @@
     "cancel": "Annuler",
     "stopped": "Arrêté le {{date}}",
     "stoppedOn": "Arrêté le"
+  },
+  "names": {
+    "title": "Auteurs et séries",
+    "help": "Partagés par toutes les bibliothèques de ce serveur. Les changements faits ici s’appliquent partout.",
+    "back": "Retour à l’administration",
+    "kind": {
+      "authors": "Auteurs",
+      "series": "Séries"
+    },
+    "duplicates": "Doublons possibles",
+    "noDuplicates": "Aucun nom ne se ressemble.",
+    "books_one": "{{count}} livre",
+    "books_other": "{{count}} livres",
+    "keep": "Garder « {{name}} »",
+    "notSame": "Ce n’est pas le même",
+    "find": "Trouver un nom",
+    "search": "Chercher un nom",
+    "matches": "Noms correspondants",
+    "edit": "Modifier {{name}}",
+    "name": "Nom",
+    "rename": "Renommer",
+    "spellings": "Graphies",
+    "spellingsHelp": "Un livre ajouté avec l’une de ces graphies rejoint cette fiche. En oublier une ne change aucun livre existant.",
+    "forget": "Oublier {{name}}",
+    "forgetShort": "Oublier",
+    "mergeOther": "Fusionner un autre nom avec celui-ci",
+    "searchOther": "Chercher le nom à fusionner",
+    "others": "Noms pouvant être fusionnés",
+    "mergeInto": "Fusionner {{name}}",
+    "mergeTitle": "Fusionner les deux noms ?",
+    "mergeWarning": "« {{other}} » devient « {{keep}} » sur tous les livres, dans toutes les bibliothèques. C’est irréversible.",
+    "merge": "Fusionner",
+    "cancel": "Annuler"
   }
 }

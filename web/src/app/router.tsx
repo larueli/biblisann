@@ -18,6 +18,7 @@ import { HomePage } from "../features/home/HomePage";
 import { LibraryPage } from "../features/library/LibraryPage";
 import { ListsPage } from "../features/lists/ListsPage";
 import { LoansPage } from "../features/loans/LoansPage";
+import { NamesPage } from "../features/names/NamesPage";
 import { ReadingPage } from "../features/reading/ReadingPage";
 import { ScanPage } from "../features/scan/ScanPage";
 import {
@@ -135,6 +136,7 @@ const settingsRoute = guarded("/settings", inShell(AccountSettings));
 const sharingRoute = guarded("/settings/sharing", inShell(SharingSettings));
 const dataRoute = guarded("/settings/data", inShell(DataSettings));
 const adminRoute = guarded("/settings/admin", inShell(AdminSettings));
+const namesRoute = guarded("/names", inShell(NamesPage));
 const shelvesRoute = guarded("/shelves", inShell(ShelvesPage));
 
 const scanRoute = createRoute({
@@ -170,6 +172,7 @@ const routeTree = rootRoute.addChildren([
   sharingRoute,
   dataRoute,
   adminRoute,
+  namesRoute,
   shelvesRoute,
 ]);
 

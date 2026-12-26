@@ -20,7 +20,7 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 
 ## In progress
 
-- UI redesign following `docs/dev/ux-review.md`: steps 1 to 4 merged. Filters and sorting are left for steps 5 and 6, when there is something to filter on. Step 5 (ADR 0033, reading history) merged. Step 6 (ADR 0034, four PRs): author and series records on `feat/author-series-records`; next are similar names with the Duplicates screen, merge and rename (and listing authors and series), then labels. Known limits: a shelf shows 200 books per place (no cursor on that API path); a single sign-on step-up returns to Settings > Account whatever tab started it.
+- UI redesign following `docs/dev/ux-review.md`: steps 1 to 4 merged. Filters and sorting are left for steps 5 and 6, when there is something to filter on. Step 5 (ADR 0033, reading history) merged. Step 6 (ADR 0034, four PRs): author and series records merged; similar names, the Authors and series screen (`/names`), merge and rename on `feat/name-duplicates`; next are labels (data and API, then interface and library filter). Known limits: a shelf shows 200 books per place (no cursor on that API path); a single sign-on step-up returns to Settings > Account whatever tab started it.
 - Agents may work in the current checkout; `docs/agents.md` explains optional worktrees, all five roles and delegation for both tools. Codex defaults to low reasoning effort and selective delegation to reduce usage.
 
 - PRs #12 and #14 merged. PR #13 incorporates their changes and awaits GitHub checks. The release PR remains open.

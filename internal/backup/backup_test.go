@@ -196,3 +196,31 @@ func TestRestoreRebuildsAuthorsAndSeries(t *testing.T) {
 		t.Fatalf("rebuilt links: %d %v", n, err)
 	}
 }
+
+// An administrator's "not the same" is a decision, not something to rebuild from the books.
+func TestRestoreKeepsDismissedDuplicates(t *testing.T) {
+	ctx := context.Background()
+	src := dbtest.Pool(t)
+	covers, _ := storage.NewLocal(t.TempDir())
+	for _, q := range []string{
+		"SELECT resolve_authors('{Jane Doe,Jane Do}'), resolve_series('Cycle'), resolve_series('Cycles')",
+		"INSERT INTO author_dismissals SELECT min(id::text)::uuid, max(id::text)::uuid FROM authors",
+		"INSERT INTO series_dismissals SELECT min(id::text)::uuid, max(id::text)::uuid FROM series",
+	} {
+		if _, err := src.Exec(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var buf bytes.Buffer
+	if err := backup.Export(ctx, src, covers, &buf, "test"); err != nil {
+		t.Fatal(err)
+	}
+	dst := dbtest.Pool(t)
+	if err := backup.Restore(ctx, dst, covers, bytes.NewReader(buf.Bytes()), nil); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := dst.QueryRow(ctx, "SELECT (SELECT count(*) FROM author_dismissals) + (SELECT count(*) FROM series_dismissals)").Scan(&n); err != nil || n != 2 {
+		t.Fatalf("dismissals: %d %v", n, err)
+	}
+}
