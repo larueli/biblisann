@@ -60,7 +60,7 @@ type InstancePage struct {
 }
 
 // ListInstances lists copies, newest first, with cursor pagination.
-func (s *Service) ListInstances(ctx context.Context, libraryID uuid.UUID, cur string, limit int) (InstancePage, error) {
+func (s *Service) ListInstances(ctx context.Context, libraryID uuid.UUID, cur string, limit int, filters ...Filter) (InstancePage, error) {
 	if _, err := s.Require(ctx, nil, libraryID, authz.RoleRead); err != nil {
 		return InstancePage{}, err
 	}
@@ -69,7 +69,11 @@ func (s *Service) ListInstances(ctx context.Context, libraryID uuid.UUID, cur st
 		return InstancePage{}, err
 	}
 	limit = clampLimit(limit)
-	rows, err := s.q.ListInstances(ctx, dbsqlc.ListInstancesParams{LibraryID: libraryID, Column2: c.T, Column3: c.ID, Limit: int32(limit + 1)})
+	f, err := s.filter(ctx, libraryID, filters)
+	if err != nil {
+		return InstancePage{}, err
+	}
+	rows, err := s.q.ListInstances(ctx, dbsqlc.ListInstancesParams{LibraryID: libraryID, Column2: c.T, Column3: c.ID, LabelID: f.label, Limit: int32(limit + 1)})
 	if err != nil {
 		return InstancePage{}, fmt.Errorf("library: list: %w", err)
 	}
@@ -84,7 +88,7 @@ func (s *Service) ListInstances(ctx context.Context, libraryID uuid.UUID, cur st
 
 // SearchInstances searches the copies of one library by title, author, publisher or ISBN. The
 // text is accent- and case-insensitive; typos are tolerated through trigram matching.
-func (s *Service) SearchInstances(ctx context.Context, libraryID uuid.UUID, query string, limit int) ([]dbsqlc.SearchInstancesRow, error) {
+func (s *Service) SearchInstances(ctx context.Context, libraryID uuid.UUID, query string, limit int, filters ...Filter) ([]dbsqlc.SearchInstancesRow, error) {
 	if _, err := s.Require(ctx, nil, libraryID, authz.RoleRead); err != nil {
 		return nil, err
 	}
@@ -92,7 +96,11 @@ func (s *Service) SearchInstances(ctx context.Context, libraryID uuid.UUID, quer
 	if query == "" || len(query) > 200 {
 		return nil, ErrInvalid
 	}
-	return s.q.SearchInstances(ctx, dbsqlc.SearchInstancesParams{LibraryID: libraryID, Column2: query, Limit: int32(clampLimit(limit))})
+	f, err := s.filter(ctx, libraryID, filters)
+	if err != nil {
+		return nil, err
+	}
+	return s.q.SearchInstances(ctx, dbsqlc.SearchInstancesParams{LibraryID: libraryID, Column2: query, LabelID: f.label, Limit: int32(clampLimit(limit))})
 }
 
 // OwnedMatch is one copy answering "do I own this?".
@@ -282,7 +290,7 @@ func (s *Service) Inventory(ctx context.Context, placeID uuid.UUID, scanned []st
 
 // ListInstancesInPlace returns the copies standing exactly in a place (placeID nil: copies with no
 // place), in shelf order: by series and volume, then title.
-func (s *Service) ListInstancesInPlace(ctx context.Context, libraryID uuid.UUID, placeID *uuid.UUID, limit int) ([]dbsqlc.ListInstancesInPlaceRow, error) {
+func (s *Service) ListInstancesInPlace(ctx context.Context, libraryID uuid.UUID, placeID *uuid.UUID, limit int, filters ...Filter) ([]dbsqlc.ListInstancesInPlaceRow, error) {
 	if _, err := s.Require(ctx, nil, libraryID, authz.RoleRead); err != nil {
 		return nil, err
 	}
@@ -292,7 +300,11 @@ func (s *Service) ListInstancesInPlace(ctx context.Context, libraryID uuid.UUID,
 			return nil, ErrNotFound
 		}
 	}
-	return s.q.ListInstancesInPlace(ctx, dbsqlc.ListInstancesInPlaceParams{LibraryID: libraryID, PlaceID: placeID, Limit: int32(clampLimit(limit))})
+	f, err := s.filter(ctx, libraryID, filters)
+	if err != nil {
+		return nil, err
+	}
+	return s.q.ListInstancesInPlace(ctx, dbsqlc.ListInstancesInPlaceParams{LibraryID: libraryID, PlaceID: placeID, LabelID: f.label, Limit: int32(clampLimit(limit))})
 }
 
 // Copy points at one owned copy of a work.

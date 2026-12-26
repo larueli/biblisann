@@ -25,15 +25,20 @@ export function useCreateLibrary() {
 }
 
 /** A library page by page: searches return their best matches in one go. */
-export function useInstances(libraryId: string, q: string) {
+export function useInstances(libraryId: string, q: string, labelId = "") {
   return useInfiniteQuery({
-    queryKey: ["instances", libraryId, q],
+    queryKey: ["instances", libraryId, q, labelId],
     initialPageParam: "",
     queryFn: async ({ pageParam }) => {
       const { data } = await api.GET("/v1/libraries/{id}/instances", {
         params: {
           path: { id: libraryId },
-          query: { ...(q ? { q } : {}), ...(pageParam ? { cursor: pageParam } : {}), limit: 100 },
+          query: {
+            ...(q ? { q } : {}),
+            ...(labelId ? { label_id: labelId } : {}),
+            ...(pageParam ? { cursor: pageParam } : {}),
+            limit: 100,
+          },
         },
       });
       if (!data) throw new Error("instances request failed");

@@ -59,7 +59,8 @@
     "addFirst": "Ajouter un premier livre",
     "showList": "Liste",
     "showCovers": "Couvertures",
-    "more": "Voir plus de livres"
+    "more": "Voir plus de livres",
+    "noneLabelled": "Aucun livre ne porte cette étiquette."
   },
   "scan": {
     "title": "Scanner des livres",
@@ -93,7 +94,8 @@
     "scan": "Scanner",
     "more": "Plus",
     "home": "Accueil",
-    "reading": "Lectures"
+    "reading": "Lectures",
+    "labels": "Étiquettes"
   },
   "lists": {
     "wishlist": "Liste d'envies",
@@ -513,5 +515,47 @@
     "mergeWarning": "« {{other}} » devient « {{keep}} » sur tous les livres, dans toutes les bibliothèques. C’est irréversible.",
     "merge": "Fusionner",
     "cancel": "Annuler"
+  },
+  "labels": {
+    "title": "Étiquettes",
+    "help": "Les étiquettes privées ne sont qu’à vous. Les étiquettes partagées sont visibles par tous ceux qui ont accès à leur bibliothèque.",
+    "none": "Aucune étiquette pour l’instant.",
+    "failed": "Impossible de charger les étiquettes.",
+    "name": "Nom",
+    "new": "Nouvelle étiquette",
+    "colour": "Couleur",
+    "owner": "Qui la voit",
+    "private": "Moi seulement",
+    "shared": "Partagée",
+    "share": "Partager avec la bibliothèque",
+    "create": "Créer",
+    "edit": "Modifier",
+    "editOne": "Modifier {{name}}",
+    "delete": "Supprimer",
+    "deleteOne": "Supprimer {{name}}",
+    "deleteTitle": "Supprimer cette étiquette ?",
+    "deleteWarning": "« {{name}} » est retirée de tout ce qui la porte. C’est irréversible.",
+    "confirmDelete": "Oui, supprimer",
+    "cancel": "Annuler",
+    "save": "Enregistrer",
+    "of": "Étiquettes de {{name}}",
+    "all": "Toutes les étiquettes",
+    "filter": "Filtrer par étiquette",
+    "manage": "Gérer les étiquettes",
+    "heading": "Étiquettes",
+    "thisBook": "Ce livre",
+    "author": "Auteur : {{name}}",
+    "series": "Série : {{name}}",
+    "colours": {
+      "gray": "Gris",
+      "red": "Rouge",
+      "orange": "Orange",
+      "amber": "Ambre",
+      "green": "Vert",
+      "teal": "Turquoise",
+      "blue": "Bleu",
+      "purple": "Violet",
+      "pink": "Rose"
+    }
   }
 }

@@ -4,7 +4,9 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, problemMessage, type Schemas } from "../../api/client";
 import { field, muted, primary, secondary } from "../../app/ui";
+import { Section } from "../../components/Section";
 import { useSession } from "../auth/session";
+import { LabelPicker } from "../labels/LabelPicker";
 import { CatalogAdmin } from "../library/CatalogAdmin";
 import { Cover } from "../library/Cover";
 import { canRefresh, RefreshBookButton } from "../library/RefreshButtons";
@@ -102,6 +104,38 @@ function Book({ copy }: { copy: Schemas["InstanceBody"] }) {
       </header>
 
       <Reading workId={e.work_id} />
+
+      <Section title={t("labels.heading")}>
+        {[
+          { kind: "works" as const, id: e.work_id, of: e.title, title: t("labels.thisBook") },
+          ...(e.author_records ?? []).map((a) => ({
+            kind: "authors" as const,
+            id: a.id,
+            of: a.name,
+            title: t("labels.author", { name: a.name }),
+          })),
+          ...(e.series_id && e.series_name
+            ? [
+                {
+                  kind: "series" as const,
+                  id: e.series_id,
+                  of: e.series_name,
+                  title: t("labels.series", { name: e.series_name }),
+                },
+              ]
+            : []),
+        ].map((target) => (
+          <div key={target.id} className="flex flex-col gap-1">
+            <h3 className="text-sm text-subtle">{target.title}</h3>
+            <LabelPicker
+              kind={target.kind}
+              targetId={target.id}
+              libraryId={copy.library_id}
+              name={target.of}
+            />
+          </div>
+        ))}
+      </Section>
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
         {details.map(([label, value]) => (

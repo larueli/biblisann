@@ -2359,7 +2359,13 @@ export interface components {
             subtitle?: string;
             title: string;
         };
+        EditionAuthorBody: {
+            id: string;
+            name: string;
+        };
         EditionBody: {
+            /** @description The author records of the edition, in order. Only when one edition is read. */
+            author_records?: components["schemas"]["EditionAuthorBody"][] | null;
             authors: string[];
             cover_url?: string;
             /** @description Provider text: untrusted. */
@@ -2378,6 +2384,8 @@ export interface components {
             /** Format: int32 */
             published_year?: number;
             publisher?: string;
+            /** @description Only when one edition is read. */
+            series_id?: string;
             series_name?: string;
             /** Format: double */
             series_position?: number;
@@ -7317,6 +7325,8 @@ export interface operations {
                 place_id?: string;
                 /** @description Only the copies that have no place. */
                 unplaced?: boolean;
+                /** @description Only the books carrying this label, on the book, its series or one of its authors. */
+                label_id?: string;
             };
             header?: never;
             path: {

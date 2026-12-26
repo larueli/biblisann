@@ -212,6 +212,7 @@ func (s *Server) registerLibraries(a huma.API) {
 			Q        string    `query:"q" maxLength:"200" doc:"Search text (title, author, publisher, ISBN). Typos are tolerated."`
 			PlaceID  uuid.UUID `query:"place_id" doc:"Only the copies standing exactly in this place, in shelf order."`
 			Unplaced bool      `query:"unplaced" doc:"Only the copies that have no place."`
+			LabelID  uuid.UUID `query:"label_id" doc:"Only the books carrying this label, on the book, its series or one of its authors."`
 		}) (*struct {
 			Body struct {
 				Items      []instanceListItem `json:"items"`
@@ -225,12 +226,16 @@ func (s *Server) registerLibraries(a huma.API) {
 				}
 			}{}
 			out.Body.Items = []instanceListItem{}
+			var filters []library.Filter
+			if in.LabelID != uuid.Nil {
+				filters = append(filters, library.WithLabel(in.LabelID))
+			}
 			if in.PlaceID != uuid.Nil || in.Unplaced {
 				var pid *uuid.UUID
 				if in.PlaceID != uuid.Nil {
 					pid = &in.PlaceID
 				}
-				rows, err := s.Library.ListInstancesInPlace(ctx, in.ID, pid, in.Limit)
+				rows, err := s.Library.ListInstancesInPlace(ctx, in.ID, pid, in.Limit, filters...)
 				if err != nil {
 					return nil, mapError(s.Log, err)
 				}
@@ -242,7 +247,7 @@ func (s *Server) registerLibraries(a huma.API) {
 				return out, nil
 			}
 			if in.Q != "" {
-				rows, err := s.Library.SearchInstances(ctx, in.ID, in.Q, in.Limit)
+				rows, err := s.Library.SearchInstances(ctx, in.ID, in.Q, in.Limit, filters...)
 				if err != nil {
 					return nil, mapError(s.Log, err)
 				}
@@ -253,7 +258,7 @@ func (s *Server) registerLibraries(a huma.API) {
 				}
 				return out, nil
 			}
-			page, err := s.Library.ListInstances(ctx, in.ID, in.Cursor, in.Limit)
+			page, err := s.Library.ListInstances(ctx, in.ID, in.Cursor, in.Limit, filters...)
 			if err != nil {
 				return nil, mapError(s.Log, err)
 			}

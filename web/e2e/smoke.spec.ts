@@ -49,7 +49,17 @@ test("scan to list: register, create a library, add a book by ISBN, find it", as
   const toRead = page.getByRole("button", { name: "To read", exact: true });
   await toRead.click();
   await expect(toRead).toHaveAttribute("aria-pressed", "true");
+
+  // A label made on the book page narrows the library to the books that carry it.
+  await page.getByRole("button", { name: "Labels of Le Petit Prince" }).click();
+  await page.getByLabel("New label").fill("Signed");
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByRole("checkbox", { name: "Signed" })).toBeChecked();
   await page.getByRole("link", { name: "Back to the books" }).click();
+  await page.getByLabel("Filter by label").selectOption({ label: "Signed" });
+  await expect(page.getByRole("link", { name: /Le Petit Prince/ })).toBeVisible();
+  await page.getByRole("link", { name: "Manage labels" }).click();
+  await expect(page.getByRole("button", { name: "Delete Signed" })).toBeVisible();
 
   // Home shows what arrived last and what waits to be read.
   await page.getByRole("link", { name: "Home" }).click();

@@ -22,6 +22,11 @@ SELECT i.id, i.library_id, i.edition_id, i.place_id, i.kind, i.condition, i.note
 FROM instances i JOIN editions e ON e.id = i.edition_id
 WHERE i.library_id = $1 AND i.deleted_at IS NULL
   AND (i.created_at, i.id) < ($2::timestamptz, $3::uuid)
+  -- A label covers the book's work, and also the books of an author or series that carries it.
+  AND (sqlc.narg('label_id')::uuid IS NULL OR EXISTS (SELECT 1 FROM label_links k
+       WHERE k.label_id = sqlc.narg('label_id')::uuid
+         AND (k.work_id = e.work_id OR k.series_id = e.series_id
+              OR k.author_id IN (SELECT ea.author_id FROM edition_authors ea WHERE ea.edition_id = e.id))))
 ORDER BY i.created_at DESC, i.id DESC
 LIMIT $4;
 
@@ -34,6 +39,11 @@ WHERE i.library_id = $1 AND i.deleted_at IS NULL
   AND (to_tsvector('simple', e.search_text) @@ websearch_to_tsquery('simple', lower(immutable_unaccent($2::text)))
        OR e.search_text ILIKE '%' || lower(immutable_unaccent($2::text)) || '%'
        OR word_similarity(lower(immutable_unaccent($2::text)), e.search_text) >= 0.4)
+  -- A label covers the book's work, and also the books of an author or series that carries it.
+  AND (sqlc.narg('label_id')::uuid IS NULL OR EXISTS (SELECT 1 FROM label_links k
+       WHERE k.label_id = sqlc.narg('label_id')::uuid
+         AND (k.work_id = e.work_id OR k.series_id = e.series_id
+              OR k.author_id IN (SELECT ea.author_id FROM edition_authors ea WHERE ea.edition_id = e.id))))
 ORDER BY similarity(e.search_text, lower(immutable_unaccent($2::text))) DESC, e.title
 LIMIT $3;
 
@@ -88,6 +98,11 @@ SELECT i.id, i.library_id, i.edition_id, i.place_id, i.kind, i.condition, i.note
        e.title, e.authors, e.isbn13, e.work_id, e.cover_id, e.pages
 FROM instances i JOIN editions e ON e.id = i.edition_id
 WHERE i.library_id = $1 AND i.deleted_at IS NULL AND i.place_id IS NOT DISTINCT FROM sqlc.narg('place_id')::uuid
+  -- A label covers the book's work, and also the books of an author or series that carries it.
+  AND (sqlc.narg('label_id')::uuid IS NULL OR EXISTS (SELECT 1 FROM label_links k
+       WHERE k.label_id = sqlc.narg('label_id')::uuid
+         AND (k.work_id = e.work_id OR k.series_id = e.series_id
+              OR k.author_id IN (SELECT ea.author_id FROM edition_authors ea WHERE ea.edition_id = e.id))))
 ORDER BY e.series_name, e.series_position NULLS LAST, e.title
 LIMIT $2;
 

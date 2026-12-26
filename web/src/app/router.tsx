@@ -15,6 +15,7 @@ import { LoginPage } from "../features/auth/LoginPage";
 import { ResetPage } from "../features/auth/ResetPage";
 import { BookPage } from "../features/book/BookPage";
 import { HomePage } from "../features/home/HomePage";
+import { LabelsPage } from "../features/labels/LabelsPage";
 import { LibraryPage } from "../features/library/LibraryPage";
 import { ListsPage } from "../features/lists/ListsPage";
 import { LoansPage } from "../features/loans/LoansPage";
@@ -121,6 +122,7 @@ const guarded = <P extends string>(path: P, component: () => React.JSX.Element) 
 const bookRoute = guarded("/book/$instanceId", inShell(BookPage));
 const libraryRoute = guarded("/library", inShell(LibraryPage));
 const listsRoute = guarded("/lists", inShell(ListsPage));
+const labelsRoute = guarded("/labels", inShell(LabelsPage));
 const loansRoute = guarded("/loans", inShell(LoansPage));
 const readingRoute = guarded("/reading", inShell(ReadingPage));
 const moreRoute = guarded("/more", inShell(MorePage));
@@ -164,6 +166,7 @@ const routeTree = rootRoute.addChildren([
   bookRoute,
   libraryRoute,
   listsRoute,
+  labelsRoute,
   loansRoute,
   readingRoute,
   moreRoute,

@@ -6,6 +6,7 @@ import { api, problemMessage, type Schemas } from "../../api/client";
 import { field, muted, secondary } from "../../app/ui";
 import { EmptyState } from "../../components/EmptyState";
 import { ShelvesIcon } from "../../components/icons";
+import { LabelPicker } from "../labels/LabelPicker";
 import { useCurrentLibrary } from "../library/currentLibrary";
 import { Board, type Item } from "./Bookcase";
 import { AddPlace, PlaceEditor } from "./PlaceEditor";
@@ -150,6 +151,13 @@ function Shelves({ libraryId }: { libraryId: string }) {
               onShow={show}
             />
           )}
+          <LabelPicker
+            key={current.id}
+            kind="places"
+            targetId={current.id}
+            libraryId={libraryId}
+            name={current.name}
+          />
           {/* The bookcase: one board per layer, then what stands on the place itself. */}
           <div className="rounded-lg border-x-[10px] border-t-[10px] border-amber-800 bg-surface dark:border-amber-900">
             {layers.map((l) => (
