@@ -21,6 +21,7 @@ import { LibraryPage } from "../features/library/LibraryPage";
 import { ListsPage } from "../features/lists/ListsPage";
 import { LoansPage } from "../features/loans/LoansPage";
 import { NamesPage } from "../features/names/NamesPage";
+import { PhotoPage } from "../features/photo/PhotoPage";
 import { ReadingPage } from "../features/reading/ReadingPage";
 import { ScanPage } from "../features/scan/ScanPage";
 import {
@@ -162,6 +163,8 @@ const scanRoute = createRoute({
   component: ScanPage,
 });
 
+const photoRoute = guarded("/photo/$libraryId", inShell(PhotoPage));
+
 const placeRedirectRoute = guarded("/p/$placeId", PlaceRedirect);
 
 const authorizeRoute = guarded("/oauth/authorize", AuthorizePage);
@@ -174,6 +177,7 @@ const routeTree = rootRoute.addChildren([
   authorizeRoute,
   indexRoute,
   scanRoute,
+  photoRoute,
   placeRedirectRoute,
   bookRoute,
   libraryRoute,

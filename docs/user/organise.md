@@ -14,6 +14,10 @@
 
 When a book has no readable ISBN, or all you have is a photo of its spine, it can be added by title and author: `POST /v1/libraries/{id}/books`, or the `add_book_by_title` tool of the MCP server. An assistant that can see images can fill a library from photos of your shelves this way. Nothing is looked up, so the book has no cover or publisher, and it is marked **To check**. Open it and press **It is the right book** once you have looked; **Only books to check** above the library lists what is left. A book you already own under the same title and author is not added twice unless you ask for it.
 
+## Adding from a photo
+
+When the server has a vision model, the scan screen offers **Add from a photo**. Pick or take a picture of a shelf, choose where those books stand, and check the list that comes back: correct titles and authors, untick what you do not want, then add. A book needs an author to be added. The books are marked **To check**, like any added by title and author. A closer photo of fewer books reads better than a whole bookcase. Phones that save pictures in a format the browser cannot open (HEIC on some) need to be set to JPEG.
+
 ## Discover
 
 **Discover** (under **More** on a phone) finds books to read or to get when you press **Search**, at most 10 times a day. The results stay until you search again.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/larueli/biblisann/internal/authz"
@@ -14,6 +15,8 @@ const (
 	importTimeout = 5 * time.Minute
 	// importUpload is how long the archive or file may take to arrive.
 	importUpload = 2 * time.Minute
+	// photoUploads is how many shelf photos are held in memory at a time.
+	photoUploads = 4
 )
 
 func isArchiveImport(path string) bool {
@@ -25,7 +28,12 @@ func isFileImport(path string) bool {
 	return strings.HasPrefix(path, "/v1/libraries/") && strings.Contains(path, "/import/")
 }
 
-// longRequest gives an import, or a search that waits on a language model, longer than the
+// isShelfPhoto matches /v1/libraries/{id}/shelf-photo.
+func isShelfPhoto(path string) bool {
+	return strings.HasPrefix(path, "/v1/libraries/") && strings.HasSuffix(path, "/shelf-photo")
+}
+
+// longRequest gives an import, or a request that waits on a language model, longer than the
 // server's write timeout, so its answer can still be sent, and bounds the work itself.
 func longRequest(w http.ResponseWriter, r *http.Request, next http.Handler) {
 	// A writer that cannot move its deadline keeps the server's; the import is bounded either way.
@@ -36,10 +44,37 @@ func longRequest(w http.ResponseWriter, r *http.Request, next http.Handler) {
 }
 
 // guardImports rejects unauthorized requests and limits concurrent buffered bodies before Huma
-// reads them. The semaphore is shared by both archive import endpoints.
+// reads them: archive imports, which share their slots, and shelf photos.
 func guardImports(next http.Handler) http.Handler {
 	active := make(chan struct{}, 2)
+	photos := make(chan struct{}, photoUploads)
+	var uploading sync.Map // user id -> struct{}: one photo each, so nobody takes every slot
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && isShelfPhoto(r.URL.Path) {
+			p, err := authz.From(r.Context())
+			if err != nil {
+				writeProblem(w, http.StatusUnauthorized, "authentication required")
+				return
+			}
+			if SessionFrom(r.Context()) == nil {
+				writeProblem(w, http.StatusForbidden, "a browser session is required")
+				return
+			}
+			if _, busy := uploading.LoadOrStore(p.UserID, struct{}{}); busy {
+				writeProblem(w, http.StatusServiceUnavailable, "your previous photo is still being read")
+				return
+			}
+			defer uploading.Delete(p.UserID)
+			select {
+			case photos <- struct{}{}:
+				defer func() { <-photos }()
+			default:
+				writeProblem(w, http.StatusServiceUnavailable, "too many photos at once")
+				return
+			}
+			longRequest(w, r, next)
+			return
+		}
 		if r.Method != http.MethodPost || !isArchiveImport(r.URL.Path) {
 			if r.Method == http.MethodPost && (isFileImport(r.URL.Path) || r.URL.Path == "/v1/discover") {
 				longRequest(w, r, next)

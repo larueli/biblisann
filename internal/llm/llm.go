@@ -7,6 +7,7 @@ package llm
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -57,6 +58,23 @@ func (c *Client) Host() string {
 
 // Ask sends a system and a user message and decodes the answer, constrained to schema, into out.
 func (c *Client) Ask(ctx context.Context, system, user string, schema map[string]any, out any) error {
+	return c.ask(ctx, system, user, schema, out)
+}
+
+// AskImage is Ask about a JPEG picture; the model must accept images.
+func (c *Client) AskImage(ctx context.Context, system, user string, jpeg []byte, schema map[string]any, out any) error {
+	encoded := base64.StdEncoding.EncodeToString(jpeg)
+	picture := map[string]any{"type": "image_url",
+		"image_url": map[string]any{"url": "data:image/jpeg;base64," + encoded, "detail": "high"}}
+	if c.Provider == Anthropic {
+		picture = map[string]any{"type": "image",
+			"source": map[string]any{"type": "base64", "media_type": "image/jpeg", "data": encoded}}
+	}
+	return c.ask(ctx, system, []any{picture, map[string]any{"type": "text", "text": user}}, schema, out)
+}
+
+// ask sends one user turn, whose content is a string or a list of content parts.
+func (c *Client) ask(ctx context.Context, system string, user any, schema map[string]any, out any) error {
 	var body map[string]any
 	path := "/chat/completions"
 	header := http.Header{"Content-Type": {"application/json"}}

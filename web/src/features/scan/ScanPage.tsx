@@ -13,6 +13,7 @@ import {
   syncIndex,
 } from "../../offline/sync";
 import { useSession } from "../auth/session";
+import { PhotoLink } from "../photo/PhotoLink";
 import { BulkIsbns } from "./BulkIsbns";
 import { createDetector } from "./scanner";
 
@@ -164,6 +165,7 @@ function UserScanPage({ userId }: { userId: string }) {
           {message}
         </p>
       )}
+      <PhotoLink libraryId={libraryId} />
       <BulkIsbns db={db} libraryId={libraryId} {...(placeId ? { placeId } : {})} />
       <section>
         <h2 className="font-semibold">{t("scan.outbox")}</h2>

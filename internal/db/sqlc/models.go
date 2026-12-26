@@ -398,6 +398,12 @@ type PermissionProfile struct {
 	Permissions []string
 }
 
+type PhotoRead struct {
+	UserID  uuid.UUID
+	AskedOn time.Time
+	Asked   int32
+}
+
 type Place struct {
 	ID        uuid.UUID
 	LibraryID uuid.UUID

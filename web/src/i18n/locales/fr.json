@@ -614,5 +614,28 @@
     "shop": "Trouver en boutique",
     "catalogue_failed": "Le catalogue n’a pas répondu ; des suggestions peuvent manquer.",
     "model_failed": "Le modèle de langage n’a pas répondu ; ses suggestions manquent."
+  },
+  "photo": {
+    "title": "Ajouter à partir d’une photo",
+    "off": "Ce serveur ne lit pas les photos.",
+    "sent": "Votre photo est envoyée à {{host}} pour y lire les titres. Biblisann ne la conserve pas, mais le responsable de ce serveur peut le faire. Rien n’est ajouté avant que vous ayez vérifié la liste.",
+    "place": "Où sont ces livres ?",
+    "pick": "Photo de l’étagère",
+    "reading": "Lecture de la photo… cela peut prendre une minute.",
+    "failed": "La photo n’a pas pu être lue.",
+    "nothing": "Aucun titre n’a pu être lu. Essayez une photo plus proche et plus nette.",
+    "review": "Vérifiez ce qui a été lu : il peut y avoir des erreurs. Séparez plusieurs auteurs par des virgules.",
+    "keep": "Ajouter {{title}}",
+    "bookTitle": "Titre",
+    "authors": "Auteurs",
+    "authorNeeded": "Auteur (requis pour l’ajout)",
+    "add_one": "Ajouter {{count}} livre",
+    "add_other": "Ajouter {{count}} livres",
+    "results": {
+      "added": "Ajouté, à vérifier",
+      "already_owned": "Vous l’avez déjà",
+      "failed": "N’a pas pu être ajouté"
+    },
+    "link": "Ajouter à partir d’une photo"
   }
 }

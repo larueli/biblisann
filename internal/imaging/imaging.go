@@ -35,8 +35,28 @@ type Result struct {
 	Width, Height int
 }
 
-// Process decodes JPEG, PNG or GIF data and returns a full-size and a thumbnail JPEG.
-func Process(data []byte) (*Result, error) {
+// photoEdge bounds the long edge of a photo sent to a vision model: enough to read a spine.
+const photoEdge = 2048
+
+// Photo re-encodes a picture as a JPEG whose long edge is at most 2048 pixels, without metadata.
+func Photo(data []byte) ([]byte, error) {
+	src, err := decode(data)
+	if err != nil {
+		return nil, err
+	}
+	b := src.Bounds()
+	height := b.Dy()
+	if edge := max(b.Dx(), b.Dy()); edge > photoEdge {
+		height = max(1, b.Dy()*photoEdge/edge)
+	}
+	// Photos are large: CatmullRom would hold an intermediate of 32 bytes per destination column
+	// and source row, some 160 MB here. This scaler holds none.
+	out, _, _, err := encode(flatten(src), height, 85, xdraw.ApproxBiLinear)
+	return out, err
+}
+
+// decode reads JPEG, PNG or GIF data within the limits.
+func decode(data []byte) (image.Image, error) {
 	if len(data) == 0 || len(data) > MaxInputBytes {
 		return nil, ErrUnsupported
 	}
@@ -60,12 +80,21 @@ func Process(data []byte) (*Result, error) {
 	if err != nil {
 		return nil, ErrUnsupported
 	}
-	flat := flatten(src)
-	full, w, h, err := encode(flat, fullHeight, 85)
+	return src, nil
+}
+
+// Process decodes JPEG, PNG or GIF data and returns a full-size and a thumbnail JPEG.
+func Process(data []byte) (*Result, error) {
+	src, err := decode(data)
 	if err != nil {
 		return nil, err
 	}
-	thumb, _, _, err := encode(flat, thumbHeight, 80)
+	flat := flatten(src)
+	full, w, h, err := encode(flat, fullHeight, 85, xdraw.CatmullRom)
+	if err != nil {
+		return nil, err
+	}
+	thumb, _, _, err := encode(flat, thumbHeight, 80, xdraw.CatmullRom)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +110,7 @@ func flatten(src image.Image) *image.RGBA {
 	return dst
 }
 
-func encode(src *image.RGBA, maxH, quality int) ([]byte, int, int, error) {
+func encode(src *image.RGBA, maxH, quality int, scaler xdraw.Scaler) ([]byte, int, int, error) {
 	b := src.Bounds()
 	w, h := b.Dx(), b.Dy()
 	out := image.Image(src)
@@ -89,7 +118,7 @@ func encode(src *image.RGBA, maxH, quality int) ([]byte, int, int, error) {
 		w = max(1, w*maxH/h)
 		h = maxH
 		dst := image.NewRGBA(image.Rect(0, 0, w, h))
-		xdraw.CatmullRom.Scale(dst, dst.Bounds(), src, b, xdraw.Over, nil)
+		scaler.Scale(dst, dst.Bounds(), src, b, xdraw.Over, nil)
 		out = dst
 	}
 	var buf bytes.Buffer
