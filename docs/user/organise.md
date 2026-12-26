@@ -53,7 +53,13 @@ Book data is shared by every library on the server. Under a book's actions, inst
 
 ## Labels
 
-A label is a name and a colour you put on a book, author, series, place or list. For now labels are used through the API (`/v1/labels`); the screens come next.
+A label is a name and a colour you put on a book, author, series, place or list.
+
+![The labels screen](../assets/screenshots/labels.png)
+
+- On a **book page**, **Edit** under *Labels* puts labels on the book, its authors and its series, and creates new ones. On **Shelves** and **Lists** the same control labels a place or a list.
+- The **Library** page filters by label. The result includes the books whose author or series carries it; labels on places and lists do not spread to books.
+- The **Labels** page renames, recolours and deletes them. The same actions exist in the API (`/v1/labels`).
 
 - A **shared** label belongs to a library: everyone with access sees it. Creating, renaming and deleting one needs write access to the library; putting it on a place needs the permission to manage places, and on a list the permission to manage lists. It only goes on what the library holds.
 - A **private** label belongs to you: nobody else sees it, and you can put it on anything you can see.

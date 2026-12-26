@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { field, muted, primary, secondary } from "../../app/ui";
 import { EmptyState } from "../../components/EmptyState";
 import { LibraryIcon } from "../../components/icons";
+import { maySee, useLabels } from "../labels/queries";
 import { Cover } from "./Cover";
 import { CreateLibrary } from "./CreateLibrary";
 import { chooseLibrary, useCurrentLibrary } from "./currentLibrary";
@@ -20,7 +21,11 @@ function Shelf({ libraryId }: { libraryId: string }) {
   const [layout, setLayout] = useState<Layout>(() =>
     localStorage.getItem(layoutKey) === "list" ? "list" : "grid",
   );
-  const instances = useInstances(libraryId, q);
+  const labels = useLabels().data?.filter((l) => maySee(l, libraryId)) ?? [];
+  const [chosen, setChosen] = useState("");
+  // A label deleted meanwhile no longer filters.
+  const labelId = labels.some((l) => l.id === chosen) ? chosen : "";
+  const instances = useInstances(libraryId, q, labelId);
   const books = instances.data?.pages.flatMap((page) => page.items ?? []);
   const grid = layout === "grid";
   return (
@@ -46,10 +51,33 @@ function Shelf({ libraryId }: { libraryId: string }) {
           {t(grid ? "library.showList" : "library.showCovers")}
         </button>
       </div>
+      <div className="flex flex-wrap items-center gap-3">
+        {labels.length > 0 && (
+          <select
+            className={`${field} min-w-0 flex-1`}
+            aria-label={t("labels.filter")}
+            value={labelId}
+            onChange={(e) => setChosen(e.target.value)}
+          >
+            <option value="">{t("labels.all")}</option>
+            {labels.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        )}
+        <Link to="/labels" className="text-sm text-accent underline">
+          {t("labels.manage")}
+        </Link>
+      </div>
       {instances.isPending && <p>{t("common.loading")}</p>}
       {books?.length === 0 && (
-        <EmptyState icon={<LibraryIcon />} message={t(q ? "library.noResults" : "library.empty")}>
-          {!q && (
+        <EmptyState
+          icon={<LibraryIcon />}
+          message={t(q ? "library.noResults" : labelId ? "library.noneLabelled" : "library.empty")}
+        >
+          {!q && !labelId && (
             <Link to="/scan/$libraryId" params={{ libraryId }} className={primary}>
               {t("library.addFirst")}
             </Link>

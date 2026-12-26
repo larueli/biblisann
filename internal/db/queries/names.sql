@@ -192,3 +192,7 @@ WHERE e.id = sqlc.arg('edition_id')::uuid
   AND NOT EXISTS (SELECT 1 FROM editions o WHERE o.series_id = s.id AND o.id <> e.id)
   AND EXISTS (SELECT 1 FROM series_candidates(ARRAY[s.id]))
 ORDER BY 1;
+
+-- name: EditionAuthorRecords :many
+SELECT a.id, a.name FROM edition_authors ea JOIN authors a ON a.id = ea.author_id
+WHERE ea.edition_id = $1 ORDER BY ea.position;

@@ -35,6 +35,7 @@ vi.mock("../../api/client", () => {
           };
         if (url === "/v1/libraries/{id}/places")
           return { data: places[init?.params.path.id ?? ""] };
+        if (url === "/v1/labels" || url.endsWith("/labels")) return { data: [] };
         return { data: { items: [] } };
       }),
       PUT: calls.put.mockResolvedValue({ response: { ok: true } }),

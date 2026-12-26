@@ -42,6 +42,13 @@ type editionBody struct {
 	SyncExcluded  bool                          `json:"sync_excluded" doc:"True: provider refreshes skip this edition."`
 	SyncStatus    string                        `json:"sync_status,omitempty" enum:"updated,not_found,no_isbn,skipped" doc:"Result of the last provider refresh: updated, not_found (no provider knows the ISBN), no_isbn (nothing to look up), or skipped (no providers permitted)."`
 	SyncedAt      *time.Time                    `json:"synced_at,omitempty"`
+	AuthorRecords []editionAuthorBody           `json:"author_records,omitempty" doc:"The author records of the edition, in order. Only when one edition is read."`
+	SeriesID      *uuid.UUID                    `json:"series_id,omitempty" doc:"Only when one edition is read."`
+}
+
+type editionAuthorBody struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
 }
 
 func toEditionBody(e dbsqlc.Edition) editionBody {
@@ -213,7 +220,16 @@ func (s *Server) registerCatalog(a huma.API) {
 			if err != nil {
 				return nil, mapError(s.Log, err)
 			}
-			return &struct{ Body editionBody }{toEditionBody(e)}, nil
+			authors, err := s.Catalog.AuthorRecords(ctx, e.ID)
+			if err != nil {
+				return nil, mapError(s.Log, err)
+			}
+			body := toEditionBody(e)
+			body.SeriesID = e.SeriesID
+			for _, a := range authors {
+				body.AuthorRecords = append(body.AuthorRecords, editionAuthorBody{ID: a.ID, Name: a.Name})
+			}
+			return &struct{ Body editionBody }{body}, nil
 		})
 
 	// ---- administration of the shared catalog (instance administrators only)

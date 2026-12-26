@@ -298,6 +298,11 @@ SELECT i.id, i.library_id, i.edition_id, i.place_id, i.kind, i.condition, i.note
 FROM instances i JOIN editions e ON e.id = i.edition_id
 WHERE i.library_id = $1 AND i.deleted_at IS NULL
   AND (i.created_at, i.id) < ($2::timestamptz, $3::uuid)
+  -- A label covers the book's work, and also the books of an author or series that carries it.
+  AND ($5::uuid IS NULL OR EXISTS (SELECT 1 FROM label_links k
+       WHERE k.label_id = $5::uuid
+         AND (k.work_id = e.work_id OR k.series_id = e.series_id
+              OR k.author_id IN (SELECT ea.author_id FROM edition_authors ea WHERE ea.edition_id = e.id))))
 ORDER BY i.created_at DESC, i.id DESC
 LIMIT $4
 `
@@ -307,6 +312,7 @@ type ListInstancesParams struct {
 	Column2   time.Time
 	Column3   uuid.UUID
 	Limit     int32
+	LabelID   *uuid.UUID
 }
 
 type ListInstancesRow struct {
@@ -333,6 +339,7 @@ func (q *Queries) ListInstances(ctx context.Context, arg ListInstancesParams) ([
 		arg.Column2,
 		arg.Column3,
 		arg.Limit,
+		arg.LabelID,
 	)
 	if err != nil {
 		return nil, err
@@ -374,6 +381,11 @@ SELECT i.id, i.library_id, i.edition_id, i.place_id, i.kind, i.condition, i.note
        e.title, e.authors, e.isbn13, e.work_id, e.cover_id, e.pages
 FROM instances i JOIN editions e ON e.id = i.edition_id
 WHERE i.library_id = $1 AND i.deleted_at IS NULL AND i.place_id IS NOT DISTINCT FROM $3::uuid
+  -- A label covers the book's work, and also the books of an author or series that carries it.
+  AND ($4::uuid IS NULL OR EXISTS (SELECT 1 FROM label_links k
+       WHERE k.label_id = $4::uuid
+         AND (k.work_id = e.work_id OR k.series_id = e.series_id
+              OR k.author_id IN (SELECT ea.author_id FROM edition_authors ea WHERE ea.edition_id = e.id))))
 ORDER BY e.series_name, e.series_position NULLS LAST, e.title
 LIMIT $2
 `
@@ -382,6 +394,7 @@ type ListInstancesInPlaceParams struct {
 	LibraryID uuid.UUID
 	Limit     int32
 	PlaceID   *uuid.UUID
+	LabelID   *uuid.UUID
 }
 
 type ListInstancesInPlaceRow struct {
@@ -405,7 +418,12 @@ type ListInstancesInPlaceRow struct {
 
 // Copies of a library placed exactly in one place (place_id) or placed nowhere (place_id NULL).
 func (q *Queries) ListInstancesInPlace(ctx context.Context, arg ListInstancesInPlaceParams) ([]ListInstancesInPlaceRow, error) {
-	rows, err := q.db.Query(ctx, listInstancesInPlace, arg.LibraryID, arg.Limit, arg.PlaceID)
+	rows, err := q.db.Query(ctx, listInstancesInPlace,
+		arg.LibraryID,
+		arg.Limit,
+		arg.PlaceID,
+		arg.LabelID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -542,6 +560,11 @@ WHERE i.library_id = $1 AND i.deleted_at IS NULL
   AND (to_tsvector('simple', e.search_text) @@ websearch_to_tsquery('simple', lower(immutable_unaccent($2::text)))
        OR e.search_text ILIKE '%' || lower(immutable_unaccent($2::text)) || '%'
        OR word_similarity(lower(immutable_unaccent($2::text)), e.search_text) >= 0.4)
+  -- A label covers the book's work, and also the books of an author or series that carries it.
+  AND ($4::uuid IS NULL OR EXISTS (SELECT 1 FROM label_links k
+       WHERE k.label_id = $4::uuid
+         AND (k.work_id = e.work_id OR k.series_id = e.series_id
+              OR k.author_id IN (SELECT ea.author_id FROM edition_authors ea WHERE ea.edition_id = e.id))))
 ORDER BY similarity(e.search_text, lower(immutable_unaccent($2::text))) DESC, e.title
 LIMIT $3
 `
@@ -550,6 +573,7 @@ type SearchInstancesParams struct {
 	LibraryID uuid.UUID
 	Column2   string
 	Limit     int32
+	LabelID   *uuid.UUID
 }
 
 type SearchInstancesRow struct {
@@ -571,7 +595,12 @@ type SearchInstancesRow struct {
 }
 
 func (q *Queries) SearchInstances(ctx context.Context, arg SearchInstancesParams) ([]SearchInstancesRow, error) {
-	rows, err := q.db.Query(ctx, searchInstances, arg.LibraryID, arg.Column2, arg.Limit)
+	rows, err := q.db.Query(ctx, searchInstances,
+		arg.LibraryID,
+		arg.Column2,
+		arg.Limit,
+		arg.LabelID,
+	)
 	if err != nil {
 		return nil, err
 	}

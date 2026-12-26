@@ -923,9 +923,35 @@
         ],
         "type": "object"
       },
+      "EditionAuthorBody": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
       "EditionBody": {
         "additionalProperties": false,
         "properties": {
+          "author_records": {
+            "description": "The author records of the edition, in order. Only when one edition is read.",
+            "items": {
+              "$ref": "#/components/schemas/EditionAuthorBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "authors": {
             "items": {
               "type": "string"
@@ -973,6 +999,10 @@
             "type": "integer"
           },
           "publisher": {
+            "type": "string"
+          },
+          "series_id": {
+            "description": "Only when one edition is read.",
             "type": "string"
           },
           "series_name": {
@@ -8804,6 +8834,16 @@
             "schema": {
               "description": "Only the copies that have no place.",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "Only the books carrying this label, on the book, its series or one of its authors.",
+            "explode": false,
+            "in": "query",
+            "name": "label_id",
+            "schema": {
+              "description": "Only the books carrying this label, on the book, its series or one of its authors.",
+              "type": "string"
             }
           }
         ],

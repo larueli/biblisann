@@ -449,6 +449,11 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (dbsqlc.Edition, error)
 	return e, err
 }
 
+// AuthorRecords are the authors of an edition as records, in order.
+func (s *Service) AuthorRecords(ctx context.Context, editionID uuid.UUID) ([]dbsqlc.EditionAuthorRecordsRow, error) {
+	return s.q.EditionAuthorRecords(ctx, editionID)
+}
+
 // ErrNotFound is returned for unknown editions.
 var ErrNotFound = errors.New("edition not found")
 

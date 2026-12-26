@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, problemMessage } from "../../api/client";
 import { field, muted, primary, secondary } from "../../app/ui";
+import { LabelPicker } from "../labels/LabelPicker";
 import { useCurrentLibrary } from "../library/currentLibrary";
 
 function useLists() {
@@ -170,6 +171,12 @@ export function ListsPage() {
           <h2 className="text-lg font-semibold">
             {l.kind === "wishlist" ? t("lists.wishlist") : l.name}
           </h2>
+          <LabelPicker
+            kind="lists"
+            targetId={l.id}
+            libraryId={l.library_id}
+            name={l.kind === "wishlist" ? t("lists.wishlist") : l.name}
+          />
           <ListItems listId={l.id} />
         </section>
       ))}

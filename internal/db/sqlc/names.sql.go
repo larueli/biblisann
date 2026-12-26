@@ -184,6 +184,36 @@ func (q *Queries) DisplaySeriesName(ctx context.Context, name string) (string, e
 	return name_2, err
 }
 
+const editionAuthorRecords = `-- name: EditionAuthorRecords :many
+SELECT a.id, a.name FROM edition_authors ea JOIN authors a ON a.id = ea.author_id
+WHERE ea.edition_id = $1 ORDER BY ea.position
+`
+
+type EditionAuthorRecordsRow struct {
+	ID   uuid.UUID
+	Name string
+}
+
+func (q *Queries) EditionAuthorRecords(ctx context.Context, editionID uuid.UUID) ([]EditionAuthorRecordsRow, error) {
+	rows, err := q.db.Query(ctx, editionAuthorRecords, editionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EditionAuthorRecordsRow{}
+	for rows.Next() {
+		var i EditionAuthorRecordsRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const holdAuthors = `-- name: HoldAuthors :many
 SELECT id FROM authors WHERE id = ANY($1::uuid[]) ORDER BY id FOR NO KEY UPDATE
 `

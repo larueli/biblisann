@@ -18,6 +18,13 @@ func TestLabelsAPI(t *testing.T) {
 	_, scanned := c.w("POST", "/v1/libraries/"+library+"/scan", map[string]string{"isbn": "9782070612758"}, "Idempotency-Key", "labels-test-1")
 	work := scanned["edition"].(map[string]any)["work_id"].(string)
 
+	// The edition names its author and series records, so that they can be labelled.
+	_, ed, _ := c.do("GET", "/v1/editions/"+scanned["edition"].(map[string]any)["id"].(string), nil, nil)
+	records, _ := ed["author_records"].([]any)
+	if len(records) == 0 || records[0].(map[string]any)["id"] == "" || records[0].(map[string]any)["name"] == "" {
+		t.Errorf("author records: %v", ed)
+	}
+
 	st, shared := c.w("POST", "/v1/labels", map[string]string{"name": "Signed", "color": "red", "library_id": library})
 	if st != 201 || shared["library_id"] != library {
 		t.Fatalf("create shared: %d %v", st, shared)
@@ -77,6 +84,21 @@ func TestLabelsAPI(t *testing.T) {
 	}
 	if err := json.NewDecoder(imported.Body).Decode(&report); err != nil || imported.StatusCode != 200 || report.Labels != 1 {
 		t.Errorf("import: %d labels=%d %v", imported.StatusCode, report.Labels, err)
+	}
+
+	listed := func(query string) int {
+		t.Helper()
+		st, out, _ := c.do("GET", "/v1/libraries/"+library+"/instances?"+query, nil, nil)
+		if st != 200 {
+			t.Fatalf("list %s: %d %v", query, st, out)
+		}
+		return len(out["items"].([]any))
+	}
+	if n := listed("label_id=" + shared["id"].(string)); n != 1 {
+		t.Errorf("filtered by the label on the book: %d", n)
+	}
+	if n := listed("label_id=" + id); n != 0 {
+		t.Errorf("filtered by an unused label: %d", n)
 	}
 
 	target := "/v1/labels/" + id + "/targets/works/" + work

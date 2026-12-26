@@ -59,7 +59,8 @@
     "addFirst": "Add your first book",
     "showList": "List",
     "showCovers": "Covers",
-    "more": "Show more books"
+    "more": "Show more books",
+    "noneLabelled": "No book carries this label."
   },
   "scan": {
     "title": "Scan books",
@@ -93,7 +94,8 @@
     "scan": "Scan",
     "more": "More",
     "home": "Home",
-    "reading": "Reading"
+    "reading": "Reading",
+    "labels": "Labels"
   },
   "lists": {
     "wishlist": "Wishlist",
@@ -513,5 +515,47 @@
     "mergeWarning": "“{{other}}” becomes “{{keep}}” on every book, in every library. This cannot be undone.",
     "merge": "Merge",
     "cancel": "Cancel"
+  },
+  "labels": {
+    "title": "Labels",
+    "help": "Private labels are only yours. Shared ones are seen by everyone with access to their library.",
+    "none": "No label yet.",
+    "failed": "Labels could not be loaded.",
+    "name": "Name",
+    "new": "New label",
+    "colour": "Colour",
+    "owner": "Who sees it",
+    "private": "Only me",
+    "shared": "Shared",
+    "share": "Share with the library",
+    "create": "Create",
+    "edit": "Edit",
+    "editOne": "Edit {{name}}",
+    "delete": "Delete",
+    "deleteOne": "Delete {{name}}",
+    "deleteTitle": "Delete this label?",
+    "deleteWarning": "“{{name}}” is taken off everything that carries it. This cannot be undone.",
+    "confirmDelete": "Yes, delete",
+    "cancel": "Cancel",
+    "save": "Save",
+    "of": "Labels of {{name}}",
+    "all": "All labels",
+    "filter": "Filter by label",
+    "manage": "Manage labels",
+    "heading": "Labels",
+    "thisBook": "This book",
+    "author": "Author: {{name}}",
+    "series": "Series: {{name}}",
+    "colours": {
+      "gray": "Grey",
+      "red": "Red",
+      "orange": "Orange",
+      "amber": "Amber",
+      "green": "Green",
+      "teal": "Teal",
+      "blue": "Blue",
+      "purple": "Purple",
+      "pink": "Pink"
+    }
   }
 }
