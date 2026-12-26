@@ -120,7 +120,7 @@ not move files.
 | `/v1/about` | Version, license and source URL. |
 | `/v1/version` | Running version. |
 | `/mcp` | MCP endpoint (bearer token or OAuth). |
-| `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server` | OAuth discovery for MCP clients. |
+| `/.well-known/oauth-protected-resource/mcp`, `/.well-known/oauth-authorization-server` | OAuth discovery for MCP clients. |
 | `/scim/v2/` | SCIM 2.0 provisioning (token created by an administrator). |
 | `/opds/<feed token>/` | OPDS catalog. |
 | `/openapi.json`, `/openapi.yaml` | API description (no authentication). |

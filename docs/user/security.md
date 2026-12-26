@@ -60,7 +60,9 @@ verified OIDC identity. Existing shares are retained and should be reviewed by a
 
 ## AI assistants (MCP) with OAuth
 
-MCP clients that support OAuth find the server by themselves (`/.well-known/oauth-protected-resource`), register, and send you to an authorization screen where you choose read-only or read-write and optionally limit the libraries. The resulting token works on `/mcp` only. Refresh tokens work once; if one is ever presented twice, the whole authorization is revoked and the client has to ask you again. Personal access tokens (Settings) remain available for scripts.
+MCP clients that support OAuth find the server by themselves (`/.well-known/oauth-protected-resource/mcp`), identify themselves with a published client metadata document (or register), and send you to an authorization screen where you choose read-only or read-write and optionally limit the libraries. The resulting token works on `/mcp` only. Refresh tokens work once; if one is ever presented twice, the whole authorization is revoked and the client has to ask you again. Personal access tokens (Settings) remain available for scripts.
+
+To connect an assistant, give it one address: `https://<your server>/mcp` (Streamable HTTP). `BIBLISANN_BASE_URL` must be the address the assistant uses, over HTTPS unless it runs on the same machine. A client identified by a web address is shown on the authorization screen as "Published by". Browsers on other sites cannot call `/mcp`.
 
 ## OPDS
 

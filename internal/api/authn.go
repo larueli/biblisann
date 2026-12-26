@@ -88,10 +88,26 @@ func (a *Authenticator) Middleware(next http.Handler) http.Handler {
 			bearer = strings.TrimSpace(h[7:])
 		}
 
+		// MCP requires Origin to be checked, whatever the credential (DNS rebinding).
+		if r.URL.Path == "/mcp" && !a.sameOrigin(r) {
+			problemHTTP(w, http.StatusForbidden, "cross-origin request refused")
+			return
+		}
+
 		if bearer != "" && a.Tokens != nil {
 			// Bearer tokens are not sent automatically by browsers: no CSRF check needed.
 			p, err := a.Tokens.Resolve(r.Context(), bearer)
+			if err != nil && r.URL.Path == "/mcp" {
+				// Not the client's fault: it must not throw its token away.
+				problemHTTP(w, http.StatusServiceUnavailable, "cannot check the token; try again")
+				return
+			}
 			if err != nil || p == nil {
+				// The MCP endpoint answers itself, with the challenge OAuth clients need.
+				if r.URL.Path == "/mcp" {
+					next.ServeHTTP(w, r)
+					return
+				}
 				problemHTTP(w, http.StatusUnauthorized, "invalid token")
 				return
 			}

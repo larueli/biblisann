@@ -1,5 +1,6 @@
 // Package oauth is the OAuth 2.1 authorization server used by MCP clients: authorization code
-// with mandatory PKCE (S256), dynamic client registration (RFC 7591) for public clients,
+// with mandatory PKCE (S256), client ID metadata documents and
+// dynamic client registration (RFC 7591) for public clients,
 // rotating refresh tokens, resource indicators (RFC 8707) and the discovery documents of
 // RFC 8414 and RFC 9728. Access tokens are opaque, hashed at rest, short-lived and bound to the
 // MCP resource; they cannot be used on the REST API.
@@ -53,6 +54,8 @@ type Service struct {
 	base     string
 	resource string
 	now      func() time.Time
+	// Fetcher reads client ID metadata documents; nil leaves only registered clients.
+	Fetcher Fetcher
 }
 
 // New creates the service; base is the public origin (BASE_URL without trailing slash).
@@ -63,6 +66,11 @@ func New(pool *pgxpool.Pool, base string) *Service {
 
 // Issuer is the authorization server identifier.
 func (s *Service) Issuer() string { return s.base }
+
+// ResourceMetadataURL is where a client learns which authorization server protects the resource.
+func (s *Service) ResourceMetadataURL() string {
+	return s.base + "/.well-known/oauth-protected-resource/mcp"
+}
 
 // Resource is the protected resource identifier (the MCP endpoint).
 func (s *Service) Resource() string { return s.resource }
@@ -100,52 +108,64 @@ func validRedirect(raw string) bool {
 // RegisterClient implements dynamic client registration for public clients.
 func (s *Service) RegisterClient(ctx context.Context, name string, redirectURIs []string) (string, error) {
 	name = strings.TrimSpace(name)
-	if name == "" || len(name) > 200 || len(redirectURIs) == 0 || len(redirectURIs) > 10 {
+	if !validClient(name, redirectURIs) {
 		return "", ErrInvalidRequest
 	}
-	for _, r := range redirectURIs {
-		if !validRedirect(r) {
-			return "", fmt.Errorf("%w: unacceptable redirect_uri", ErrInvalidRequest)
-		}
+	id, err := randToken("bbc_", 18)
+	if err != nil {
+		return "", err
 	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return "", err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	q := s.q.WithTx(tx)
-	if err := q.LockOAuthClientRegistration(ctx); err != nil {
+	if err := storeClient(ctx, s.q.WithTx(tx), id, name, redirectURIs); err != nil {
 		return "", err
 	}
+	return id, tx.Commit(ctx)
+}
+
+func validClient(name string, redirectURIs []string) bool {
+	return name != "" && len(name) <= 200 && len(redirectURIs) > 0 && len(redirectURIs) <= 10 &&
+		!slices.ContainsFunc(redirectURIs, func(r string) bool { return !validRedirect(r) })
+}
+
+// storeClient creates or refreshes a client, within the limit on how many are kept.
+func storeClient(ctx context.Context, q *dbsqlc.Queries, id, name string, redirectURIs []string) error {
+	if err := q.LockOAuthClientRegistration(ctx); err != nil {
+		return err
+	}
+	if _, err := q.GetOAuthClient(ctx, id); err == nil {
+		if err := q.UpdateOAuthClient(ctx, dbsqlc.UpdateOAuthClientParams{ID: id, Name: name, RedirectUris: redirectURIs}); err != nil {
+			return err
+		}
+		return nil
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
 	if n, err := q.CountOAuthClients(ctx); err != nil {
-		return "", err
+		return err
 	} else if n >= maxClients {
 		candidate, err := q.LockAbandonedOAuthClient(ctx)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return "", ErrTooManyClients
+			return ErrTooManyClients
 		}
 		if err != nil {
-			return "", err
+			return err
 		}
 		deleted, err := q.DeleteAbandonedOAuthClient(ctx, candidate)
 		if err != nil {
-			return "", err
+			return err
 		}
 		if deleted == 0 {
-			return "", ErrTooManyClients
+			return ErrTooManyClients
 		}
 	}
-	id, err := randToken("bbc_", 18)
-	if err != nil {
-		return "", err
-	}
 	if err := q.CreateOAuthClient(ctx, dbsqlc.CreateOAuthClientParams{ID: id, Name: name, RedirectUris: redirectURIs}); err != nil {
-		return "", err
+		return err
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return "", err
-	}
-	return id, nil
+	return nil
 }
 
 // Request is an authorization request as sent by the client.
@@ -164,20 +184,11 @@ var challengeRe = regexp.MustCompile(`^[A-Za-z0-9_-]{43,128}$`)
 // Validate checks a request against the registered client. The redirect URI must match exactly;
 // when it is wrong the user must not be redirected anywhere (callers show an error page).
 func (s *Service) Validate(ctx context.Context, r Request) (dbsqlc.OauthClient, []string, error) {
-	c, err := s.q.GetOAuthClient(ctx, r.ClientID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return c, nil, ErrInvalidClient
-	}
+	c, err := s.client(ctx, r.ClientID)
 	if err != nil {
 		return c, nil, err
 	}
-	ok := false
-	for _, u := range c.RedirectUris {
-		if u == r.RedirectURI {
-			ok = true
-		}
-	}
-	if !ok {
+	if !slices.Contains(c.RedirectUris, r.RedirectURI) {
 		return c, nil, ErrInvalidClient
 	}
 	if r.CodeChallengeMethod != "S256" || !challengeRe.MatchString(r.CodeChallenge) {
@@ -219,7 +230,7 @@ func redirectWith(redirect string, params map[string]string) string {
 // Approve records the user's consent and returns the URL to send the browser back to. scopes are
 // what the user granted (they may be fewer than requested); libs restricts the grant (nil: all).
 func (s *Service) Approve(ctx context.Context, userID uuid.UUID, sessionToken string, r Request, scopes []string, libs []uuid.UUID) (string, error) {
-	_, requested, err := s.Validate(ctx, r)
+	client, requested, err := s.Validate(ctx, r)
 	if err != nil {
 		return "", err
 	}
@@ -262,6 +273,15 @@ func (s *Service) Approve(ctx context.Context, userID uuid.UUID, sessionToken st
 	}
 	if sessionUser != userID {
 		return "", ErrInvalidGrant
+	}
+	// The client is stored, or locked against eviction, in the transaction that refers to it.
+	if isDocumentID(client.ID) && s.Fetcher != nil {
+		err = storeClient(ctx, q, client.ID, client.Name, client.RedirectUris)
+	} else if _, err = q.LockOAuthClient(ctx, client.ID); errors.Is(err, pgx.ErrNoRows) {
+		err = ErrInvalidClient
+	}
+	if err != nil {
+		return "", err
 	}
 	if err := q.CreateOAuthCode(ctx, dbsqlc.CreateOAuthCodeParams{CodeHash: hash(code), ClientID: r.ClientID, UserID: userID,
 		RedirectUri: r.RedirectURI, CodeChallenge: r.CodeChallenge, Scopes: granted, LibraryIds: libs, Resource: s.resource,

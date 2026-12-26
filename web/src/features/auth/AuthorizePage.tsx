@@ -75,6 +75,12 @@ export function AuthorizePage() {
         {t("oauth.redirectsTo")} <strong>{redirectHost(request.redirect_uri)}</strong>
         <br />
         <span className={muted}>{t("oauth.unverified")}</span>
+        {request.client_id.startsWith("https://") && (
+          <>
+            <br />
+            {t("oauth.publishedBy")} <strong>{redirectHost(request.client_id)}</strong>
+          </>
+        )}
       </p>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={write} onChange={(e) => setWriteChoice(e.target.checked)} />

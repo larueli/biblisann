@@ -191,6 +191,7 @@ func Build(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) (http.Handle
 			PrivateKey: cfg.VAPIDPrivateKey.Reveal(), Subject: subject})
 	}
 	oauthSvc := oauth.New(pool, cfg.BaseURL.String())
+	oauthSvc.Fetcher = fetcher
 	dispatcher := notify.NewDispatcher(q, log, senders...)
 	dispatcher.EmailDailyCap = cfg.EmailDailyCap
 	channels := notify.NewChannels(q)
@@ -292,7 +293,7 @@ func Build(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) (http.Handle
 		Version: version.Version(), DB: pool, Web: webui.Handler(), Log: log, BaseURL: cfg.BaseURL,
 		Auth: authSvc, Mailer: mail, Library: libSvc, Catalog: catSvc, Scan: scanSvc, Reading: readingSvc,
 		Lists: listsSvc, Labels: labels.NewService(pool, libSvc), Loans: loansSvc,
-		MCP: mcpserver.Handler(mcpserver.Deps{Version: version.Version(), Library: libSvc, Scan: scanSvc, Reading: readingSvc, Lists: listsSvc, Loans: loansSvc,
+		MCP: mcpserver.Handler(mcpserver.Deps{Version: version.Version(), ResourceMetadataURL: oauthSvc.ResourceMetadataURL(), Library: libSvc, Scan: scanSvc, Reading: readingSvc, Lists: listsSvc, Loans: loansSvc,
 			Charge: func(p *authz.Principal, cost int) (time.Duration, bool) {
 				if quota == nil {
 					return 0, true

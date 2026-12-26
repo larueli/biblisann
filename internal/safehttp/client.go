@@ -164,6 +164,15 @@ func (c *Client) Get(ctx context.Context, rawURL string) (*Response, error) {
 	return c.Do(req)
 }
 
+// GetDirect is Get without following redirects, for documents whose address is an identity.
+func (c *Client) GetDirect(ctx context.Context, rawURL string) (*Response, error) {
+	direct := *c.http
+	direct.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	once := *c
+	once.http = &direct
+	return once.Get(ctx, rawURL)
+}
+
 // safeURL omits paths too: capability URLs can carry secrets in any path segment.
 func safeURL(u *url.URL) string {
 	return (&url.URL{Scheme: u.Scheme, Host: u.Host}).String()
