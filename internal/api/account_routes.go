@@ -172,7 +172,7 @@ func (s *Server) registerAccount(a huma.API) {
 	// ---- import (documented here; exports are plain downloads, see serveExport)
 	Register(a, huma.Operation{OperationID: "import-library", Method: http.MethodPost, Path: "/v1/libraries/import",
 		Summary: "Create a new library from a Biblisann library export (tar)", Description: "Send the archive as the request body (application/x-tar, at most 64 MiB). The caller becomes the administrator of the new library.",
-		Tags: []string{"account"}, Errors: []int{413, 422}, MaxBodyBytes: maxImportBytes}, PermAuthenticated,
+		Tags: []string{"account"}, Errors: []int{413, 422}, MaxBodyBytes: maxImportBytes, BodyReadTimeout: importUpload}, PermAuthenticated,
 		func(ctx context.Context, in *struct {
 			RawBody []byte `contentType:"application/x-tar"`
 		}) (*struct{ Body importReportBody }, error) {
@@ -185,7 +185,7 @@ func (s *Server) registerAccount(a huma.API) {
 	Register(a, huma.Operation{OperationID: "import-account", Method: http.MethodPost, Path: "/v1/me/import",
 		Summary:     "Restore personal data (lists, reading, grades, contacts, libraries) from an account export (tar)",
 		Description: "Libraries in the archive become new libraries. The profile in the archive is never applied.",
-		Tags:        []string{"account"}, Errors: []int{413, 422}, MaxBodyBytes: maxImportBytes}, PermAuthenticated,
+		Tags:        []string{"account"}, Errors: []int{413, 422}, MaxBodyBytes: maxImportBytes, BodyReadTimeout: importUpload}, PermAuthenticated,
 		func(ctx context.Context, in *struct {
 			RawBody []byte `contentType:"application/x-tar"`
 		}) (*struct{ Body importReportBody }, error) {

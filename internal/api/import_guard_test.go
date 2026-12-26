@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/larueli/biblisann/internal/authz"
 )
@@ -52,4 +53,25 @@ func TestImportGuard(t *testing.T) {
 	close(release)
 	<-done
 	<-done
+}
+
+// An import gets longer than the server's usual write timeout, and not for ever.
+func TestImportsHaveADeadline(t *testing.T) {
+	var left time.Duration
+	h := guardImports(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		left = 0
+		if end, ok := r.Context().Deadline(); ok {
+			left = time.Until(end)
+		}
+	}))
+	ctx := authz.With(context.Background(), &authz.Principal{Scopes: []string{"write"}})
+	for path, limited := range map[string]bool{
+		"/v1/me/import": true, "/v1/libraries/import": true, "/v1/libraries/x/import/goodreads": true,
+		"/v1/libraries/x/instances": false,
+	} {
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, path, nil).WithContext(ctx))
+		if got := left > time.Minute && left <= importTimeout; got != limited {
+			t.Errorf("%s: %v left", path, left)
+		}
+	}
 }

@@ -53,7 +53,7 @@ func (s *Server) registerExtras(a huma.API) {
 	Register(a, huma.Operation{OperationID: "import-books", Method: http.MethodPost, Path: "/v1/libraries/{id}/import/{source}",
 		Summary:     "Import a Goodreads, StoryGraph or LibraryThing export into a library (no metadata provider is queried)",
 		Description: "Send the CSV file as the request body with Content-Type text/csv. Re-importing the same file does not duplicate copies.",
-		Tags:        []string{"import"}, Errors: []int{413, 422}}, PermLibraryEdit,
+		Tags:        []string{"import"}, Errors: []int{413, 422}, BodyReadTimeout: importUpload}, PermLibraryEdit,
 		func(ctx context.Context, in *struct {
 			ID      uuid.UUID `path:"id"`
 			Source  string    `path:"source" enum:"goodreads,storygraph,librarything"`

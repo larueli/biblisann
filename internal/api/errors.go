@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -27,6 +28,8 @@ func mapError(log *slog.Logger, err error) error {
 	switch {
 	case err == nil:
 		return nil
+	case errors.Is(err, context.DeadlineExceeded):
+		return huma.Error503ServiceUnavailable("the request took too long; try again")
 	case errors.Is(err, authz.ErrUnauthenticated):
 		return huma.Error401Unauthorized("authentication required")
 	case errors.Is(err, authz.ErrNotFound), errors.Is(err, catalog.ErrNotFound):
