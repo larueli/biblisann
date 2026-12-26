@@ -104,6 +104,8 @@ Every authenticated API response carries the IETF rate-limit header fields (a dr
 
 Backups: `biblisann backup > backup.tar` and `biblisann restore < backup.tar` (into an empty instance) use a versioned logical format, covers and authentication factors included; administrators can also download one in Settings > Administration. Set the original `BIBLISANN_SECRET_KEY` when restoring a backup containing TOTP factors. Restore refuses an incorrect or missing key. Legacy version 1 archives omitted authentication factors and are refused to prevent silently disabling MFA; use a database-level backup or make a new logical backup from the original instance. The archive holds password hashes and authentication data: store it like the database. Database-level disaster recovery (`pg_dump`, CloudNativePG/barman) is separate and recommended too.
 
+An import may take up to five minutes; past that it stops. Running a CSV import again carries on without duplicating anything.
+
 Imports commit their database changes together. Covers are stored afterward on a best-effort basis;
 an unavailable cover store can leave an imported edition without its cover.
 
