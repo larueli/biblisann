@@ -76,6 +76,13 @@ describe("outbox", () => {
     expect(stored?.title).toBe("Great Book");
   });
 
+  it("keeps the names to check that the server points out", async () => {
+    const item = await enqueueScan("lib1", "9780306406157", false, db);
+    stubFetch(async () => jsonResponse({ status: "added", similar_names: ["Jane Do"] }));
+    await flushOutbox(db);
+    expect((await db.outbox.get(item.key))?.similarNames).toEqual(["Jane Do"]);
+  });
+
   it("keeps the item pending when offline, then retries with the same key", async () => {
     const item = await enqueueScan("lib1", "9780306406157", false, db);
     stubFetch(async () => {

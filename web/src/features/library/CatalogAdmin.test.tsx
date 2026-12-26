@@ -1,0 +1,76 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import "../../i18n";
+import { CatalogAdmin } from "./CatalogAdmin";
+
+const api = vi.hoisted(() => ({
+  GET: vi.fn(async (path: string) =>
+    path === "/v1/editions/{id}"
+      ? {
+          data: {
+            title: "Harbour",
+            authors: ["Jane Doe"],
+            series_name: "Tides",
+            series_position: 2,
+          },
+        }
+      : { data: [{ id: "a1", name: "Imogen Vasquez" }] },
+  ),
+  PATCH: vi.fn(async () => ({})),
+  POST: vi.fn(async () => ({})),
+  PUT: vi.fn(async () => ({})),
+}));
+vi.mock("../../api/client", () => ({ problemMessage: () => "invalid", api }));
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+const show = () =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CatalogAdmin editionId="e1" />
+    </QueryClientProvider>,
+  );
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const save = () => press("Save by hand");
+const sent = (body: unknown) =>
+  waitFor(() =>
+    expect(api.PATCH).toHaveBeenCalledWith("/v1/editions/{id}", {
+      params: { path: { id: "e1" } },
+      body,
+    }),
+  );
+
+describe("CatalogAdmin", () => {
+  it("edits one field per author, so a comma stays part of a name", async () => {
+    show();
+    await screen.findByDisplayValue("Jane Doe");
+    press("Add an author");
+    type("Author 2", "Vasquez, Imogen");
+    save();
+    await sent({ authors: ["Jane Doe", "Vasquez, Imogen"] });
+  });
+
+  it("proposes existing names while typing", async () => {
+    show();
+    await screen.findByDisplayValue("Jane Doe");
+    type("Author 1", "Imo");
+    await waitFor(() =>
+      expect(document.querySelector('datalist option[value="Imogen Vasquez"]')).not.toBeNull(),
+    );
+    expect(api.GET).toHaveBeenCalledWith("/v1/authors", { params: { query: { q: "Imo" } } });
+  });
+
+  it("keeps the position in the series when only the series changes", async () => {
+    show();
+    await screen.findByDisplayValue("Tides");
+    type("Series", "Estuaries");
+    save();
+    await sent({ series_name: "Estuaries", series_position: 2 });
+  });
+});

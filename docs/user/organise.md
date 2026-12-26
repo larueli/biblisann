@@ -26,6 +26,17 @@ Every account has a **wishlist**; **Lists** can hold books you do not own. Items
 
 Two spellings that differ only in capitals, accents, punctuation or spacing are one author or series, as are "Doe, Jane" and "Jane Doe". Books are shown under the spelling already known.
 
+Administrators tidy them under *Settings > Administration > Authors and series*. These changes apply to every library of the server.
+
+![Possible duplicates, and editing one author](../assets/screenshots/names.png)
+
+- **Possible duplicates** lists names that look alike: a typo, the same words in another order, or an initial ("J. Doe" and "Jane Doe"). Nothing is merged on its own. Choose which name to keep, or **Not the same**, and the pair is not suggested again.
+- **Find a name** renames an author or series on every book, forgets a spelling (books added later no longer join it), or merges another name that was not suggested. A merge cannot be undone.
+
+The book edit form proposes existing names while you type, and after a scan an administrator is told when a new name looks like an existing one.
+
+On a database created with the `C` locale (the CloudNativePG default), typos in names written outside the Latin alphabet are not suggested. Other word order and initials still are.
+
 ## Shelves and places
 
 ![A place drawn as a bookcase](../assets/screenshots/shelves.png)

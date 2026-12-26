@@ -29,6 +29,11 @@ type Author struct {
 	CreatedAt time.Time
 }
 
+type AuthorDismissal struct {
+	Low  uuid.UUID
+	High uuid.UUID
+}
+
 type AuthorName struct {
 	Key      string
 	AuthorID uuid.UUID
@@ -412,6 +417,11 @@ type Series struct {
 	ID        uuid.UUID
 	Name      string
 	CreatedAt time.Time
+}
+
+type SeriesDismissal struct {
+	Low  uuid.UUID
+	High uuid.UUID
 }
 
 type SeriesName struct {

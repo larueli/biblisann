@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, problemMessage } from "../../api/client";
 import { field, muted, secondary } from "../../app/ui";
+import { NameInput } from "../names/NameInput";
 
 /** Administrators fix the shared catalog by hand, refresh it, or shield it from providers. */
 export function CatalogAdmin({ editionId }: { editionId: string }) {
@@ -17,7 +18,11 @@ export function CatalogAdmin({ editionId }: { editionId: string }) {
     },
   });
   const [title, setTitle] = useState("");
-  const [authors, setAuthors] = useState("");
+  // null: not edited, the stored value is shown and nothing is sent.
+  const [authors, setAuthors] = useState<string[] | null>(null);
+  const [series, setSeries] = useState<string | null>(null);
+  const shownAuthors = authors ?? (edition.data?.authors.length ? edition.data.authors : [""]);
+  const shownSeries = series ?? edition.data?.series_name ?? "";
   const refresh = async () => {
     await qc.invalidateQueries({ queryKey: ["edition", editionId] });
     await qc.invalidateQueries({ queryKey: ["instances"] });
@@ -29,12 +34,14 @@ export function CatalogAdmin({ editionId }: { editionId: string }) {
         ...params,
         body: {
           ...(title ? { title } : {}),
-          ...(authors
+          ...(authors ? { authors: authors.map((a) => a.trim()).filter(Boolean) } : {}),
+          ...(series !== null
             ? {
-                authors: authors
-                  .split(",")
-                  .map((a) => a.trim())
-                  .filter(Boolean),
+                series_name: series.trim(),
+                // Sending a series without its position would erase the position.
+                ...(edition.data?.series_position !== undefined
+                  ? { series_position: edition.data.series_position }
+                  : {}),
               }
             : {}),
         },
@@ -43,7 +50,8 @@ export function CatalogAdmin({ editionId }: { editionId: string }) {
     },
     onSuccess: async () => {
       setTitle("");
-      setAuthors("");
+      setAuthors(null);
+      setSeries(null);
       await refresh();
     },
   });
@@ -83,12 +91,28 @@ export function CatalogAdmin({ editionId }: { editionId: string }) {
           placeholder={edition.data?.title ?? t("catalogAdmin.editTitle")}
           aria-label={t("catalogAdmin.editTitle")}
         />
-        <input
-          className={field}
-          value={authors}
-          onChange={(e) => setAuthors(e.target.value)}
-          placeholder={edition.data?.authors.join(", ") || t("catalogAdmin.editAuthors")}
-          aria-label={t("catalogAdmin.editAuthors")}
+        {shownAuthors.map((author, i) => (
+          <NameInput
+            // biome-ignore lint/suspicious/noArrayIndexKey: the position is the identity of a field
+            key={i}
+            kind="authors"
+            label={t("catalogAdmin.author", { n: i + 1 })}
+            value={author}
+            onChange={(value) => setAuthors(shownAuthors.map((a, j) => (j === i ? value : a)))}
+          />
+        ))}
+        <button
+          type="button"
+          className={`${secondary} self-start`}
+          onClick={() => setAuthors([...shownAuthors, ""])}
+        >
+          {t("catalogAdmin.addAuthor")}
+        </button>
+        <NameInput
+          kind="series"
+          label={t("catalogAdmin.series")}
+          value={shownSeries}
+          onChange={setSeries}
         />
         <button type="submit" className={`${secondary} self-start`}>
           {t("catalogAdmin.save")}

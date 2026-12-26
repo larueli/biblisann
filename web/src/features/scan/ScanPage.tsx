@@ -169,9 +169,16 @@ function UserScanPage({ userId }: { userId: string }) {
         <h2 className="font-semibold">{t("scan.outbox")}</h2>
         <ul className="mt-2 flex flex-col gap-1 text-sm">
           {outbox?.map((o) => (
-            <li key={o.key} className="flex justify-between gap-2">
-              <span>{o.title ?? o.isbn13}</span>
-              <span>{t(`scan.status.${o.status}`)}</span>
+            <li key={o.key} className="flex flex-col">
+              <div className="flex justify-between gap-2">
+                <span>{o.title ?? o.isbn13}</span>
+                <span>{t(`scan.status.${o.status}`)}</span>
+              </div>
+              {o.similarNames && (
+                <Link to="/names" className="underline">
+                  {t("scan.similar", { names: o.similarNames.join(", ") })}
+                </Link>
+              )}
             </li>
           ))}
         </ul>

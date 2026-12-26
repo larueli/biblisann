@@ -33,7 +33,7 @@ func mapError(log *slog.Logger, err error) error {
 	case errors.Is(err, authz.ErrForbidden):
 		return huma.Error403Forbidden("forbidden")
 	case errors.Is(err, library.ErrConflict), errors.Is(err, library.ErrLastAdmin), errors.Is(err, loans.ErrAlreadyLent),
-		errors.Is(err, loans.ErrAlreadyReturn):
+		errors.Is(err, loans.ErrAlreadyReturn), errors.Is(err, catalog.ErrNameTaken), errors.Is(err, catalog.ErrBusy):
 		return huma.Error409Conflict(err.Error())
 	case errors.Is(err, notify.ErrTooMany):
 		return huma.Error422UnprocessableEntity(err.Error())
@@ -42,7 +42,7 @@ func mapError(log *slog.Logger, err error) error {
 	case errors.Is(err, library.ErrIdempotencyConflict):
 		return huma.Error409Conflict(err.Error())
 	case errors.Is(err, library.ErrInvalid), errors.Is(err, reading.ErrInvalid), errors.Is(err, lists.ErrInvalid),
-		errors.Is(err, loans.ErrInvalid), errors.Is(err, importer.ErrFormat), errors.Is(err, tokens.ErrInvalid), errors.Is(err, catalog.ErrInvalidISBN), errors.Is(err, catalog.ErrInvalidEdition),
+		errors.Is(err, loans.ErrInvalid), errors.Is(err, importer.ErrFormat), errors.Is(err, tokens.ErrInvalid), errors.Is(err, catalog.ErrInvalidISBN), errors.Is(err, catalog.ErrInvalidEdition), errors.Is(err, catalog.ErrCurrentName),
 		errors.Is(err, auth.ErrInvalidEmail):
 		return huma.Error422UnprocessableEntity(err.Error())
 	case errors.As(err, &weak):

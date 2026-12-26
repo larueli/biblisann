@@ -113,7 +113,11 @@ for (const viewer of ["swagger", "redoc", "elements", "scalar"]) {
     await expect(page.getByText("Biblisann API").first(), errors.join(" | ")).toBeVisible({
       timeout: 20_000,
     });
-    await expect(page.getByText(/list-libraries|\/v1\/libraries|Libraries/i).first()).toBeAttached({
+    // An operation is listed. On a large spec Swagger UI only draws what is near the screen, so this
+    // must accept the first one.
+    await expect(
+      page.getByText(/list-libraries|\/v1\/about|\/v1\/libraries|Libraries/i).first(),
+    ).toBeAttached({
       timeout: 20_000,
     });
     expect(violations).toEqual([]);
