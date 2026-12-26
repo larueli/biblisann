@@ -8845,6 +8845,49 @@
               "description": "Only the books carrying this label, on the book, its series or one of its authors.",
               "type": "string"
             }
+          },
+          {
+            "description": "Only the books of this author.",
+            "explode": false,
+            "in": "query",
+            "name": "author_id",
+            "schema": {
+              "description": "Only the books of this author.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the books with this reading status of yours; none: no status yet.",
+            "explode": false,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "description": "Only the books with this reading status of yours; none: no status yet.",
+              "enum": [
+                "to_read",
+                "reading",
+                "read",
+                "abandoned",
+                "none"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Order. By default: best match for a search, shelf order in a place, newest first otherwise.",
+            "explode": false,
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "description": "Order. By default: best match for a search, shelf order in a place, newest first otherwise.",
+              "enum": [
+                "added",
+                "title",
+                "author",
+                "series"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {

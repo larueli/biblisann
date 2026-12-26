@@ -120,7 +120,17 @@ const guarded = <P extends string>(path: P, component: () => React.JSX.Element) 
     component,
   });
 const bookRoute = guarded("/book/$instanceId", inShell(BookPage));
-const libraryRoute = guarded("/library", inShell(LibraryPage));
+const libraryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/library",
+  // "Books by" an author, reached from a book.
+  validateSearch: (s: Record<string, unknown>): { author?: string; by?: string } => ({
+    ...(typeof s.author === "string" ? { author: s.author } : {}),
+    ...(typeof s.by === "string" ? { by: s.by } : {}),
+  }),
+  beforeLoad: ({ context }) => requireSession(context.queryClient),
+  component: inShell(LibraryPage),
+});
 const listsRoute = guarded("/lists", inShell(ListsPage));
 const labelsRoute = guarded("/labels", inShell(LabelsPage));
 const loansRoute = guarded("/loans", inShell(LoansPage));

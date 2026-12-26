@@ -58,6 +58,12 @@ test("scan to list: register, create a library, add a book by ISBN, find it", as
   await page.getByRole("link", { name: "Back to the books" }).click();
   await page.getByLabel("Filter by label").selectOption({ label: "Signed" });
   await expect(page.getByRole("link", { name: /Le Petit Prince/ })).toBeVisible();
+  // Filters combine: nothing carries the label and was abandoned.
+  await page.getByLabel("Filter by reading status").selectOption("abandoned");
+  await expect(page.getByText("No book matches.")).toBeVisible();
+  await page.getByLabel("Filter by reading status").selectOption("");
+  await page.getByLabel("Sort by").selectOption("title");
+  await expect(page.getByRole("link", { name: /Le Petit Prince/ })).toBeVisible();
   await page.getByRole("link", { name: "Manage labels" }).click();
   await expect(page.getByRole("button", { name: "Delete Signed" })).toBeVisible();
 

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, problemMessage, type Schemas } from "../../api/client";
 import { field, muted, primary, secondary } from "../../app/ui";
@@ -93,7 +93,22 @@ function Book({ copy }: { copy: Schemas["InstanceBody"] }) {
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="text-3xl leading-tight">{e.title}</h1>
           {e.subtitle && <p className="font-display text-lg text-subtle">{e.subtitle}</p>}
-          <p>{e.authors.join(", ")}</p>
+          <p>
+            {e.author_records?.length
+              ? e.author_records.map((a, n) => (
+                  <Fragment key={a.id}>
+                    {n > 0 && ", "}
+                    <Link
+                      to="/library"
+                      search={{ author: a.id, by: a.name }}
+                      className="underline decoration-line underline-offset-4"
+                    >
+                      {a.name}
+                    </Link>
+                  </Fragment>
+                ))
+              : e.authors.join(", ")}
+          </p>
           {e.series_name && (
             <p className={muted}>
               {e.series_name}

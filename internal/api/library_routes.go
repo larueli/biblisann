@@ -213,6 +213,9 @@ func (s *Server) registerLibraries(a huma.API) {
 			PlaceID  uuid.UUID `query:"place_id" doc:"Only the copies standing exactly in this place, in shelf order."`
 			Unplaced bool      `query:"unplaced" doc:"Only the copies that have no place."`
 			LabelID  uuid.UUID `query:"label_id" doc:"Only the books carrying this label, on the book, its series or one of its authors."`
+			AuthorID uuid.UUID `query:"author_id" doc:"Only the books of this author."`
+			Status   string    `query:"status" enum:"to_read,reading,read,abandoned,none" doc:"Only the books with this reading status of yours; none: no status yet."`
+			Sort     string    `query:"sort" enum:"added,title,author,series" doc:"Order. By default: best match for a search, shelf order in a place, newest first otherwise."`
 		}) (*struct {
 			Body struct {
 				Items      []instanceListItem `json:"items"`
@@ -226,46 +229,16 @@ func (s *Server) registerLibraries(a huma.API) {
 				}
 			}{}
 			out.Body.Items = []instanceListItem{}
-			var filters []library.Filter
-			if in.LabelID != uuid.Nil {
-				filters = append(filters, library.WithLabel(in.LabelID))
-			}
-			if in.PlaceID != uuid.Nil || in.Unplaced {
-				var pid *uuid.UUID
-				if in.PlaceID != uuid.Nil {
-					pid = &in.PlaceID
-				}
-				rows, err := s.Library.ListInstancesInPlace(ctx, in.ID, pid, in.Limit, filters...)
-				if err != nil {
-					return nil, mapError(s.Log, err)
-				}
-				for _, r := range rows {
-					out.Body.Items = append(out.Body.Items, instanceListItem{ID: r.ID, LibraryID: r.LibraryID, EditionID: r.EditionID, PlaceID: r.PlaceID,
-						Kind: r.Kind, Condition: r.Condition, Notes: r.Notes, AcquiredOn: toDate(r.AcquiredOn), CreatedAt: r.CreatedAt,
-						UpdatedAt: r.UpdatedAt, Title: r.Title, Authors: nonNil(r.Authors), ISBN13: r.Isbn13, WorkID: r.WorkID, CoverID: r.CoverID, Pages: r.Pages})
-				}
-				return out, nil
-			}
-			if in.Q != "" {
-				rows, err := s.Library.SearchInstances(ctx, in.ID, in.Q, in.Limit, filters...)
-				if err != nil {
-					return nil, mapError(s.Log, err)
-				}
-				for _, r := range rows {
-					out.Body.Items = append(out.Body.Items, instanceListItem{ID: r.ID, LibraryID: r.LibraryID, EditionID: r.EditionID, PlaceID: r.PlaceID,
-						Kind: r.Kind, Condition: r.Condition, Notes: r.Notes, AcquiredOn: toDate(r.AcquiredOn), CreatedAt: r.CreatedAt,
-						UpdatedAt: r.UpdatedAt, Title: r.Title, Authors: nonNil(r.Authors), ISBN13: r.Isbn13, WorkID: r.WorkID, CoverID: r.CoverID})
-				}
-				return out, nil
-			}
-			page, err := s.Library.ListInstances(ctx, in.ID, in.Cursor, in.Limit, filters...)
+			q := library.Query{Text: in.Q, Unplaced: in.Unplaced, Status: in.Status, Sort: in.Sort, Cursor: in.Cursor, Limit: in.Limit,
+				Place: optionalID(in.PlaceID), Label: optionalID(in.LabelID), Author: optionalID(in.AuthorID)}
+			page, err := s.Library.Find(ctx, in.ID, q)
 			if err != nil {
 				return nil, mapError(s.Log, err)
 			}
 			for _, r := range page.Items {
 				out.Body.Items = append(out.Body.Items, instanceListItem{ID: r.ID, LibraryID: r.LibraryID, EditionID: r.EditionID, PlaceID: r.PlaceID,
 					Kind: r.Kind, Condition: r.Condition, Notes: r.Notes, AcquiredOn: toDate(r.AcquiredOn), CreatedAt: r.CreatedAt,
-					UpdatedAt: r.UpdatedAt, Title: r.Title, Authors: nonNil(r.Authors), ISBN13: r.Isbn13, WorkID: r.WorkID, CoverID: r.CoverID})
+					UpdatedAt: r.UpdatedAt, Title: r.Title, Authors: nonNil(r.Authors), ISBN13: r.Isbn13, WorkID: r.WorkID, CoverID: r.CoverID, Pages: r.Pages})
 			}
 			out.Body.NextCursor = page.NextCursor
 			return out, nil
@@ -325,4 +298,11 @@ func nonNil(in []string) []string {
 		return []string{}
 	}
 	return in
+}
+
+func optionalID(id uuid.UUID) *uuid.UUID {
+	if id == uuid.Nil {
+		return nil
+	}
+	return &id
 }

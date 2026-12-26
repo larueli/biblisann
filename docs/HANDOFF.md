@@ -65,6 +65,10 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 - Request bodies of imports are still buffered by Huma (64 MiB); only covers are spooled to disk. True streaming needs a plain handler (spec impact); tracked in the roadmap.
 - Decisions the owner did not spell out and that are my choices: catalog edits are administrators only; email confirmation uses a code, not a link; quotas are request-based only (no storage quota).
 
+## In progress (2026-12-26)
+
+The owner asked for: library filters and sorting (`feat/library-filters`), cleanups (overall import time limit, Dependabot alerts), shelf photo import, a bookcase view, MCP with OAuth 2.1 (PR #49), and recommendations by rules and by a language model, including books not owned. Design defaults for the last three await the owner's word; simplify code along the way.
+
 ## Commands that matter right now
 
 - `make check` (slow: tests with containers), `make build`, `make dev`, `make e2e`, `make generate`, `make docs`

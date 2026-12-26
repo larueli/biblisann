@@ -18,19 +18,19 @@ func TestLibraryFilteredByLabel(t *testing.T) {
 	lib := library.NewService(e.pool)
 	count := func(label uuid.UUID) (listed, searched, unplaced int) {
 		t.Helper()
-		page, err := lib.ListInstances(e.owner, e.home, "", 10, library.WithLabel(label))
+		page, err := lib.Find(e.owner, e.home, library.Query{Label: &label, Limit: 10})
 		if err != nil {
 			t.Fatal(err)
 		}
-		found, err := lib.SearchInstances(e.owner, e.home, "harbour", 10, library.WithLabel(label))
+		found, err := lib.Find(e.owner, e.home, library.Query{Text: "harbour", Label: &label, Limit: 10})
 		if err != nil {
 			t.Fatal(err)
 		}
-		loose, err := lib.ListInstancesInPlace(e.owner, e.home, nil, 10, library.WithLabel(label))
+		loose, err := lib.Find(e.owner, e.home, library.Query{Unplaced: true, Label: &label, Limit: 10})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return len(page.Items), len(found), len(loose)
+		return len(page.Items), len(found.Items), len(loose.Items)
 	}
 	for kind, target := range map[labels.Kind]uuid.UUID{
 		labels.Works: e.work, labels.Authors: e.author, labels.Series: e.series,
@@ -65,7 +65,7 @@ func TestLibraryFilteredByLabel(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []uuid.UUID{private.ID, foreign.ID, uuid.New()} {
-		if _, err := lib.ListInstances(e.owner, e.home, "", 10, library.WithLabel(id)); !errors.Is(err, authz.ErrNotFound) {
+		if _, err := lib.Find(e.owner, e.home, library.Query{Label: &id, Limit: 10}); !errors.Is(err, authz.ErrNotFound) {
 			t.Errorf("label %s: %v", id, err)
 		}
 	}

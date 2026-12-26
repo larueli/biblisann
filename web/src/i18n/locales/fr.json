@@ -60,7 +60,22 @@
     "showList": "Liste",
     "showCovers": "Couvertures",
     "more": "Voir plus de livres",
-    "noneLabelled": "Aucun livre ne porte cette étiquette."
+    "noneLabelled": "Aucun livre ne porte cette étiquette.",
+    "byStatus": "Filtrer par statut de lecture",
+    "anyStatus": "Tous les statuts",
+    "noStatus": "Sans statut",
+    "byPlace": "Filtrer par emplacement",
+    "anyPlace": "Tous les emplacements",
+    "sort": "Trier par",
+    "sortDefault": "Ordre habituel",
+    "sorts": {
+      "title": "Par titre",
+      "author": "Par auteur",
+      "series": "Par série",
+      "added": "Plus récents d’abord"
+    },
+    "byAuthor": "Livres de {{name}}",
+    "allBooks": "Voir tous les livres"
   },
   "scan": {
     "title": "Scanner des livres",
