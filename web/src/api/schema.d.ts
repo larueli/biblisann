@@ -2090,6 +2090,19 @@ export interface components {
             scopes?: string[] | null;
         };
         "Create-tokenResponse": {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at?: string;
+            id: string;
+            /** @enum {string} */
+            kind: "pat" | "feed" | "scim";
+            /** Format: date-time */
+            last_used?: string;
+            /** @description When set, the token only reaches these libraries. */
+            library_ids?: string[] | null;
+            name: string;
+            scopes: string[];
             /** @description The secret. Shown once. */
             token: string;
         };
@@ -2299,7 +2312,24 @@ export interface components {
         };
         HistoryItem: {
             authors: string[];
+            cover_id?: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            finished_on?: string;
+            id: string;
+            /** @description A copy of the book in one of my libraries. */
+            instance_id?: string;
+            /**
+             * Format: date
+             * @example 2026-12-24
+             */
+            started_on?: string;
+            /** @enum {string} */
+            status: "reading" | "read" | "abandoned";
             title: string;
+            work_id: string;
         };
         ImportReportBody: {
             /** Format: int64 */
@@ -2640,11 +2670,14 @@ export interface components {
         };
         ReadingItem: {
             authors: string[];
+            cover_id?: string;
             /**
              * Format: date
              * @example 2026-12-24
              */
             finished_on?: string;
+            /** @description A copy of the book in one of my libraries. */
+            instance_id?: string;
             /**
              * Format: date
              * @example 2026-12-24

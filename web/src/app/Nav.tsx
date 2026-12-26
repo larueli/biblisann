@@ -6,6 +6,7 @@ import {
   ListsIcon,
   LoansIcon,
   MoreIcon,
+  ReadingIcon,
   ScanIcon,
   SettingsIcon,
   ShelvesIcon,
@@ -80,6 +81,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <ShelvesIcon />
             {t("nav.shelves")}
           </Link>
+          <Link to="/reading" className={side}>
+            <ReadingIcon />
+            {t("nav.reading")}
+          </Link>
           <Link to="/lists" className={side}>
             <ListsIcon />
             {t("nav.lists")}
@@ -115,9 +120,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {t("nav.library")}
         </Link>
         <ScanLink className={bottom} />
-        <Link to="/shelves" className={bottom}>
-          <ShelvesIcon />
-          {t("nav.shelves")}
+        <Link to="/reading" className={bottom}>
+          <ReadingIcon />
+          {t("nav.reading")}
         </Link>
         <Link to="/more" className={bottom}>
           <MoreIcon />
@@ -135,6 +140,10 @@ export function MorePage() {
   return (
     <main className="flex flex-col gap-3">
       <h1 className="text-3xl">{t("nav.more")}</h1>
+      <Link to="/shelves" className={card}>
+        <ShelvesIcon />
+        {t("nav.shelves")}
+      </Link>
       <Link to="/loans" className={card}>
         <LoansIcon />
         {t("nav.loans")}

@@ -11,7 +11,8 @@ Self-hosted management of a physical book library.
 
 - Scan barcodes with your phone, even offline, and know at once whether you own the book.
 - Browse your library as covers or a list, and see your places as bookshelves.
-- Track reading status, grades, lists, series and loans with reminders.
+- Track what you want to read, are reading and have read (re-reads included), with grades.
+- Keep lists, series and loans with reminders.
 - Share libraries with other people, sign in with passkeys or single sign-on.
 - REST API (OpenAPI 3.1) and an MCP server for AI tools.
 
@@ -24,6 +25,8 @@ The interface is in English and French, installs on a phone, and follows your li
 | Home on a phone | Shelves in the dark theme |
 |---|---|
 | <img src="docs/assets/screenshots/phone-home.png" alt="Home screen on a phone" width="260"> | <img src="docs/assets/screenshots/phone-shelves-dark.png" alt="Shelves on a phone, dark theme" width="260"> |
+
+![The reading screen: books in progress, waiting and finished year by year](docs/assets/screenshots/reading.png)
 
 All books, authors and people in these screenshots are invented.
 

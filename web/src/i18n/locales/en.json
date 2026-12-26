@@ -91,7 +91,8 @@
     "shelves": "Shelves",
     "scan": "Scan",
     "more": "More",
-    "home": "Home"
+    "home": "Home",
+    "reading": "Reading"
   },
   "lists": {
     "wishlist": "Wishlist",
@@ -449,5 +450,32 @@
     "toRead": "To read",
     "averageGrade": "Average grade",
     "failed": "Could not load your library."
+  },
+  "history": {
+    "inProgress": "In progress",
+    "wanted": "Want to read",
+    "undated": "Date unknown",
+    "inAll_one": "{{count}} book read in all.",
+    "inAll_other": "{{count}} books read in all.",
+    "yearCount_one": "{{count}} finished",
+    "yearCount_other": "{{count}} finished",
+    "older": "Show older readings",
+    "empty": "Nothing to read or remember yet. Mark a book to read, and it shows up here.",
+    "browse": "Browse the library",
+    "failed": "Could not load your reading.",
+    "started": "Started {{date}}",
+    "finished": "Finished {{date}}",
+    "edit": "Edit",
+    "add": "Add a past reading",
+    "editTitle": "Edit this reading",
+    "datesHint": "Leave a date empty if you do not remember it.",
+    "outcome": "How it ended",
+    "startedOn": "Started on",
+    "finishedOn": "Finished on",
+    "delete": "Delete",
+    "confirmDelete": "Delete this reading",
+    "cancel": "Cancel",
+    "stopped": "Stopped {{date}}",
+    "stoppedOn": "Stopped on"
   }
 }

@@ -9,6 +9,8 @@ import { CatalogAdmin } from "../library/CatalogAdmin";
 import { Cover } from "../library/Cover";
 import { canRefresh, RefreshBookButton } from "../library/RefreshButtons";
 import { useLibraries } from "../library/useLibraries";
+import { BookReadings } from "../reading/BookReadings";
+import { useReadingChanged } from "../reading/queries";
 import { ReviewForm } from "./ReviewForm";
 
 const statuses = ["to_read", "reading", "read", "abandoned"] as const;
@@ -134,7 +136,6 @@ function Book({ copy }: { copy: Schemas["InstanceBody"] }) {
 /** My reading status in one tap, then my grade and comment. */
 function Reading({ workId }: { workId: string }) {
   const { t } = useTranslation();
-  const qc = useQueryClient();
   const state = useQuery({
     queryKey: ["work-state", workId],
     queryFn: async () => {
@@ -144,7 +145,7 @@ function Reading({ workId }: { workId: string }) {
     },
   });
   const params = { params: { path: { id: workId } } };
-  const done = () => qc.invalidateQueries({ queryKey: ["work-state", workId] });
+  const done = useReadingChanged(workId);
   const setStatus = useMutation({
     // Tapping the current status again removes it.
     mutationFn: async (status: Status | null) => {
@@ -182,6 +183,7 @@ function Reading({ workId }: { workId: string }) {
           </button>
         ))}
       </fieldset>
+      <BookReadings workId={workId} />
       <ReviewForm
         grade={state.data.grade?.grade}
         comment={state.data.grade?.comment ?? ""}

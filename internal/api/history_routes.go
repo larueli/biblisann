@@ -12,21 +12,22 @@ import (
 	"github.com/larueli/biblisann/internal/reading"
 )
 
-// copyRef points at a copy of the book the caller may see, to show its cover and open its page.
-type copyRef struct {
+// CopyRef points at a copy of the book the caller may see, to show its cover and open its page.
+type CopyRef struct {
 	InstanceID *uuid.UUID `json:"instance_id,omitempty" doc:"A copy of the book in one of my libraries."`
 	CoverID    *uuid.UUID `json:"cover_id,omitempty"`
 }
 
-func refTo(copies map[uuid.UUID]library.Copy, workID uuid.UUID) copyRef {
+func refTo(copies map[uuid.UUID]library.Copy, workID uuid.UUID) CopyRef {
 	c, ok := copies[workID]
 	if !ok {
-		return copyRef{}
+		return CopyRef{}
 	}
-	return copyRef{InstanceID: &c.InstanceID, CoverID: c.CoverID}
+	return CopyRef{InstanceID: &c.InstanceID, CoverID: c.CoverID}
 }
 
-type entryBody struct {
+// EntryBody is one entry of my reading history.
+type EntryBody struct {
 	ID         uuid.UUID `json:"id"`
 	WorkID     uuid.UUID `json:"work_id"`
 	Status     string    `json:"status" enum:"reading,read,abandoned"`
@@ -34,15 +35,15 @@ type entryBody struct {
 	FinishedOn *Date     `json:"finished_on,omitempty"`
 }
 
-func toEntryBody(e dbsqlc.Reading) entryBody {
-	return entryBody{e.ID, e.WorkID, e.Status, toDate(e.StartedOn), toDate(e.FinishedOn)}
+func toEntryBody(e dbsqlc.Reading) EntryBody {
+	return EntryBody{e.ID, e.WorkID, e.Status, toDate(e.StartedOn), toDate(e.FinishedOn)}
 }
 
 type historyItem struct {
-	entryBody
+	EntryBody
 	Title   string   `json:"title"`
 	Authors []string `json:"authors" nullable:"false"`
-	copyRef
+	CopyRef
 }
 
 type historyBody struct {
@@ -88,7 +89,7 @@ func (s *Server) registerHistory(a huma.API) {
 			}
 			out := historyBody{Items: make([]historyItem, len(page.Items)), NextCursor: page.NextCursor}
 			for i, r := range page.Items {
-				out.Items[i] = historyItem{entryBody{r.ID, r.WorkID, r.Status, toDate(r.StartedOn), toDate(r.FinishedOn)},
+				out.Items[i] = historyItem{EntryBody{r.ID, r.WorkID, r.Status, toDate(r.StartedOn), toDate(r.FinishedOn)},
 					r.Title, nonNil(r.Authors), refTo(copies, r.WorkID)}
 			}
 			return &struct{ Body historyBody }{out}, nil
@@ -102,24 +103,24 @@ func (s *Server) registerHistory(a huma.API) {
 				StartedOn  *Date  `json:"started_on,omitempty"`
 				FinishedOn *Date  `json:"finished_on,omitempty"`
 			}
-		}) (*struct{ Body entryBody }, error) {
+		}) (*struct{ Body EntryBody }, error) {
 			e, err := s.Reading.AddReading(ctx, in.ID, in.Body.Status, toTime(in.Body.StartedOn), toTime(in.Body.FinishedOn))
 			if err != nil {
 				return nil, mapError(s.Log, err)
 			}
-			return &struct{ Body entryBody }{toEntryBody(e)}, nil
+			return &struct{ Body EntryBody }{toEntryBody(e)}, nil
 		})
 	Register(a, huma.Operation{OperationID: "update-reading", Method: http.MethodPut, Path: "/v1/me/readings/{id}",
 		Summary: "Replace the dates of a reading", Tags: []string{"reading"}, Errors: []int{404, 422}}, PermAuthenticated,
 		func(ctx context.Context, in *struct {
 			ID   uuid.UUID `path:"id"`
 			Body entryDates
-		}) (*struct{ Body entryBody }, error) {
+		}) (*struct{ Body EntryBody }, error) {
 			e, err := s.Reading.UpdateReading(ctx, in.ID, toTime(in.Body.StartedOn), toTime(in.Body.FinishedOn))
 			if err != nil {
 				return nil, mapError(s.Log, err)
 			}
-			return &struct{ Body entryBody }{toEntryBody(e)}, nil
+			return &struct{ Body EntryBody }{toEntryBody(e)}, nil
 		})
 	Register(a, huma.Operation{OperationID: "delete-reading", Method: http.MethodDelete, Path: "/v1/me/readings/{id}",
 		Summary: "Delete a reading", Tags: []string{"reading"}, DefaultStatus: http.StatusNoContent, Errors: []int{404}}, PermAuthenticated,

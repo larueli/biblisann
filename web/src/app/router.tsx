@@ -18,6 +18,7 @@ import { HomePage } from "../features/home/HomePage";
 import { LibraryPage } from "../features/library/LibraryPage";
 import { ListsPage } from "../features/lists/ListsPage";
 import { LoansPage } from "../features/loans/LoansPage";
+import { ReadingPage } from "../features/reading/ReadingPage";
 import { ScanPage } from "../features/scan/ScanPage";
 import {
   AccountSettings,
@@ -120,6 +121,7 @@ const bookRoute = guarded("/book/$instanceId", inShell(BookPage));
 const libraryRoute = guarded("/library", inShell(LibraryPage));
 const listsRoute = guarded("/lists", inShell(ListsPage));
 const loansRoute = guarded("/loans", inShell(LoansPage));
+const readingRoute = guarded("/reading", inShell(ReadingPage));
 const moreRoute = guarded("/more", inShell(MorePage));
 // Places are managed on the shelves screen; old links keep working.
 const placesRoute = createRoute({
@@ -161,6 +163,7 @@ const routeTree = rootRoute.addChildren([
   libraryRoute,
   listsRoute,
   loansRoute,
+  readingRoute,
   moreRoute,
   placesRoute,
   settingsRoute,

@@ -91,7 +91,8 @@
     "shelves": "Étagères",
     "scan": "Scanner",
     "more": "Plus",
-    "home": "Accueil"
+    "home": "Accueil",
+    "reading": "Lectures"
   },
   "lists": {
     "wishlist": "Liste d'envies",
@@ -449,5 +450,32 @@
     "toRead": "À lire",
     "averageGrade": "Note moyenne",
     "failed": "Impossible de charger votre bibliothèque."
+  },
+  "history": {
+    "inProgress": "En cours",
+    "wanted": "Envie de lire",
+    "undated": "Date inconnue",
+    "inAll_one": "{{count}} livre lu au total.",
+    "inAll_other": "{{count}} livres lus au total.",
+    "yearCount_one": "{{count}} terminé",
+    "yearCount_other": "{{count}} terminés",
+    "older": "Afficher les lectures plus anciennes",
+    "empty": "Rien à lire ni à retenir pour l’instant. Marquez un livre « À lire » et il apparaîtra ici.",
+    "browse": "Parcourir la bibliothèque",
+    "failed": "Impossible de charger vos lectures.",
+    "started": "Commencé le {{date}}",
+    "finished": "Terminé le {{date}}",
+    "edit": "Modifier",
+    "add": "Ajouter une lecture passée",
+    "editTitle": "Modifier cette lecture",
+    "datesHint": "Laissez une date vide si vous ne vous en souvenez pas.",
+    "outcome": "Issue",
+    "startedOn": "Commencé le",
+    "finishedOn": "Terminé le",
+    "delete": "Supprimer",
+    "confirmDelete": "Supprimer cette lecture",
+    "cancel": "Annuler",
+    "stopped": "Arrêté le {{date}}",
+    "stoppedOn": "Arrêté le"
   }
 }
