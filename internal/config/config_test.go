@@ -189,11 +189,17 @@ func TestErrorsNeverLeakSecrets(t *testing.T) {
 }
 
 func TestSecretIsRedacted(t *testing.T) {
-	c := Config{DatabaseURL: "postgres://u:pw@h/db", BaseURL: mustURL(t)}
-	var sb strings.Builder
-	slog.New(slog.NewJSONHandler(&sb, nil)).Info("cfg", "config", c)
-	if strings.Contains(sb.String(), "pw@h") {
-		t.Errorf("secret leaked in log: %s", sb.String())
+	c := Config{DatabaseURL: "postgres://u:pw@h/db", BaseURL: mustURL(t), SecretKey: "seal-value",
+		SMTPPassword: "mail-value", S3SecretKey: "store-value", LLMAPIKey: "model-value"}
+	// The startup log passes c.LogValue(); logging c itself must be safe too.
+	for _, logged := range []any{c, c.LogValue()} {
+		var sb strings.Builder
+		slog.New(slog.NewJSONHandler(&sb, nil)).Info("cfg", "config", logged)
+		for _, secret := range []string{"pw@h", "seal-value", "mail-value", "store-value", "model-value"} {
+			if strings.Contains(sb.String(), secret) {
+				t.Errorf("secret %q leaked in log: %s", secret, sb.String())
+			}
+		}
 	}
 	if strings.Contains(c.DatabaseURL.String(), "pw") {
 		t.Error("String must redact")

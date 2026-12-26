@@ -122,7 +122,7 @@ func serve(ctx context.Context, stderr io.Writer) error {
 		return err
 	}
 	log := newLogger(cfg, stderr)
-	log.Info("starting", "config", cfg)
+	log.Info("starting", "config", cfg.LogValue()) // the summary without secrets
 	return app.Run(ctx, cfg, log)
 }
 
