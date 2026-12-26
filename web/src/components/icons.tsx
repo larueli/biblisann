@@ -26,6 +26,9 @@ export const LoansIcon = () => <Icon d="M4 8h13l-3-3M20 16H7l3 3" />;
 export const ListsIcon = () => <Icon d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />;
 export const LabelsIcon = () => <Icon d="M3 3h8l10 10-8 8L3 11zM7.5 7.5h.01" />;
 export const SettingsIcon = () => <Icon d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4" />;
+export const DiscoverIcon = () => (
+  <Icon d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z" />
+);
 export const MoreIcon = () => <Icon d="M5 12h.01M12 12h.01M19 12h.01" />;
 export const HomeIcon = () => <Icon d="M4 11l8-7 8 7M6 10v10h12V10M10 20v-5h4v5" />;
 export const ReadingIcon = () => (

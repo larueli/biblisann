@@ -25,8 +25,8 @@ func isFileImport(path string) bool {
 	return strings.HasPrefix(path, "/v1/libraries/") && strings.Contains(path, "/import/")
 }
 
-// longRequest gives an import longer than the server's write timeout, so its answer can still be
-// sent, and bounds the work itself.
+// longRequest gives an import, or a search that waits on a language model, longer than the
+// server's write timeout, so its answer can still be sent, and bounds the work itself.
 func longRequest(w http.ResponseWriter, r *http.Request, next http.Handler) {
 	// A writer that cannot move its deadline keeps the server's; the import is bounded either way.
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(importTimeout + 30*time.Second))
@@ -41,7 +41,7 @@ func guardImports(next http.Handler) http.Handler {
 	active := make(chan struct{}, 2)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || !isArchiveImport(r.URL.Path) {
-			if r.Method == http.MethodPost && isFileImport(r.URL.Path) {
+			if r.Method == http.MethodPost && (isFileImport(r.URL.Path) || r.URL.Path == "/v1/discover") {
 				longRequest(w, r, next)
 				return
 			}

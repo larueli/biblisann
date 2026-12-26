@@ -111,6 +111,11 @@ test("scan to list: register, create a library, add a book by ISBN, find it", as
   await page.getByRole("link", { name: "More" }).click();
   await page.getByRole("link", { name: "Lists" }).click();
   await expect(page).toHaveURL(/\/lists$/);
+  // Nothing is graded yet, so this search asks no outside service.
+  await page.getByRole("link", { name: "More" }).click();
+  await page.getByRole("link", { name: "Discover" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByText(/^Searched on/)).toBeVisible();
 });
 
 // The API viewers are hosted by the server itself and must work under its Content-Security-Policy.

@@ -14,6 +14,7 @@ import { InvitePage } from "../features/auth/InvitePage";
 import { LoginPage } from "../features/auth/LoginPage";
 import { ResetPage } from "../features/auth/ResetPage";
 import { BookPage } from "../features/book/BookPage";
+import { DiscoverPage } from "../features/discover/DiscoverPage";
 import { HomePage } from "../features/home/HomePage";
 import { LabelsPage } from "../features/labels/LabelsPage";
 import { LibraryPage } from "../features/library/LibraryPage";
@@ -131,6 +132,7 @@ const libraryRoute = createRoute({
   beforeLoad: ({ context }) => requireSession(context.queryClient),
   component: inShell(LibraryPage),
 });
+const discoverRoute = guarded("/discover", inShell(DiscoverPage));
 const listsRoute = guarded("/lists", inShell(ListsPage));
 const labelsRoute = guarded("/labels", inShell(LabelsPage));
 const loansRoute = guarded("/loans", inShell(LoansPage));
@@ -175,6 +177,7 @@ const routeTree = rootRoute.addChildren([
   placeRedirectRoute,
   bookRoute,
   libraryRoute,
+  discoverRoute,
   listsRoute,
   labelsRoute,
   loansRoute,

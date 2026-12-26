@@ -200,3 +200,13 @@ func TestAddon(t *testing.T) {
 		t.Error("token with a plain fetcher must fail")
 	}
 }
+
+func TestOpenLibrarySearch(t *testing.T) {
+	o := OpenLibrary{Fetcher: &fakeFetcher{status: 200, body: `{"docs":[
+		{"title":"Vingt mille lieues sous les mers","author_name":["Jules Verne"],"isbn":["2070000000","9782070000005"],"first_publish_year":1870},
+		{"title":"No author"}]}`}}
+	got, err := o.Search(context.Background(), "", "Jules Verne", 5)
+	if err != nil || len(got) != 1 || got[0].ISBN13 != "9782070000005" || got[0].Year != 1870 {
+		t.Fatalf("%+v %v", got, err)
+	}
+}

@@ -79,6 +79,15 @@ type Config struct {
 	S3UseSSL       bool
 	S3Prefix       string
 
+	// Language model (optional, ADR 0036): enabled when LLMProvider is "openai" (the chat
+	// completions format, also LiteLLM and Ollama) or "anthropic". Users opt in one by one.
+	LLMProvider string
+	LLMURL      string
+	LLMModel    string
+	LLMAPIKey   Secret
+	// ShopURL builds a link to buy a proposed book; it holds {isbn} or {query}. Empty: no link.
+	ShopURL string
+
 	// Email notifications (optional): enabled when SMTPHost is set.
 	SMTPHost     string
 	SMTPPort     int
@@ -141,6 +150,9 @@ func Load(src Sources, opts Options) (Config, error) {
 		S3AccessKey:          r.str("S3_ACCESS_KEY", ""),
 		S3UseSSL:             r.boolean("S3_USE_SSL", true),
 		S3Prefix:             r.str("S3_PREFIX", ""),
+		LLMProvider:          r.oneOf("LLM_PROVIDER", "", "", "openai", "anthropic"),
+		LLMModel:             r.str("LLM_MODEL", ""),
+		ShopURL:              r.shopURL("SHOP_URL"),
 		SMTPHost:             r.str("SMTP_HOST", ""),
 		SMTPPort:             r.integer("SMTP_PORT", 587),
 		SMTPUsername:         r.str("SMTP_USERNAME", ""),
@@ -196,6 +208,24 @@ func Load(src Sources, opts Options) (Config, error) {
 	}
 	if c.StorageBackend == "s3" && (c.S3Endpoint == "" || c.S3Bucket == "" || c.S3AccessKey == "" || c.S3SecretKey == "") {
 		r.fail("%sSTORAGE_BACKEND=s3 needs %sS3_ENDPOINT, %sS3_BUCKET, %sS3_ACCESS_KEY and %sS3_SECRET_KEY (or %sS3_SECRET_KEY_FILE)", prefix, prefix, prefix, prefix, prefix, prefix)
+	}
+	if v, ok := r.lookup("LLM_API_KEY", true); ok {
+		c.LLMAPIKey = Secret(strings.TrimSpace(v))
+	}
+	switch c.LLMProvider {
+	case "openai":
+		c.LLMURL = r.httpsURL("LLM_URL", "https://api.openai.com/v1")
+	case "anthropic":
+		c.LLMURL = r.httpsURL("LLM_URL", "https://api.anthropic.com/v1")
+		if c.LLMAPIKey == "" {
+			r.fail("%sLLM_PROVIDER=anthropic needs %sLLM_API_KEY (or %sLLM_API_KEY_FILE)", prefix, prefix, prefix)
+		}
+	}
+	if strings.ContainsAny(c.LLMURL, "?#") {
+		r.fail("%sLLM_URL: must not have a query or fragment", prefix)
+	}
+	if c.LLMProvider != "" && c.LLMModel == "" {
+		r.fail("%sLLM_MODEL is required when %sLLM_PROVIDER is set", prefix, prefix)
 	}
 	if v, ok := r.lookup("VAPID_PRIVATE_KEY", true); ok {
 		c.VAPIDPrivateKey = Secret(v)
@@ -375,4 +405,19 @@ func (r *reader) httpsURL(name, def string) string {
 		return def
 	}
 	return strings.TrimSuffix(u.String(), "/")
+}
+
+// shopURL accepts a link template with {isbn} or {query} after the host.
+func (r *reader) shopURL(name string) string {
+	v := r.str(name, "")
+	if v == "" {
+		return ""
+	}
+	u, err := url.Parse(v)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil ||
+		strings.Contains(u.Host, "{") || (!strings.Contains(v, "{isbn}") && !strings.Contains(v, "{query}")) {
+		r.fail("%s%s: must be an http(s) URL containing {isbn} or {query}", prefix, name)
+		return ""
+	}
+	return v
 }

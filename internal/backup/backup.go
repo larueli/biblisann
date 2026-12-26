@@ -45,7 +45,7 @@ const (
 var tables = []struct{ name, order string }{
 	{"users", "id"}, {"groups", "id"}, {"group_members", "group_id, user_id"}, {"libraries", "id"},
 	{"user_totp", "user_id"}, {"recovery_codes", "user_id, code_hash"}, {"identities", "issuer, subject"},
-	{"webauthn_credentials", "id"},
+	{"webauthn_credentials", "id"}, {"discoveries", "user_id"},
 	{"permission_profiles", "id"}, {"library_members", "library_id, user_id"}, {"library_group_shares", "library_id, group_id"},
 	{"works", "id"}, {"covers", "id"}, {"authors", "id"}, {"author_names", "key"}, {"series", "id"}, {"series_names", "key"},
 	{"author_dismissals", "low, high"}, {"series_dismissals", "low, high"},

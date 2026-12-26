@@ -110,7 +110,8 @@
     "more": "Plus",
     "home": "Accueil",
     "reading": "Lectures",
-    "labels": "Étiquettes"
+    "labels": "Étiquettes",
+    "discover": "Découvrir"
   },
   "lists": {
     "wishlist": "Liste d'envies",
@@ -582,5 +583,32 @@
       "purple": "Violet",
       "pink": "Rose"
     }
+  },
+  "discover": {
+    "title": "Découvrir",
+    "intro": "Des livres à lire ensuite ou à vous procurer : les trous de vos séries, d’autres livres des auteurs que vous notez bien.",
+    "search": "Chercher",
+    "searching": "Recherche en cours… cela peut prendre une minute.",
+    "updated": "Recherche du {{date}}",
+    "never": "Aucune recherche pour l’instant.",
+    "empty": "Rien trouvé. Notez les livres que vous avez aimés, puis relancez la recherche.",
+    "consentTitle": "Modèle de langage",
+    "consent": "Interroger aussi le modèle de langage à {{host}}. Il reçoit les titres, auteurs, séries, vos notes et états de lecture des livres de vos bibliothèques, y compris celles partagées avec vous. Il ne reçoit jamais de noms de personnes inscrites, d’adresses e-mail, d’annotations, de prêts ni d’emplacements.",
+    "allow": "Autoriser",
+    "allowed": "Vous avez autorisé {{host}}. Il reçoit les titres, auteurs, séries, notes et états de lecture.",
+    "withdraw": "Ne plus envoyer",
+    "read": "Dans vos étagères",
+    "get": "À vous procurer",
+    "volume": "{{series}}, tome {{volume}}",
+    "from": {
+      "series": "Un tome suivant est sur vos étagères",
+      "author": "De {{name}}, que vous avez aimé",
+      "model": "Proposé par le modèle de langage : {{why}}"
+    },
+    "wishlist": "Ajouter à la liste de souhaits",
+    "added": "Dans votre liste de souhaits",
+    "shop": "Trouver en boutique",
+    "catalogue_failed": "Le catalogue n’a pas répondu ; des suggestions peuvent manquer.",
+    "model_failed": "Le modèle de langage n’a pas répondu ; ses suggestions manquent."
   }
 }

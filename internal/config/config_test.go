@@ -45,6 +45,8 @@ func TestDependentSettingErrorsUseFullNames(t *testing.T) {
 		names []string
 	}{
 		{map[string]string{"BIBLISANN_OIDC_ISSUER": "https://example.org"}, []string{"OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_CLIENT_SECRET_FILE"}},
+		{map[string]string{"BIBLISANN_LLM_PROVIDER": "anthropic"}, []string{"LLM_PROVIDER", "LLM_MODEL", "LLM_API_KEY", "LLM_API_KEY_FILE"}},
+		{map[string]string{"BIBLISANN_SHOP_URL": "https://{query}.example.org/"}, []string{"SHOP_URL"}},
 		{map[string]string{"BIBLISANN_STORAGE_BACKEND": "s3"}, []string{"STORAGE_BACKEND", "S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY", "S3_SECRET_KEY_FILE"}},
 	}
 	for _, tc := range tests {
@@ -187,11 +189,17 @@ func TestErrorsNeverLeakSecrets(t *testing.T) {
 }
 
 func TestSecretIsRedacted(t *testing.T) {
-	c := Config{DatabaseURL: "postgres://u:pw@h/db", BaseURL: mustURL(t)}
-	var sb strings.Builder
-	slog.New(slog.NewJSONHandler(&sb, nil)).Info("cfg", "config", c)
-	if strings.Contains(sb.String(), "pw@h") {
-		t.Errorf("secret leaked in log: %s", sb.String())
+	c := Config{DatabaseURL: "postgres://u:pw@h/db", BaseURL: mustURL(t), SecretKey: "seal-value",
+		SMTPPassword: "mail-value", S3SecretKey: "store-value", LLMAPIKey: "model-value"}
+	// The startup log passes c.LogValue(); logging c itself must be safe too.
+	for _, logged := range []any{c, c.LogValue()} {
+		var sb strings.Builder
+		slog.New(slog.NewJSONHandler(&sb, nil)).Info("cfg", "config", logged)
+		for _, secret := range []string{"pw@h", "seal-value", "mail-value", "store-value", "model-value"} {
+			if strings.Contains(sb.String(), secret) {
+				t.Errorf("secret %q leaked in log: %s", secret, sb.String())
+			}
+		}
 	}
 	if strings.Contains(c.DatabaseURL.String(), "pw") {
 		t.Error("String must redact")
@@ -224,5 +232,13 @@ func TestDefaultsOfLaterSettings(t *testing.T) {
 		if _, err := Load(env(map[string]string{"BIBLISANN_SOURCE_URL": bad}), Options{}); err == nil {
 			t.Errorf("SOURCE_URL %q accepted", bad)
 		}
+	}
+}
+
+func TestLanguageModel(t *testing.T) {
+	c, err := Load(env(map[string]string{"BIBLISANN_LLM_PROVIDER": "openai", "BIBLISANN_LLM_MODEL": "a-model",
+		"BIBLISANN_SHOP_URL": "https://shop.example.org/?q={query}"}), Options{})
+	if err != nil || c.LLMURL != "https://api.openai.com/v1" || c.ShopURL != "https://shop.example.org/?q={query}" {
+		t.Fatalf("%v %q %q", err, c.LLMURL, c.ShopURL)
 	}
 }
