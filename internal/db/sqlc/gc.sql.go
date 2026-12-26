@@ -133,6 +133,7 @@ func (q *Queries) GCPurgeSoftDeletedInstances(ctx context.Context, dollar_1 int3
 const gCPurgeUnusedAuthors = `-- name: GCPurgeUnusedAuthors :execrows
 DELETE FROM authors WHERE id IN (
     SELECT a.id FROM authors a WHERE NOT EXISTS (SELECT 1 FROM edition_authors ea WHERE ea.author_id = a.id)
+      AND NOT EXISTS (SELECT 1 FROM label_links k WHERE k.author_id = a.id)
     FOR UPDATE SKIP LOCKED)
 `
 
@@ -153,6 +154,7 @@ WHERE e.created_at < now() - make_interval(days => $1::int)
   AND NOT EXISTS (SELECT 1 FROM reading_states rs WHERE rs.work_id = e.work_id)
   AND NOT EXISTS (SELECT 1 FROM readings r WHERE r.work_id = e.work_id)
   AND NOT EXISTS (SELECT 1 FROM grades g WHERE g.work_id = e.work_id)
+  AND NOT EXISTS (SELECT 1 FROM label_links k WHERE k.work_id = e.work_id)
 `
 
 // Editions nobody owns, listed or reads, long after their creation.
@@ -167,6 +169,7 @@ func (q *Queries) GCPurgeUnusedEditions(ctx context.Context, dollar_1 int32) (in
 const gCPurgeUnusedSeries = `-- name: GCPurgeUnusedSeries :execrows
 DELETE FROM series WHERE id IN (
     SELECT s.id FROM series s WHERE NOT EXISTS (SELECT 1 FROM editions e WHERE e.series_id = s.id)
+      AND NOT EXISTS (SELECT 1 FROM label_links k WHERE k.series_id = s.id)
     FOR UPDATE SKIP LOCKED)
 `
 

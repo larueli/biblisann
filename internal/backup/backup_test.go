@@ -224,3 +224,31 @@ func TestRestoreKeepsDismissedDuplicates(t *testing.T) {
 		t.Fatalf("dismissals: %d %v", n, err)
 	}
 }
+
+func TestRestoreKeepsLabels(t *testing.T) {
+	ctx := context.Background()
+	src := dbtest.Pool(t)
+	covers, _ := storage.NewLocal(t.TempDir())
+	for _, q := range []string{
+		"INSERT INTO libraries (id, name) VALUES ('00000000-0000-0000-0000-0000000000a1', 'Home')",
+		"INSERT INTO works (id, title) VALUES ('00000000-0000-0000-0000-0000000000b1', 'Book')",
+		"INSERT INTO labels (id, library_id, name, color) VALUES ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'Keep', 'red')",
+		"INSERT INTO label_links (label_id, work_id) VALUES ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000b1')",
+	} {
+		if _, err := src.Exec(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var buf bytes.Buffer
+	if err := backup.Export(ctx, src, covers, &buf, "test"); err != nil {
+		t.Fatal(err)
+	}
+	dst := dbtest.Pool(t)
+	if err := backup.Restore(ctx, dst, covers, bytes.NewReader(buf.Bytes()), nil); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := dst.QueryRow(ctx, "SELECT count(*) FROM label_links k JOIN labels l ON l.id = k.label_id").Scan(&n); err != nil || n != 1 {
+		t.Fatalf("labels: %d %v", n, err)
+	}
+}

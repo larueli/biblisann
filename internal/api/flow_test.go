@@ -22,6 +22,7 @@ import (
 	dbsqlc "github.com/larueli/biblisann/internal/db/sqlc"
 	"github.com/larueli/biblisann/internal/dbtest"
 	"github.com/larueli/biblisann/internal/importer"
+	"github.com/larueli/biblisann/internal/labels"
 	"github.com/larueli/biblisann/internal/library"
 	"github.com/larueli/biblisann/internal/lists"
 	"github.com/larueli/biblisann/internal/loans"
@@ -138,7 +139,7 @@ func newServerWithPool(t *testing.T) (*httptest.Server, *auth.Service, *pgxpool.
 		Account:  account.NewService(pool, lib, catSvc, lists.NewService(pool, lib), loans.NewService(pool, lib), reading.NewService(pool)),
 		Importer: importer.New(pool, catSvc, lib, reading.NewService(pool), lists.NewService(pool, lib)),
 		Backup:   func(_ context.Context, w io.Writer) error { _, err := io.WriteString(w, "TAR"); return err },
-		Scan:     scan.New(catSvc, lib), Reading: reading.NewService(pool), Lists: lists.NewService(pool, lib), Loans: loans.NewService(pool, lib),
+		Scan:     scan.New(catSvc, lib), Reading: reading.NewService(pool), Lists: lists.NewService(pool, lib), Labels: labels.NewService(pool, lib), Loans: loans.NewService(pool, lib),
 		TokenSvc: tk, Tokens: tk, Channels: notify.NewChannels(dbsqlc.New(pool)),
 		Limiter: ratelimit.NewMemory(5, time.Hour)})
 	srv := httptest.NewServer(h)

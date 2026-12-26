@@ -51,7 +51,7 @@ var tables = []struct{ name, order string }{
 	{"author_dismissals", "low, high"}, {"series_dismissals", "low, high"},
 	{"editions", "id"}, {"edition_authors", "edition_id, position"}, {"places", "created_at, id"}, {"instances", "id"},
 	{"reading_states", "user_id, work_id"}, {"readings", "id"}, {"grades", "user_id, work_id"}, {"external_grades", "work_id, source"},
-	{"lists", "id"}, {"list_items", "id"}, {"contacts", "id"}, {"loans", "id"},
+	{"lists", "id"}, {"list_items", "id"}, {"labels", "id"}, {"label_links", "id"}, {"contacts", "id"}, {"loans", "id"},
 	{"notification_channels", "id"}, {"access_tokens", "id"}, {"instance_settings", "key"},
 }
 

@@ -28,6 +28,7 @@ type importReportBody struct {
 	Contacts   int         `json:"contacts"`
 	Reading    int         `json:"reading_states"`
 	Grades     int         `json:"grades"`
+	Labels     int         `json:"labels"`
 	LibraryIDs []uuid.UUID `json:"library_ids" nullable:"false"`
 }
 
@@ -36,7 +37,7 @@ func toImportReport(r account.ImportReport) importReportBody {
 	if ids == nil {
 		ids = []uuid.UUID{}
 	}
-	return importReportBody{r.Libraries, r.Editions, r.Instances, r.Places, r.Lists, r.ListItems, r.Loans, r.Contacts, r.Reading, r.Grades, ids}
+	return importReportBody{r.Libraries, r.Editions, r.Instances, r.Places, r.Lists, r.ListItems, r.Loans, r.Contacts, r.Reading, r.Grades, r.Labels, ids}
 }
 
 func requireAdmin(ctx context.Context) (*authz.Principal, error) {

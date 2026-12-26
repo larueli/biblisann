@@ -7,7 +7,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 
-	"github.com/larueli/biblisann/internal/authz"
 	"github.com/larueli/biblisann/internal/catalog"
 )
 
@@ -65,15 +64,9 @@ func (s *Server) registerNames(a huma.API) {
 			Description: "Administrators are offered every record; others only those of books with a copy in a library they can read.",
 			Tags:        []string{"catalog"}}, PermAuthenticated,
 			func(ctx context.Context, in *nameQuery) (*struct{ Body []nameMatchBody }, error) {
-				libs, err := s.Library.ListLibraries(ctx)
+				readable, err := s.Library.Readable(ctx)
 				if err != nil {
 					return nil, mapError(s.Log, err)
-				}
-				var readable []uuid.UUID
-				for _, l := range libs {
-					if _, err := s.Library.RequirePerm(ctx, nil, l.ID, authz.PermRead); err == nil {
-						readable = append(readable, l.ID)
-					}
 				}
 				found, err := s.Catalog.SearchNames(ctx, kind, in.Q, readable)
 				if err != nil {

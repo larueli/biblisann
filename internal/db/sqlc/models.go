@@ -202,6 +202,25 @@ type InstanceSetting struct {
 	UpdatedAt time.Time
 }
 
+type Label struct {
+	ID        uuid.UUID
+	LibraryID *uuid.UUID
+	OwnerID   *uuid.UUID
+	Name      string
+	Color     string
+	CreatedAt time.Time
+}
+
+type LabelLink struct {
+	ID       uuid.UUID
+	LabelID  uuid.UUID
+	WorkID   *uuid.UUID
+	AuthorID *uuid.UUID
+	SeriesID *uuid.UUID
+	PlaceID  *uuid.UUID
+	ListID   *uuid.UUID
+}
+
 type Library struct {
 	ID                   uuid.UUID
 	Name                 string
