@@ -36,6 +36,7 @@ import (
 	"github.com/larueli/biblisann/internal/httpmw"
 	"github.com/larueli/biblisann/internal/importer"
 	"github.com/larueli/biblisann/internal/jobs"
+	"github.com/larueli/biblisann/internal/labels"
 	"github.com/larueli/biblisann/internal/library"
 	"github.com/larueli/biblisann/internal/lists"
 	"github.com/larueli/biblisann/internal/loans"
@@ -290,7 +291,7 @@ func Build(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) (http.Handle
 	h, _ := api.New(api.Deps{WebPushKey: cfg.VAPIDPublicKey, HCSync: hcs, SourceURL: cfg.SourceURL, Metrics: metrics, MetricsToken: cfg.MetricsToken.Reveal(), MetricsPublic: cfg.MetricsPublic, Account: account.NewService(pool, libSvc, catSvc, listsSvc, loansSvc, readingSvc), Hardcover: hc, Passkeys: passkeySvc, OPDS: opds.New(tokenSvc, libSvc, catSvc, cfg.BaseURL.String()), OIDC: oidcSvc, SCIM: scim.New(pool, tokenSvc, cfg.BaseURL.String()),
 		Version: version.Version(), DB: pool, Web: webui.Handler(), Log: log, BaseURL: cfg.BaseURL,
 		Auth: authSvc, Mailer: mail, Library: libSvc, Catalog: catSvc, Scan: scanSvc, Reading: readingSvc,
-		Lists: listsSvc, Loans: loansSvc,
+		Lists: listsSvc, Labels: labels.NewService(pool, libSvc), Loans: loansSvc,
 		MCP: mcpserver.Handler(mcpserver.Deps{Version: version.Version(), Library: libSvc, Scan: scanSvc, Reading: readingSvc, Lists: listsSvc, Loans: loansSvc,
 			Charge: func(p *authz.Principal, cost int) (time.Duration, bool) {
 				if quota == nil {

@@ -250,6 +250,8 @@ func (s *Service) Merge(ctx context.Context, kind NameKind, keep, other uuid.UUI
 			return errors.Join(
 				q.MoveAuthorNames(ctx, dbsqlc.MoveAuthorNamesParams{Keep: keep, Other: other}),
 				q.MoveAuthorDismissals(ctx, dbsqlc.MoveAuthorDismissalsParams{Keep: keep, Other: other}),
+				q.MoveAuthorLabels(ctx, dbsqlc.MoveAuthorLabelsParams{Keep: keep, Other: other}),
+				q.DropAuthorLabels(ctx, other),
 				respell(ctx, q, kind, keep),
 				q.LinkEditions(ctx, editions),
 				q.DeleteAuthor(ctx, other))
@@ -257,6 +259,8 @@ func (s *Service) Merge(ctx context.Context, kind NameKind, keep, other uuid.UUI
 		return errors.Join(
 			q.MoveSeriesNames(ctx, dbsqlc.MoveSeriesNamesParams{Keep: keep, Other: other}),
 			q.MoveSeriesDismissals(ctx, dbsqlc.MoveSeriesDismissalsParams{Keep: keep, Other: other}),
+			q.MoveSeriesLabels(ctx, dbsqlc.MoveSeriesLabelsParams{Keep: keep, Other: other}),
+			q.DropSeriesLabels(ctx, other),
 			respell(ctx, q, kind, keep),
 			q.LinkEditions(ctx, editions),
 			q.DeleteSeries(ctx, other))

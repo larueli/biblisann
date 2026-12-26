@@ -194,3 +194,33 @@ func TestRunKeepsNamesAndBooksInStep(t *testing.T) {
 		t.Errorf("relinked: %d %v", n, err)
 	}
 }
+
+// A label is something somebody said about a book or a name: cleaning up must not undo it.
+func TestRunKeepsWhatIsLabelled(t *testing.T) {
+	ctx := context.Background()
+	pool := dbtest.Pool(t)
+	covers, _ := storage.NewLocal(t.TempDir())
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	for _, q := range []string{
+		"INSERT INTO libraries (id, name) VALUES ('00000000-0000-0000-0000-0000000000a1', 'Home')",
+		"INSERT INTO labels (id, library_id, name, color) VALUES ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'Keep', 'red')",
+		"INSERT INTO works (id, title) VALUES ('00000000-0000-0000-0000-0000000000b1', 'Book')",
+		"INSERT INTO editions (work_id, title, created_at) VALUES ('00000000-0000-0000-0000-0000000000b1', 'Book', now() - interval '10 years')",
+		"INSERT INTO authors (id, name) VALUES ('00000000-0000-0000-0000-0000000000d1', 'Nobody')",
+		"INSERT INTO series (id, name) VALUES ('00000000-0000-0000-0000-0000000000e1', 'Nothing')",
+		"INSERT INTO label_links (label_id, work_id) VALUES ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000b1')",
+		"INSERT INTO label_links (label_id, author_id) VALUES ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000d1')",
+		"INSERT INTO label_links (label_id, series_id) VALUES ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000e1')",
+	} {
+		if _, err := pool.Exec(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := gc.Run(ctx, pool, covers, gc.Defaults(), log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Editions != 0 || r.Authors != 0 || r.Series != 0 {
+		t.Errorf("report: %s", r)
+	}
+}

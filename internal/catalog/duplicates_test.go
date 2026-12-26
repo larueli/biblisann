@@ -316,3 +316,34 @@ func TestSimilarNewNames(t *testing.T) {
 		t.Errorf("names that are not new: %q", got)
 	}
 }
+
+// A merged record's labels move to the one kept, once each.
+func TestMergeMovesLabels(t *testing.T) {
+	for _, kind := range []catalog.NameKind{catalog.Authors, catalog.Series} {
+		t.Run(string(kind), func(t *testing.T) {
+			e := newDupEnv(t)
+			e.add("Harbour", "The Lantern Cycle", "Marlowe Quintrell")
+			e.add("Delta", "The Lantern Cycles", "Marlowe Quintrel")
+			table, column, names := "authors", "author_id", [2]string{"Marlowe Quintrell", "Marlowe Quintrel"}
+			if kind == catalog.Series {
+				table, column, names = "series", "series_id", [2]string{"The Lantern Cycle", "The Lantern Cycles"}
+			}
+			keep, other := e.id(table, names[0]), e.id(table, names[1])
+			for _, q := range []string{
+				"INSERT INTO labels (owner_id, name, color) VALUES ($1, 'Both', 'red'), ($1, 'Other only', 'red')",
+				"INSERT INTO label_links (label_id, " + column + ") SELECT id, '" + keep.String() + "' FROM labels WHERE name = 'Both' AND owner_id = $1",
+				"INSERT INTO label_links (label_id, " + column + ") SELECT id, '" + other.String() + "' FROM labels WHERE owner_id = $1",
+			} {
+				if _, err := e.pool.Exec(context.Background(), q, e.user); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := e.svc.Merge(e.ctx, kind, keep, other); err != nil {
+				t.Fatal(err)
+			}
+			if n := count(t, e.pool, "SELECT count(*) FROM label_links WHERE "+column+" = $1", keep); n != 2 {
+				t.Errorf("labels on the record kept: %d", n)
+			}
+		})
+	}
+}

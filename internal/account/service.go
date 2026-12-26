@@ -18,6 +18,7 @@ import (
 	"github.com/larueli/biblisann/internal/authz"
 	"github.com/larueli/biblisann/internal/catalog"
 	dbsqlc "github.com/larueli/biblisann/internal/db/sqlc"
+	"github.com/larueli/biblisann/internal/labels"
 	"github.com/larueli/biblisann/internal/library"
 	"github.com/larueli/biblisann/internal/lists"
 	"github.com/larueli/biblisann/internal/loans"
@@ -33,6 +34,7 @@ type Service struct {
 	lists   *lists.Service
 	loans   *loans.Service
 	reading *reading.Service
+	labels  *labels.Service
 	imports chan struct{} // limits concurrent archive imports
 }
 
@@ -44,7 +46,8 @@ var ErrBusy = errors.New("account: too many imports in progress, try again later
 
 // NewService creates the service.
 func NewService(pool *pgxpool.Pool, l *library.Service, c *catalog.Service, ls *lists.Service, ln *loans.Service, r *reading.Service) *Service {
-	return &Service{pool: pool, q: dbsqlc.New(pool), library: l, catalog: c, lists: ls, loans: ln, reading: r, imports: make(chan struct{}, 2)}
+	return &Service{pool: pool, q: dbsqlc.New(pool), library: l, catalog: c, lists: ls, loans: ln, reading: r,
+		labels: labels.NewService(pool, l), imports: make(chan struct{}, 2)}
 }
 
 // withImportTx binds all import operations and their permission checks to the same transaction.
@@ -56,6 +59,7 @@ func (s *Service) withImportTx(tx pgx.Tx) *Service {
 	copy.lists = s.lists.WithTx(tx, copy.library)
 	copy.loans = s.loans.WithTx(tx, copy.library)
 	copy.reading = s.reading.WithTx(tx)
+	copy.labels = s.labels.WithTx(tx, copy.library)
 	return &copy
 }
 
@@ -161,6 +165,14 @@ func (s *Service) libraryEntry(ctx context.Context, userID, libraryID uuid.UUID)
 			r.Instance = l.InstanceID.String()
 		}
 		_ = w.add("loan", r)
+	}
+	// shared labels, last: they point at what is above
+	shared, err := s.q.ExportLibraryLabels(ctx, &libraryID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := s.exportLabels(ctx, w, shared, &libraryID, nil, []uuid.UUID{libraryID}); err != nil {
+		return nil, nil, err
 	}
 	return w.buf.Bytes(), covers, nil
 }
@@ -286,6 +298,17 @@ func (s *Service) ExportAccount(ctx context.Context, out io.Writer) error {
 		_ = w.add("grade", gradeRow{Book: ref(g.Isbn13, g.Title, g.Authors), Grade: grade, Comment: g.Comment})
 	}
 
+	private, err := s.q.ExportPrivateLabels(ctx, &p.UserID)
+	if err != nil {
+		return err
+	}
+	readable, err := s.library.Readable(ctx)
+	if err != nil {
+		return err
+	}
+	if err := s.exportLabels(ctx, w, private, nil, &p.UserID, readable); err != nil {
+		return err
+	}
 	tw := tar.NewWriter(out)
 	libs, err := s.q.ListAdminedLibraries(ctx, p.UserID)
 	if err != nil {
@@ -322,8 +345,8 @@ func ref(isbn *string, title string, authors []string) bookRef {
 
 // ImportReport counts what an import created.
 type ImportReport struct {
-	Libraries, Editions, Instances, Places, Lists, ListItems, Loans, Contacts, Reading, Grades int
-	LibraryIDs                                                                                 []uuid.UUID
+	Libraries, Editions, Instances, Places, Lists, ListItems, Loans, Contacts, Reading, Grades, Labels int
+	LibraryIDs                                                                                         []uuid.UUID
 }
 
 type importCover struct {
@@ -386,7 +409,7 @@ func (s *Service) ImportLibrary(ctx context.Context, r io.Reader) (ImportReport,
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var covers []importCover
-	if err := s.withImportTx(tx).importLibrary(ctx, a, data, &rep, &covers); err != nil {
+	if err := s.withImportTx(tx).importLibrary(ctx, a, data, &rep, &covers, map[string]uuid.UUID{}); err != nil {
 		return ImportReport{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -396,13 +419,16 @@ func (s *Service) ImportLibrary(ctx context.Context, r io.Reader) (ImportReport,
 	return rep, nil
 }
 
-func (s *Service) importLibrary(ctx context.Context, a *archive, data []byte, rep *ImportReport, covers *[]importCover) error {
+// keys collects the new id of each place and list by its key in the archive, for the private
+// labels imported after the libraries.
+func (s *Service) importLibrary(ctx context.Context, a *archive, data []byte, rep *ImportReport, covers *[]importCover, keys map[string]uuid.UUID) error {
 	p, _ := authz.From(ctx)
 	var libID uuid.UUID
 	editions := map[string]dbsqlc.Edition{}
 	places := map[string]uuid.UUID{}
 	instances := map[string]uuid.UUID{}
 	listIDs := map[string]uuid.UUID{}
+	labelled := s.newLabelImport(keys)
 
 	return each(data, FormatLibrary, func(t string, raw json.RawMessage) error {
 		switch t {
@@ -460,7 +486,7 @@ func (s *Service) importLibrary(ctx context.Context, a *archive, data []byte, re
 			if err != nil {
 				return fmt.Errorf("%w: place: %w", ErrArchive, err)
 			}
-			places[r.Key] = pl.ID
+			places[r.Key], keys[r.Key] = pl.ID, pl.ID
 			rep.Places++
 		case "instance":
 			var r instanceRow
@@ -492,12 +518,18 @@ func (s *Service) importLibrary(ctx context.Context, a *archive, data []byte, re
 			if err != nil {
 				return fmt.Errorf("%w: list: %w", ErrArchive, err)
 			}
-			listIDs[r.Key] = l.ID
+			listIDs[r.Key], keys[r.Key] = l.ID, l.ID
 			rep.Lists++
 		case "list_item":
 			return s.importItem(ctx, raw, listIDs, editions, rep)
 		case "loan":
 			return s.importLoan(ctx, raw, libID, instances, rep)
+		case "label":
+			return s.importLabel(ctx, raw, &libID, labelled, rep)
+		case "label_book":
+			return importLabelBook(raw, labelled)
+		case "label_link":
+			return s.importLabelLink(ctx, raw, labelled)
 		}
 		return nil
 	})
@@ -606,7 +638,9 @@ func (s *Service) ImportAccount(ctx context.Context, r io.Reader) (ImportReport,
 	s = s.withImportTx(tx)
 	var covers []importCover
 	listIDs := map[string]uuid.UUID{}
+	keys := map[string]uuid.UUID{}
 	var files []string
+	var private []line // private labels, applied once the libraries exist
 	err = each(acc, FormatAccount, func(t string, raw json.RawMessage) error {
 		switch t {
 		case "contact":
@@ -634,7 +668,7 @@ func (s *Service) ImportAccount(ctx context.Context, r io.Reader) (ImportReport,
 			if err != nil {
 				return fmt.Errorf("%w: list: %w", ErrArchive, err)
 			}
-			listIDs[l.Key] = dst.ID
+			listIDs[l.Key], keys[l.Key] = dst.ID, dst.ID
 		case "list_item":
 			return s.importItem(ctx, raw, listIDs, nil, &rep)
 		case "past_reading":
@@ -675,6 +709,8 @@ func (s *Service) ImportAccount(ctx context.Context, r io.Reader) (ImportReport,
 				return fmt.Errorf("%w: grade: %w", ErrArchive, err)
 			}
 			rep.Grades++
+		case "label", "label_book", "label_link":
+			private = append(private, line{t, raw})
 		case "library":
 			var lr libraryRefRow
 			if json.Unmarshal(raw, &lr) != nil || !strings.HasPrefix(lr.File, "libraries/") {
@@ -697,7 +733,22 @@ func (s *Service) ImportAccount(ctx context.Context, r io.Reader) (ImportReport,
 		if !ok {
 			return ImportReport{}, fmt.Errorf("%w: missing %s", ErrArchive, f)
 		}
-		if err := s.importLibrary(ctx, a, data, &rep, &covers); err != nil {
+		if err := s.importLibrary(ctx, a, data, &rep, &covers, keys); err != nil {
+			return ImportReport{}, err
+		}
+	}
+	labelled := s.newLabelImport(keys)
+	for _, l := range private {
+		var err error
+		switch l.T {
+		case "label":
+			err = s.importLabel(ctx, l.R, nil, labelled, &rep)
+		case "label_book":
+			err = importLabelBook(l.R, labelled)
+		default:
+			err = s.importLabelLink(ctx, l.R, labelled)
+		}
+		if err != nil {
 			return ImportReport{}, err
 		}
 	}

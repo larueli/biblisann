@@ -98,6 +98,25 @@ func (s *Service) RequirePerm(ctx context.Context, q *dbsqlc.Queries, libraryID 
 	return p, nil
 }
 
+// Readable returns the libraries the caller may read, token restrictions included.
+func (s *Service) Readable(ctx context.Context) ([]uuid.UUID, error) {
+	all, err := s.ListLibraries(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []uuid.UUID{} // never nil: queries take it as an array
+	for _, l := range all {
+		_, err := s.RequirePerm(ctx, nil, l.ID, authz.PermRead)
+		switch {
+		case err == nil:
+			out = append(out, l.ID)
+		case !errors.Is(err, authz.ErrForbidden) && !errors.Is(err, authz.ErrNotFound):
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
 // CreateLibrary creates a library and makes the caller its administrator.
 func (s *Service) CreateLibrary(ctx context.Context, name string) (dbsqlc.Library, error) {
 	p, err := authz.From(ctx)

@@ -51,7 +51,16 @@ Book data is shared by every library on the server. Under a book's actions, inst
 
 **Automatic and bulk refresh.** Once a week the providers are asked again about books none of them knew (or that were never looked up and carry no provider data), one lookup per second, at most 500 per run, never more than once a week for the same book. Anyone who may edit a library (editors and library administrators) can ask for a refresh of one book (*Refresh metadata* under the book) or of the unknown books of that library (button above the shelf, `POST /v1/libraries/{id}/catalog/refresh`); including books providers already described needs library administration. In *Settings > Administration > Book metadata refresh* instance administrators start a run for the whole server or any library (`POST /v1/admin/catalog/refresh`). Changing a book's data by hand and excluding it from refreshes stay with instance administrators. A book you excluded from refreshes is never touched by any of these, and fields you edited by hand are never overwritten. When all providers are down the run stops and the next one retries.
 
-## Labels and inventory
+## Labels
+
+A label is a name and a colour you put on a book, author, series, place or list. For now labels are used through the API (`/v1/labels`); the screens come next.
+
+- A **shared** label belongs to a library: everyone with access sees it. Creating, renaming and deleting one needs write access to the library; putting it on a place needs the permission to manage places, and on a list the permission to manage lists. It only goes on what the library holds.
+- A **private** label belongs to you: nobody else sees it, and you can put it on anything you can see.
+
+A label on a book covers all its editions and copies. Merging two authors or series keeps the labels of both. Each library, and each person, can have up to 200 labels, on up to 20,000 things in all. Exports carry labels: a library export the shared ones, your account export your private ones too. On import, a label joins the one of the same name, and a link to something absent from the archive is left out.
+
+## QR labels and inventory
 
 Under **Edit place**, print the place's **QR label**. Scanning it with the phone's camera opens the scanner on that place: the books you scan next go there. **Inventory** compares a list of scanned ISBNs with what the place (and everything below it) should contain.
 
@@ -102,7 +111,7 @@ Covers currently make up the file data. Locally, they live under `BIBLISANN_FILE
 
 ## Take your data with you, and leave
 
-- **Export**: *Settings > Data > Download all my data* gives one `.tar` with your profile, contacts, lists, reading status, grades and every library you administer (copies, places, loans, covers). A single library: `GET /v1/libraries/{id}/export`. Libraries shared with you belong to their owners and are not included. The file contains no passwords or tokens.
+- **Export**: *Settings > Data > Download all my data* gives one `.tar` with your profile, contacts, lists, reading status, grades, private labels and every library you administer (copies, places, loans, covers). A single library: `GET /v1/libraries/{id}/export`. Libraries shared with you belong to their owners and are not included. The file contains no passwords or tokens.
 - **Import**: *Restore from an account export* or *Import a library export* creates new libraries and lists; it never overwrites anything, never changes your email or sign-in, and works on another server.
 - **Sign-in sessions**: *Where I am signed in* lists your browsers; revoke one, or sign out everywhere else. *Authorized applications* lists the MCP clients you approved; revoke any of them.
 - **Delete my account**: removes the account and the libraries only you use. If you alone administer a library that others use, choose a successor first (or tick the option to promote another member). Administrators can disable, sign out or delete accounts in *Settings > Administration > Accounts*.

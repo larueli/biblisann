@@ -116,6 +116,23 @@ type (
 		Locale      string          `json:"locale"`
 		Settings    json.RawMessage `json:"settings,omitempty"`
 	}
+	labelRow struct {
+		Key   string `json:"key"`
+		Name  string `json:"name"`
+		Color string `json:"color"`
+	}
+	// labelLinkRow names what a label is on: a book, an author or series by name, or a place or
+	// list by its key in the archive.
+	labelLinkRow struct {
+		Label  string `json:"label"`
+		Kind   string `json:"kind"`
+		Name   string `json:"name,omitempty"`   // authors and series
+		Target string `json:"target,omitempty"` // books, places and lists: a key
+	}
+	labelBookRow struct {
+		Key  string  `json:"key"`
+		Book bookRef `json:"book"`
+	}
 	contactRow struct {
 		Name  string `json:"name"`
 		Email string `json:"email,omitempty"`
