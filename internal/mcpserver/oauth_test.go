@@ -197,3 +197,25 @@ func TestClientDocumentIsStoredOnlyOnApproval(t *testing.T) {
 		}
 	}
 }
+
+func TestClientDocumentMustBeServedAsJSON(t *testing.T) {
+	const id = "https://files.example.org/upload"
+	svc := oauth.New(nil, "https://books.example.org")
+	for contentType, want := range map[string]bool{
+		"application/json; charset=utf-8": true, "application/oauth-client+json": true,
+		`text/plain; name="x.json"`: false, "text/json-ish": false, "": false,
+	} {
+		svc.Fetcher = served{contentType, `{"client_id":"` + id + `","client_name":"Test client","redirect_uris":["` + redirectURI + `"]}`}
+		_, _, err := svc.Validate(context.Background(), oauth.Request{ClientID: id, RedirectURI: redirectURI,
+			CodeChallenge: strings.Repeat("a", 43), CodeChallengeMethod: "S256"})
+		if (err == nil) != want {
+			t.Errorf("%q: %v", contentType, err)
+		}
+	}
+}
+
+type served struct{ contentType, body string }
+
+func (s served) GetDirect(context.Context, string) (*safehttp.Response, error) {
+	return &safehttp.Response{Status: 200, Header: http.Header{"Content-Type": {s.contentType}}, Body: io.NopCloser(strings.NewReader(s.body))}, nil
+}

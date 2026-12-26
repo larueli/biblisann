@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/url"
 	"path"
 	"strings"
@@ -66,7 +67,7 @@ func (s *Service) readClientDocument(ctx context.Context, id string) (string, []
 		ClientName   string   `json:"client_name"`
 		RedirectURIs []string `json:"redirect_uris"`
 	}
-	if resp.Status != 200 || !strings.Contains(resp.Header.Get("Content-Type"), "json") ||
+	if resp.Status != 200 || !isJSON(resp.Header.Get("Content-Type")) ||
 		json.NewDecoder(io.LimitReader(resp.Body, maxClientDocument)).Decode(&doc) != nil {
 		return "", nil, unreadable
 	}
@@ -75,4 +76,11 @@ func (s *Service) readClientDocument(ctx context.Context, id string) (string, []
 		return "", nil, fmt.Errorf("%w: the client document is not acceptable", ErrInvalidClient)
 	}
 	return name, doc.RedirectURIs, nil
+}
+
+// isJSON accepts JSON media types only: a looser match would let a trusted host's uploaded files
+// pass for client documents.
+func isJSON(contentType string) bool {
+	t, _, err := mime.ParseMediaType(contentType)
+	return err == nil && (t == "application/json" || strings.HasPrefix(t, "application/") && strings.HasSuffix(t, "+json"))
 }
