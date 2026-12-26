@@ -1,7 +1,7 @@
 # 0036. Reading recommendations, language models and shelf photos
 
 Date: 2026-12-26
-Status: Proposed
+Status: Accepted
 
 ## Context
 

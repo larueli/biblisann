@@ -6,6 +6,10 @@
 
 **Home** shows loans that are late, the books you are reading, what was added last to the chosen library, and a few reading figures. The book grid, search and library selector are under **Library**.
 
+## What to read next
+
+**Home** suggests unread books of your libraries and says why: the next volume of a series you are reading, a book you marked to read, another book by an author you graded 8 or more, one on a list, one sharing a label with books you liked, or one that has waited over a year. Nothing leaves your server for this.
+
 ## Reading, grades, lists
 
 ![A book page with reading status, grade and comment](../assets/screenshots/book.png)

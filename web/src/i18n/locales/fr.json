@@ -470,7 +470,16 @@
     "readEver": "Lus au total",
     "toRead": "À lire",
     "averageGrade": "Note moyenne",
-    "failed": "Impossible de charger votre bibliothèque."
+    "failed": "Impossible de charger votre bibliothèque.",
+    "readNext": "À lire ensuite",
+    "why": {
+      "next_in_series": "La suite de {{name}}",
+      "to_read": "Vous l’avez noté « à lire »",
+      "liked_author": "Vous avez aimé un autre livre de {{name}}",
+      "on_list": "Sur votre liste {{name}}",
+      "liked_label": "Étiqueté {{name}}, comme des livres que vous avez aimés",
+      "long_on_shelf": "En attente sur l’étagère depuis plus d’un an"
+    }
   },
   "history": {
     "inProgress": "En cours",

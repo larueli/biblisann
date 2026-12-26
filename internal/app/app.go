@@ -49,6 +49,7 @@ import (
 	"github.com/larueli/biblisann/internal/providers"
 	"github.com/larueli/biblisann/internal/ratelimit"
 	"github.com/larueli/biblisann/internal/reading"
+	"github.com/larueli/biblisann/internal/recommend"
 	"github.com/larueli/biblisann/internal/safehttp"
 	"github.com/larueli/biblisann/internal/scan"
 	"github.com/larueli/biblisann/internal/scim"
@@ -293,7 +294,9 @@ func Build(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) (http.Handle
 		Version: version.Version(), DB: pool, Web: webui.Handler(), Log: log, BaseURL: cfg.BaseURL,
 		Auth: authSvc, Mailer: mail, Library: libSvc, Catalog: catSvc, Scan: scanSvc, Reading: readingSvc,
 		Lists: listsSvc, Labels: labels.NewService(pool, libSvc), Loans: loansSvc,
+		Recommend: recommend.NewService(pool, libSvc),
 		MCP: mcpserver.Handler(mcpserver.Deps{Version: version.Version(), ResourceMetadataURL: oauthSvc.ResourceMetadataURL(), Library: libSvc, Scan: scanSvc, Reading: readingSvc, Lists: listsSvc, Loans: loansSvc,
+			Recommend: recommend.NewService(pool, libSvc),
 			Charge: func(p *authz.Principal, cost int) (time.Duration, bool) {
 				if quota == nil {
 					return 0, true

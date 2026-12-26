@@ -1966,6 +1966,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What to read next among your unread books, and why */
+        get: operations["list-recommendations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/series": {
         parameters: {
             query?: never;
@@ -2953,6 +2970,12 @@ export interface components {
             title: string;
             work_id: string;
         };
+        ReasonBody: {
+            /** @enum {string} */
+            kind: "next_in_series" | "to_read" | "liked_author" | "on_list" | "liked_label" | "long_on_shelf";
+            /** @description The series, author, list or label. */
+            name?: string;
+        };
         "Refresh-catalogRequest": {
             /** @description Also refresh books providers already described. */
             all?: boolean;
@@ -3130,6 +3153,15 @@ export interface components {
              * @description The step-up window closes at this time (5 minutes after the last re-authentication).
              */
             until: string;
+        };
+        SuggestionBody: {
+            authors: string[];
+            cover_id?: string;
+            instance_id: string;
+            library_id: string;
+            reasons: components["schemas"]["ReasonBody"][];
+            title: string;
+            work_id: string;
         };
         "Sync-hardcover-nowResponse": {
             /** @description true: more remains and will continue in the background. */
@@ -10677,6 +10709,55 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-recommendations": {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionBody"][] | null;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

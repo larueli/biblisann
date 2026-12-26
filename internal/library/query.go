@@ -244,9 +244,8 @@ type Copy struct {
 	CoverID    *uuid.UUID
 }
 
-// CopiesOfWorks finds, for each work, one copy in a library the caller may read. Works without
-// one are absent from the result.
-func (s *Service) CopiesOfWorks(ctx context.Context, workIDs []uuid.UUID) (map[uuid.UUID]Copy, error) {
+// ReadableLibraries returns the libraries the caller may read the books of.
+func (s *Service) ReadableLibraries(ctx context.Context) ([]uuid.UUID, error) {
 	libraries, err := s.ListLibraries(ctx) // checks the scope and a token's library restriction
 	if err != nil {
 		return nil, err
@@ -257,6 +256,16 @@ func (s *Service) CopiesOfWorks(ctx context.Context, workIDs []uuid.UUID) (map[u
 		if _, err := s.RequirePerm(ctx, nil, l.ID, authz.PermRead); err == nil {
 			readable = append(readable, l.ID)
 		}
+	}
+	return readable, nil
+}
+
+// CopiesOfWorks finds, for each work, one copy in a library the caller may read. Works without
+// one are absent from the result.
+func (s *Service) CopiesOfWorks(ctx context.Context, workIDs []uuid.UUID) (map[uuid.UUID]Copy, error) {
+	readable, err := s.ReadableLibraries(ctx)
+	if err != nil {
+		return nil, err
 	}
 	out := map[uuid.UUID]Copy{}
 	if len(readable) == 0 || len(workIDs) == 0 {

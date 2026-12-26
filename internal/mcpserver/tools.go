@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -144,6 +145,29 @@ func (d Deps) readTools(s *mcp.Server, wrap func(context.Context) context.Contex
 					dir = "borrowed from"
 				}
 				out.Loans = append(out.Loans, l.ID.String()+": "+l.Title+" "+dir+" "+l.Counterparty+", "+due)
+			}
+			return nil, out, nil
+		})
+
+	type suggestOut struct {
+		Notice string   `json:"notice"`
+		Books  []string `json:"books"`
+	}
+	mcp.AddTool(s, &mcp.Tool{Name: "suggest_books",
+		Description: "Unread books of the user's libraries worth reading next, best first, with why. " + UntrustedNotice, Annotations: ro()},
+		func(c context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, suggestOut, error) {
+			out := suggestOut{Notice: UntrustedNotice, Books: []string{}}
+			found, err := d.Recommend.Next(wrap(c), 10)
+			if err != nil {
+				r, _ := textErr(err)
+				return r, out, nil
+			}
+			for _, f := range found {
+				why := make([]string, len(f.Reasons))
+				for i, r := range f.Reasons {
+					why[i] = strings.TrimSpace(strings.ReplaceAll(r.Kind, "_", " ") + " " + r.Name)
+				}
+				out.Books = append(out.Books, f.WorkID.String()+": "+f.Title+" by "+strings.Join(f.Authors, ", ")+" ("+strings.Join(why, "; ")+")")
 			}
 			return nil, out, nil
 		})
