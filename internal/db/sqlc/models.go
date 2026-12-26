@@ -203,6 +203,7 @@ type Instance struct {
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	DeletedAt  *time.Time
+	ToCheck    bool
 }
 
 type InstanceSetting struct {

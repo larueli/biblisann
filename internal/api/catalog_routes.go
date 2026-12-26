@@ -419,6 +419,36 @@ func (s *Server) registerCatalog(a huma.API) {
 			}
 			return &struct{ Body scanResult }{out}, nil
 		})
+
+	Register(a, huma.Operation{OperationID: "add-book-by-title", Method: http.MethodPost, Path: "/v1/libraries/{id}/books",
+		Summary: "Add a book known by its title and author, marked to check (safe to replay with the same Idempotency-Key)",
+		Tags:    []string{"catalog"}, Errors: []int{409, 422}}, PermLibraryEdit,
+		func(ctx context.Context, in *struct {
+			ID             uuid.UUID `path:"id"`
+			IdempotencyKey string    `header:"Idempotency-Key" required:"true" minLength:"8" maxLength:"128"`
+			Body           struct {
+				Title          string     `json:"title" minLength:"1" maxLength:"1000"`
+				Authors        []string   `json:"authors" minItems:"1" maxItems:"50" nullable:"false"`
+				AllowDuplicate bool       `json:"allow_duplicate,omitempty" doc:"Add the copy even if I already own this work."`
+				PlaceID        *uuid.UUID `json:"place_id,omitempty"`
+			}
+		}) (*struct{ Body scanResult }, error) {
+			res, err := s.Scan.AddByTitle(ctx, scan.TitleInput{LibraryID: in.ID, Title: in.Body.Title, Authors: in.Body.Authors,
+				AllowDuplicate: in.Body.AllowDuplicate, PlaceID: in.Body.PlaceID, IdempotencyKey: in.IdempotencyKey})
+			if err != nil {
+				return nil, mapError(s.Log, err)
+			}
+			out := scanResult{Status: res.Status, Owned: toOwned(res.Owned)}
+			if res.Instance != nil {
+				ib := toInstanceBody(*res.Instance)
+				out.Instance = &ib
+			}
+			if res.Edition != nil {
+				eb := toEditionBody(*res.Edition)
+				out.Edition = &eb
+			}
+			return &struct{ Body scanResult }{out}, nil
+		})
 }
 
 // serveCover streams a stored cover. It is always image/jpeg (re-encoded at upload), never the

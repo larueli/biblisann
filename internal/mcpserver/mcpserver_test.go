@@ -101,7 +101,7 @@ func TestMCPEndToEnd(t *testing.T) {
 	names := map[string]bool{}
 	for _, tl := range tools.Tools {
 		names[tl.Name] = true
-		if tl.Name == "add_book" || tl.Name == "lend_book" {
+		if tl.Name == "add_book" || tl.Name == "add_book_by_title" || tl.Name == "lend_book" {
 			t.Errorf("read-only token sees write tool %s", tl.Name)
 		}
 		if names["search_books"] && (tl.Annotations == nil || !tl.Annotations.ReadOnlyHint) && tl.Name == "search_books" {
@@ -143,6 +143,40 @@ func TestMCPEndToEnd(t *testing.T) {
 	}
 	if page, _ := lib.ListInstances(uctx, l.ID, "", 10); len(page.Items) != 1 {
 		t.Errorf("replayed add created %d copies", len(page.Items))
+	}
+
+	// a book read on a spine, added by title and author
+	res, err = ws.CallTool(ctx, &mcp.CallToolParams{Name: "add_book_by_title", Arguments: map[string]any{
+		"library_id": l.ID.String(), "title": "The Glass Orchard", "authors": []string{"Ada Invented"}, "request_id": "agent-req-0002"}})
+	if err != nil || res.IsError {
+		t.Fatalf("add_book_by_title: %v %+v", err, res)
+	}
+	if page, _ := lib.ListInstances(uctx, l.ID, "", 10); len(page.Items) != 2 || !page.Items[0].ToCheck {
+		t.Errorf("added by title: %+v", page.Items)
+	}
+
+	// A retry is only safe with a real request id, so an empty one is refused.
+	for _, call := range []*mcp.CallToolParams{
+		{Name: "add_book_by_title", Arguments: map[string]any{"library_id": l.ID.String(), "title": "No Key", "authors": []string{"Ada Invented"}, "request_id": ""}},
+		{Name: "add_book", Arguments: map[string]any{"library_id": l.ID.String(), "isbn": "9782070612758", "allow_duplicate": true, "request_id": ""}},
+	} {
+		if res, err := ws.CallTool(ctx, call); err != nil || !res.IsError {
+			t.Errorf("%s without request_id: %v %+v", call.Name, err, res)
+		}
+	}
+	// One HTTP request is one call: a batch would count once against the request quota.
+	call := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_libraries","arguments":{}}}`
+	batch, _ := http.NewRequest("POST", srv.URL+"/mcp", strings.NewReader("\n ["+call+"]"))
+	batch.Header.Set("Authorization", "Bearer "+rw.Token)
+	batch.Header.Set("Content-Type", "application/json")
+	batch.Header.Set("Accept", "application/json, text/event-stream")
+	rs0, err := http.DefaultClient.Do(batch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = rs0.Body.Close()
+	if rs0.StatusCode != http.StatusBadRequest {
+		t.Errorf("batch: %d", rs0.StatusCode)
 	}
 
 	// OAuth: a token obtained through the authorization code flow works on /mcp only

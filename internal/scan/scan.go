@@ -4,7 +4,13 @@ package scan
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
 
 	"github.com/google/uuid"
 
@@ -104,6 +110,86 @@ func (s *Service) Scan(ctx context.Context, in Input) (Result, error) {
 		return out, nil
 	}
 	inst, err := s.lib.AddInstance(ctx, in.LibraryID, library.InstanceInput{EditionID: ed.ID, PlaceID: in.PlaceID}, in.IdempotencyKey)
+	if err != nil {
+		return out, err
+	}
+	out.Status, out.Instance, out.Edition = Added, &inst, &ed
+	return out, nil
+}
+
+// TitleInput adds a book known only by its title and author, as read on a spine.
+type TitleInput struct {
+	LibraryID      uuid.UUID
+	Title          string
+	Authors        []string
+	AllowDuplicate bool
+	PlaceID        *uuid.UUID
+	// IdempotencyKey makes replays return the first result. Required, 8 to 128 characters.
+	IdempotencyKey string
+}
+
+// blank tells whether nothing of a name would remain once cleaned: spaces and invisible characters.
+func blank(name string) bool {
+	return strings.TrimFunc(name, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }) == ""
+}
+
+// AddByTitle adds a copy marked "to check". Nothing is looked up: a title does not say which
+// edition is on the shelf.
+func (s *Service) AddByTitle(ctx context.Context, in TitleInput) (Result, error) {
+	var out Result
+	// Authorize first. The request is validated before the shared catalogue is written to.
+	if _, err := s.lib.RequirePerm(ctx, nil, in.LibraryID, authz.PermWrite); err != nil {
+		return out, err
+	}
+	p, err := authz.From(ctx)
+	if err != nil {
+		return out, err
+	}
+	if len(in.IdempotencyKey) < 8 || len(in.IdempotencyKey) > 128 {
+		return out, library.ErrInvalid
+	}
+	// Without an author, any book of the same title would pass for this one.
+	if blank(in.Title) || !slices.ContainsFunc(in.Authors, func(a string) bool { return !blank(a) }) {
+		return out, catalog.ErrInvalidEdition
+	}
+	asked, err := json.Marshal([]any{in.Title, in.Authors})
+	if err != nil {
+		return out, err
+	}
+	sum := sha256.Sum256(asked)
+	request := hex.EncodeToString(sum[:])
+	prev, err := s.lib.ReplayedRequest(ctx, in.LibraryID, request, in.PlaceID, in.IdempotencyKey)
+	if err != nil {
+		return out, err
+	}
+	if prev != nil {
+		ed, err := s.cat.Get(ctx, prev.EditionID)
+		if err != nil {
+			return out, err
+		}
+		out.Status, out.Instance, out.Edition = Added, prev, &ed
+		return out, nil
+	}
+	// After the replay: the place of the first call may be gone by now.
+	if err := s.lib.CheckPlace(ctx, in.LibraryID, in.PlaceID); err != nil {
+		return out, err
+	}
+	ed, _, err := s.cat.Create(ctx, p.UserID, catalog.EditionInput{Title: in.Title, Authors: in.Authors}, "",
+		map[string]catalog.Provenance{"title": {Provider: "manual", FetchedAt: time.Now()}})
+	if err != nil {
+		return out, err
+	}
+	owned, err := s.lib.OwnedWork(ctx, ed.WorkID)
+	if err != nil {
+		return out, err
+	}
+	if len(owned) > 0 && !in.AllowDuplicate {
+		out.Status, out.Owned = AlreadyOwned, owned
+		return out, nil
+	}
+	toCheck := true
+	inst, err := s.lib.AddInstance(ctx, in.LibraryID, library.InstanceInput{EditionID: ed.ID, PlaceID: in.PlaceID,
+		ToCheck: &toCheck, Request: request}, in.IdempotencyKey)
 	if err != nil {
 		return out, err
 	}

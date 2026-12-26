@@ -31,6 +31,7 @@ type bookOut struct {
 	ISBN13     string   `json:"isbn13,omitempty"`
 	PlaceID    string   `json:"place_id,omitempty"`
 	Notes      string   `json:"notes,omitempty"`
+	ToCheck    bool     `json:"to_check,omitempty" jsonschema:"added by title and not yet confirmed by its owner"`
 }
 
 func (d Deps) readTools(s *mcp.Server, wrap func(context.Context) context.Context) {
@@ -82,7 +83,7 @@ func (d Deps) readTools(s *mcp.Server, wrap func(context.Context) context.Contex
 				return r, out, nil
 			}
 			for _, r := range rows {
-				b := bookOut{InstanceID: r.ID.String(), WorkID: r.WorkID.String(), Title: r.Title, Authors: r.Authors, Notes: r.Notes}
+				b := bookOut{InstanceID: r.ID.String(), WorkID: r.WorkID.String(), Title: r.Title, Authors: r.Authors, Notes: r.Notes, ToCheck: r.ToCheck}
 				if r.Isbn13 != nil {
 					b.ISBN13 = *r.Isbn13
 				}
@@ -208,6 +209,16 @@ func (d Deps) readTools(s *mcp.Server, wrap func(context.Context) context.Contex
 		})
 }
 
+// errRequestID: without a real id a retry would add the book again.
+var errRequestID = errors.New("request_id must be 8 to 128 characters")
+
+func requestID(id string) error {
+	if len(id) < 8 || len(id) > 128 {
+		return errRequestID
+	}
+	return nil
+}
+
 func (d Deps) writeTools(s *mcp.Server, wrap func(context.Context) context.Context) {
 	type addIn struct {
 		LibraryID      string `json:"library_id"`
@@ -225,6 +236,10 @@ func (d Deps) writeTools(s *mcp.Server, wrap func(context.Context) context.Conte
 		Annotations: additive(true)},
 		func(c context.Context, _ *mcp.CallToolRequest, in addIn) (*mcp.CallToolResult, addOut, error) {
 			var out addOut
+			if err := requestID(in.RequestID); err != nil {
+				r, _ := textErr(err)
+				return r, out, nil
+			}
 			id, err := parseID(in.LibraryID)
 			if err != nil {
 				r, _ := textErr(err)
@@ -248,6 +263,53 @@ func (d Deps) writeTools(s *mcp.Server, wrap func(context.Context) context.Conte
 			}
 			if res.Edition != nil {
 				out.Title = res.Edition.Title
+			}
+			return nil, out, nil
+		})
+
+	type titleIn struct {
+		LibraryID      string   `json:"library_id"`
+		Title          string   `json:"title"`
+		Authors        []string `json:"authors" jsonschema:"at least one, as written on the book"`
+		PlaceID        string   `json:"place_id,omitempty" jsonschema:"where the book stands"`
+		AllowDuplicate bool     `json:"allow_duplicate,omitempty" jsonschema:"add another copy even if the user already owns this work"`
+		RequestID      string   `json:"request_id" jsonschema:"a unique string (8+ characters) so retrying never adds the book twice"`
+	}
+	type titleOut struct {
+		Status     string `json:"status" jsonschema:"added or already_owned"`
+		InstanceID string `json:"instance_id,omitempty"`
+	}
+	mcp.AddTool(s, &mcp.Tool{Name: "add_book_by_title",
+		Description: "Add a book whose ISBN is unknown, for example one read on a spine in a photo of a shelf. It is marked 'to check' for its owner to confirm. Use add_book when you know the ISBN. Safe to retry with the same request_id.",
+		Annotations: additive(true)},
+		func(c context.Context, _ *mcp.CallToolRequest, in titleIn) (*mcp.CallToolResult, titleOut, error) {
+			var out titleOut
+			if err := requestID(in.RequestID); err != nil {
+				r, _ := textErr(err)
+				return r, out, nil
+			}
+			id, err := parseID(in.LibraryID)
+			if err != nil {
+				r, _ := textErr(err)
+				return r, out, nil
+			}
+			input := scan.TitleInput{LibraryID: id, Title: in.Title, Authors: in.Authors, AllowDuplicate: in.AllowDuplicate, IdempotencyKey: in.RequestID}
+			if in.PlaceID != "" {
+				pid, err := parseID(in.PlaceID)
+				if err != nil {
+					r, _ := textErr(err)
+					return r, out, nil
+				}
+				input.PlaceID = &pid
+			}
+			res, err := d.Scan.AddByTitle(wrap(c), input)
+			if err != nil {
+				r, _ := textErr(err)
+				return r, out, nil
+			}
+			out.Status = res.Status
+			if res.Instance != nil {
+				out.InstanceID = res.Instance.ID.String()
 			}
 			return nil, out, nil
 		})
