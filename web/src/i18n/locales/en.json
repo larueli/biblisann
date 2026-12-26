@@ -110,7 +110,8 @@
     "more": "More",
     "home": "Home",
     "reading": "Reading",
-    "labels": "Labels"
+    "labels": "Labels",
+    "discover": "Discover"
   },
   "lists": {
     "wishlist": "Wishlist",
@@ -582,5 +583,32 @@
       "purple": "Purple",
       "pink": "Pink"
     }
+  },
+  "discover": {
+    "title": "Discover",
+    "intro": "Books to read next, or to get: gaps in your series, other books by authors you grade highly.",
+    "search": "Search",
+    "searching": "Searching… this can take a minute.",
+    "updated": "Searched on {{date}}",
+    "never": "Nothing searched yet.",
+    "empty": "Nothing found. Grade the books you liked, then search again.",
+    "consentTitle": "Language model",
+    "consent": "Also ask the language model at {{host}}. It receives the titles, authors, series, your grades and reading status of the books in your libraries, including those shared with you. It never receives names, email addresses, notes, loans or places.",
+    "allow": "Allow",
+    "allowed": "You allowed {{host}}. It receives titles, authors, series, grades and reading status.",
+    "withdraw": "Stop sending",
+    "read": "From your shelves",
+    "get": "To get",
+    "volume": "{{series}}, volume {{volume}}",
+    "from": {
+      "series": "A later volume is on your shelf",
+      "author": "By {{name}}, whom you liked",
+      "model": "Suggested by the language model: {{why}}"
+    },
+    "wishlist": "Add to wishlist",
+    "added": "On your wishlist",
+    "shop": "Find in a shop",
+    "catalogue_failed": "The book catalogue could not be asked; some suggestions may be missing.",
+    "model_failed": "The language model did not answer; its suggestions are missing."
   }
 }

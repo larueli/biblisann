@@ -90,3 +90,68 @@ func clean(s string) string {
 	}, s)
 	return strings.Join(strings.Fields(s), " ")
 }
+
+// Found is a book a search knows: proof that it exists, and an ISBN to get it by.
+type Found struct {
+	Title   string
+	Authors []string
+	ISBN13  string // empty when the catalogue has none
+	Year    int
+}
+
+// Search finds books by title and author; either may be empty, not both.
+func (o OpenLibrary) Search(ctx context.Context, title, author string, limit int) ([]Found, error) {
+	base := o.BaseURL
+	if base == "" {
+		base = "https://openlibrary.org"
+	}
+	q := url.Values{"limit": {strconv.Itoa(limit)}, "fields": {"title,author_name,isbn,first_publish_year"}}
+	if title != "" {
+		q.Set("title", title)
+	}
+	if author != "" {
+		q.Set("author", author)
+	}
+	resp, err := o.Fetcher.Get(ctx, base+"/search.json?"+q.Encode())
+	if err != nil {
+		return nil, fmt.Errorf("%w: openlibrary: %w", ErrUpstream, err)
+	}
+	if resp.Status != 200 {
+		_ = resp.Body.Close()
+		return nil, fmt.Errorf("%w: openlibrary: status %d", ErrUpstream, resp.Status)
+	}
+	body, err := readBody(resp)
+	if err != nil {
+		return nil, fmt.Errorf("%w: openlibrary: %w", ErrUpstream, err)
+	}
+	var data struct {
+		Docs []struct {
+			Title   string   `json:"title"`
+			Authors []string `json:"author_name"`
+			ISBN    []string `json:"isbn"`
+			Year    int      `json:"first_publish_year"`
+		} `json:"docs"`
+	}
+	if err := json.Unmarshal(body, &data); err != nil {
+		return nil, fmt.Errorf("%w: openlibrary: bad JSON", ErrUpstream)
+	}
+	out := make([]Found, 0, len(data.Docs))
+	for _, d := range data.Docs {
+		f := Found{Title: clean(d.Title), Year: d.Year}
+		for _, a := range d.Authors {
+			if a = clean(a); a != "" {
+				f.Authors = append(f.Authors, a)
+			}
+		}
+		for _, i := range d.ISBN {
+			if len(i) == 13 && (strings.HasPrefix(i, "978") || strings.HasPrefix(i, "979")) {
+				f.ISBN13 = i
+				break
+			}
+		}
+		if f.Title != "" && len(f.Title) <= 500 && len(f.Authors) > 0 {
+			out = append(out, f)
+		}
+	}
+	return out, nil
+}

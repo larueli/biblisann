@@ -45,6 +45,8 @@ func TestDependentSettingErrorsUseFullNames(t *testing.T) {
 		names []string
 	}{
 		{map[string]string{"BIBLISANN_OIDC_ISSUER": "https://example.org"}, []string{"OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_CLIENT_SECRET_FILE"}},
+		{map[string]string{"BIBLISANN_LLM_PROVIDER": "anthropic"}, []string{"LLM_PROVIDER", "LLM_MODEL", "LLM_API_KEY", "LLM_API_KEY_FILE"}},
+		{map[string]string{"BIBLISANN_SHOP_URL": "https://{query}.example.org/"}, []string{"SHOP_URL"}},
 		{map[string]string{"BIBLISANN_STORAGE_BACKEND": "s3"}, []string{"STORAGE_BACKEND", "S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY", "S3_SECRET_KEY_FILE"}},
 	}
 	for _, tc := range tests {
@@ -224,5 +226,13 @@ func TestDefaultsOfLaterSettings(t *testing.T) {
 		if _, err := Load(env(map[string]string{"BIBLISANN_SOURCE_URL": bad}), Options{}); err == nil {
 			t.Errorf("SOURCE_URL %q accepted", bad)
 		}
+	}
+}
+
+func TestLanguageModel(t *testing.T) {
+	c, err := Load(env(map[string]string{"BIBLISANN_LLM_PROVIDER": "openai", "BIBLISANN_LLM_MODEL": "a-model",
+		"BIBLISANN_SHOP_URL": "https://shop.example.org/?q={query}"}), Options{})
+	if err != nil || c.LLMURL != "https://api.openai.com/v1" || c.ShopURL != "https://shop.example.org/?q={query}" {
+		t.Fatalf("%v %q %q", err, c.LLMURL, c.ShopURL)
 	}
 }

@@ -90,10 +90,14 @@ func (s *Server) registerLists(a huma.API) {
 				Authors   []string   `json:"authors,omitempty" maxItems:"50"`
 				ISBN13    string     `json:"isbn13,omitempty" maxLength:"13"`
 				Note      string     `json:"note,omitempty" maxLength:"2000"`
+				// Kept when the book is not an edition, such as a missing volume.
+				SeriesName     string   `json:"series_name,omitempty" maxLength:"500"`
+				SeriesPosition *float64 `json:"series_position,omitempty" minimum:"0" maximum:"100000"`
 			}
 		}) (*struct{ Body listItemBody }, error) {
 			it, err := s.Lists.AddItem(ctx, in.ID, lists.ItemInput{EditionID: in.Body.EditionID, Title: in.Body.Title,
-				Authors: in.Body.Authors, ISBN13: in.Body.ISBN13, Note: in.Body.Note})
+				Authors: in.Body.Authors, ISBN13: in.Body.ISBN13, Note: in.Body.Note,
+				SeriesName: in.Body.SeriesName, SeriesPosition: in.Body.SeriesPosition})
 			if err != nil {
 				return nil, mapError(s.Log, err)
 			}

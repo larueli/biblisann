@@ -65,6 +65,15 @@ type Cover struct {
 	CreatedAt time.Time
 }
 
+type Discovery struct {
+	UserID    uuid.UUID
+	LlmHost   string
+	AskedOn   time.Time
+	Asked     int32
+	Result    []byte
+	UpdatedAt time.Time
+}
+
 type Edition struct {
 	ID             uuid.UUID
 	WorkID         uuid.UUID

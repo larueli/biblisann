@@ -10,6 +10,16 @@
 
 **Home** suggests unread books of your libraries and says why: the next volume of a series you are reading, a book you marked to read, another book by an author you graded 8 or more, one on a list, one sharing a label with books you liked, or one that has waited over a year. Nothing leaves your server for this.
 
+## Discover
+
+**Discover** (under **More** on a phone) finds books to read or to get when you press **Search**, at most 10 times a day. The results stay until you search again.
+
+- **Missing volumes** of the series in your libraries.
+- **Other books by authors** you graded 8 or more, found in Open Library (the author's name is sent to it). Disabling the `openlibrary` provider turns this off.
+- **A language model**, if the person running your server configured one. It is asked only after you press **Allow**: it then receives the titles, authors, series, your grades and reading status of the books in your libraries, and no names of people, email addresses, notes, loans or places. It may pick unread books from your shelves or name others; a book you do not have is shown only if Open Library knows it. **Stop sending** withdraws your agreement, which also lapses if the model moves to another address.
+
+**Add to wishlist** keeps a proposal; a shop link appears if your server has one configured.
+
 ## Reading, grades, lists
 
 ![A book page with reading status, grade and comment](../assets/screenshots/book.png)

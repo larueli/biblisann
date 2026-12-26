@@ -67,7 +67,7 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 
 ## In progress (2026-12-26)
 
-The owner asked for: library filters and sorting (`feat/library-filters`), cleanups (overall import time limit, Dependabot alerts), shelf photo import, a bookcase view, MCP with OAuth 2.1 (PR #49), and recommendations by rules and by a language model, including books not owned. Design defaults for the last three await the owner's word; simplify code along the way.
+ADR 0036. Rules (`internal/recommend`) are PR #53. Books to read or get (`internal/discover`, `internal/llm`, the Discover screen, migration 00029) are on `feat/discover`, stacked on it. Left, in order: add a book by title and author with a "to check" flag (API and MCP); shelf photo import with a vision model (`BIBLISANN_LLM_VISION_MODEL`) and a review screen; bookcase view (`web/src/features/shelves/Bookcase.tsx` draws one place). The model adapters were tested against fakes only, never a live model. The Helm chart takes the `LLM_*` and `SHOP_URL` settings through `extraEnv`; `deploy/compose/.env.example` was not updated (agents may not read it).
 
 ## Commands that matter right now
 

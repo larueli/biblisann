@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import {
+  DiscoverIcon,
   HomeIcon,
   LabelsIcon,
   LibraryIcon,
@@ -86,6 +87,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <ReadingIcon />
             {t("nav.reading")}
           </Link>
+          <Link to="/discover" className={side}>
+            <DiscoverIcon />
+            {t("nav.discover")}
+          </Link>
           <Link to="/lists" className={side}>
             <ListsIcon />
             {t("nav.lists")}
@@ -152,6 +157,10 @@ export function MorePage() {
       <Link to="/loans" className={card}>
         <LoansIcon />
         {t("nav.loans")}
+      </Link>
+      <Link to="/discover" className={card}>
+        <DiscoverIcon />
+        {t("nav.discover")}
       </Link>
       <Link to="/lists" className={card}>
         <ListsIcon />

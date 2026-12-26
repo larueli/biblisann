@@ -21,7 +21,7 @@ Three sources, all shown apart from owned books, with "Add to wishlist" and a sh
 2. Other works by authors they grade highly, from the metadata providers already used.
 3. Titles proposed by the language model.
 
-A proposal is shown only after a metadata provider confirms a book with that title and author exists and gives its ISBN. Unconfirmed titles are dropped. The server never buys anything or reads prices; the shop link is an operator-set URL template containing `{isbn}` or `{query}`, off when unset.
+A proposal is shown only after a metadata provider confirms a book with that title and author exists and gives its ISBN. Unconfirmed titles are dropped. Missing volumes (source 1) need no confirmation and have no ISBN: a later volume on the shelf proves they exist, and catalogues do not reliably find a volume by its number. The server never buys anything or reads prices; the shop link is an operator-set URL template containing `{isbn}` or `{query}`, off when unset.
 
 ### Language model, off by default
 

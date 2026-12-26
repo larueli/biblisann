@@ -75,6 +75,10 @@ Default: BnF and Open Library. Also available by name: `google`, `loc`, `k10plus
 Outbound HTTPS requests cannot redirect to HTTP. Requests carrying credentials or a body cannot
 redirect to a different origin; configure the final service URL when an integration needs one.
 
+## Language models
+
+A language model is optional and off unless the operator sets `BIBLISANN_LLM_PROVIDER` ([ADR 0036](https://github.com/larueli/biblisann/blob/main/docs/adr/0036-recommendations-and-photo-import.md)). Nothing is sent for a user who has not agreed on the **Discover** screen, which names the host and lists what is sent. The model gets no tools and cannot change anything: its answer is read as data, and book titles typed by others could try to steer what it suggests. The configured address, and only it, may be private; redirects from it are not followed. "Your libraries" includes those shared with you. Independently of the model, **Search** sends the names of authors you graded highly, and any title and author the model proposed, to Open Library. Restoring a backup also restores the agreements as they were then.
+
 ## Single sign-on and two-factor
 
 When you sign in through OIDC, your identity provider is the authentication factor: Biblisann does not ask for its own authenticator code. Enforce multi-factor authentication at the provider.

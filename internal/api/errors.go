@@ -11,6 +11,7 @@ import (
 	"github.com/larueli/biblisann/internal/auth"
 	"github.com/larueli/biblisann/internal/authz"
 	"github.com/larueli/biblisann/internal/catalog"
+	"github.com/larueli/biblisann/internal/discover"
 	"github.com/larueli/biblisann/internal/importer"
 	"github.com/larueli/biblisann/internal/labels"
 	"github.com/larueli/biblisann/internal/library"
@@ -37,8 +38,11 @@ func mapError(log *slog.Logger, err error) error {
 	case errors.Is(err, authz.ErrForbidden):
 		return huma.Error403Forbidden("forbidden")
 	case errors.Is(err, library.ErrConflict), errors.Is(err, library.ErrLastAdmin), errors.Is(err, loans.ErrAlreadyLent),
-		errors.Is(err, loans.ErrAlreadyReturn), errors.Is(err, catalog.ErrNameTaken), errors.Is(err, labels.ErrConflict), errors.Is(err, catalog.ErrBusy):
+		errors.Is(err, loans.ErrAlreadyReturn), errors.Is(err, catalog.ErrNameTaken), errors.Is(err, labels.ErrConflict), errors.Is(err, catalog.ErrBusy),
+		errors.Is(err, discover.ErrBusy), errors.Is(err, discover.ErrHostChanged):
 		return huma.Error409Conflict(err.Error())
+	case errors.Is(err, discover.ErrTooMany):
+		return huma.Error429TooManyRequests(err.Error())
 	case errors.Is(err, notify.ErrTooMany):
 		return huma.Error422UnprocessableEntity(err.Error())
 	case errors.Is(err, tokens.ErrNotFound):

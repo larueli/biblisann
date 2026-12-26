@@ -648,6 +648,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Books to read or get, from the last search */
+        get: operations["get-discoveries"];
+        put?: never;
+        /** Search again (limited per day; may take a minute) */
+        post: operations["search-discoveries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/discover/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Agree, or stop agreeing, to send your reading to the language model */
+        put: operations["set-discovery-consent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/editions": {
         parameters: {
             query?: never;
@@ -2150,6 +2185,9 @@ export interface components {
             edition_id?: string;
             isbn13?: string;
             note?: string;
+            series_name?: string;
+            /** Format: double */
+            series_position?: number;
             title?: string;
         };
         "Add-missing-volumesRequest": {
@@ -2356,6 +2394,20 @@ export interface components {
         };
         "Disable-totpRequest": {
             password: string;
+        };
+        DiscoveryBody: {
+            /** @description Books you do not have. */
+            get: components["schemas"]["ProposalBody"][];
+            /** @description You agreed to send your reading to model_host. */
+            model_allowed: boolean;
+            /** @description Where the configured language model is; absent without one. */
+            model_host?: string;
+            /** @description Unread books of yours the model suggests. */
+            read: components["schemas"]["PickBody"][];
+            /** Format: date-time */
+            updated_at?: string;
+            /** @description catalogue_failed or model_failed. */
+            warnings: string[];
         };
         DraftBody: {
             authors: string[];
@@ -2905,6 +2957,16 @@ export interface components {
             /** @description Job identifier. */
             kind: string;
         };
+        PickBody: {
+            authors: string[];
+            cover_id?: string;
+            instance_id: string;
+            library_id: string;
+            title: string;
+            /** @description The language model's words: show as plain text. */
+            why: string;
+            work_id: string;
+        };
         PlaceBody: {
             id: string;
             kind: string;
@@ -2925,6 +2987,24 @@ export interface components {
             id: string;
             name: string;
             permissions: string[];
+        };
+        ProposalBody: {
+            authors: string[];
+            isbn13?: string;
+            shop_url?: string;
+            /** @enum {string} */
+            source: "series" | "author" | "model";
+            /** @description The series name when source is series. */
+            title: string;
+            /**
+             * Format: int64
+             * @description The missing volume, when source is series.
+             */
+            volume?: number;
+            /** @description The liked author, or the language model's words. */
+            why?: string;
+            /** Format: int64 */
+            year?: number;
         };
         Provenance: {
             /** Format: date-time */
@@ -3093,6 +3173,11 @@ export interface components {
             /** Format: date-time */
             last_seen: string;
             user_agent?: string;
+        };
+        "Set-discovery-consentRequest": {
+            /** @description The model_host you were shown; required to agree. */
+            host?: string;
+            model: boolean;
         };
         "Set-edition-syncRequest": {
             excluded: boolean;
@@ -5409,6 +5494,133 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-discoveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "search-discoveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-discovery-consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Set-discovery-consentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryBody"];
+                };
             };
             /** @description Unauthorized */
             401: {
