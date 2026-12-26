@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemMessage } from "../../api/client";
+import type { paths } from "../../api/schema";
 
 export function useLibraries() {
   return useQuery({
@@ -24,21 +25,20 @@ export function useCreateLibrary() {
   });
 }
 
-/** A library page by page: searches return their best matches in one go. */
-export function useInstances(libraryId: string, q: string, labelId = "") {
+export type InstanceFilters = NonNullable<
+  paths["/v1/libraries/{id}/instances"]["get"]["parameters"]["query"]
+>;
+
+/** A library page by page, narrowed and ordered. */
+export function useInstances(libraryId: string, filters: InstanceFilters) {
   return useInfiniteQuery({
-    queryKey: ["instances", libraryId, q, labelId],
+    queryKey: ["instances", libraryId, filters],
     initialPageParam: "",
     queryFn: async ({ pageParam }) => {
       const { data } = await api.GET("/v1/libraries/{id}/instances", {
         params: {
           path: { id: libraryId },
-          query: {
-            ...(q ? { q } : {}),
-            ...(labelId ? { label_id: labelId } : {}),
-            ...(pageParam ? { cursor: pageParam } : {}),
-            limit: 100,
-          },
+          query: { ...filters, ...(pageParam ? { cursor: pageParam } : {}), limit: 100 },
         },
       });
       if (!data) throw new Error("instances request failed");

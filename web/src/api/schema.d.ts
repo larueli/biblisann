@@ -7327,6 +7327,12 @@ export interface operations {
                 unplaced?: boolean;
                 /** @description Only the books carrying this label, on the book, its series or one of its authors. */
                 label_id?: string;
+                /** @description Only the books of this author. */
+                author_id?: string;
+                /** @description Only the books with this reading status of yours; none: no status yet. */
+                status?: "to_read" | "reading" | "read" | "abandoned" | "none";
+                /** @description Order. By default: best match for a search, shelf order in a place, newest first otherwise. */
+                sort?: "added" | "title" | "author" | "series";
             };
             header?: never;
             path: {

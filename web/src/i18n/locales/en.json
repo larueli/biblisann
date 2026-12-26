@@ -60,7 +60,22 @@
     "showList": "List",
     "showCovers": "Covers",
     "more": "Show more books",
-    "noneLabelled": "No book carries this label."
+    "noneLabelled": "No book carries this label.",
+    "byStatus": "Filter by reading status",
+    "anyStatus": "Any status",
+    "noStatus": "No status yet",
+    "byPlace": "Filter by place",
+    "anyPlace": "Any place",
+    "sort": "Sort by",
+    "sortDefault": "Usual order",
+    "sorts": {
+      "title": "By title",
+      "author": "By author",
+      "series": "By series",
+      "added": "Newest first"
+    },
+    "byAuthor": "Books by {{name}}",
+    "allBooks": "Show all books"
   },
   "scan": {
     "title": "Scan books",

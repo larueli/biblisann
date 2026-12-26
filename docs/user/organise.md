@@ -22,6 +22,10 @@ On a phone, **Shelves**, lists, loans and settings are under **More**.
 
 Every account has a **wishlist**; **Lists** can hold books you do not own. Items you already own (any edition) are flagged. Under **Missing volumes**, one click adds every missing volume of a series to your wishlist.
 
+## Finding books
+
+The **Library** page searches by title, author, publisher or ISBN, and narrows the books by your reading status (including "no status yet"), by place and by label. Filters combine. **Sort by** orders them by title, author, series or arrival; "by author" uses the name as written, so usually the first name. On a book page, an author's name lists their books in the library.
+
 ## Authors and series
 
 Two spellings that differ only in capitals, accents, punctuation or spacing are one author or series, as are "Doe, Jane" and "Jane Doe". Books are shown under the spelling already known.
@@ -58,7 +62,7 @@ A label is a name and a colour you put on a book, author, series, place or list.
 ![The labels screen](../assets/screenshots/labels.png)
 
 - On a **book page**, **Edit** under *Labels* puts labels on the book, its authors and its series, and creates new ones. On **Shelves** and **Lists** the same control labels a place or a list.
-- The **Library** page filters by label. The result includes the books whose author or series carries it; labels on places and lists do not spread to books.
+- The **Library** page filters by label (see *Finding books*). The result includes the books whose author or series carries it; labels on places and lists do not spread to books.
 - The **Labels** page renames, recolours and deletes them. The same actions exist in the API (`/v1/labels`).
 
 - A **shared** label belongs to a library: everyone with access sees it. Creating, renaming and deleting one needs write access to the library; putting it on a place needs the permission to manage places, and on a list the permission to manage lists. It only goes on what the library holds.

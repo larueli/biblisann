@@ -1,13 +1,14 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { field, muted, primary, secondary } from "../../app/ui";
 import { EmptyState } from "../../components/EmptyState";
 import { LibraryIcon } from "../../components/icons";
-import { maySee, useLabels } from "../labels/queries";
+import { useLabels } from "../labels/queries";
 import { Cover } from "./Cover";
 import { CreateLibrary } from "./CreateLibrary";
 import { chooseLibrary, useCurrentLibrary } from "./currentLibrary";
+import { everything, LibraryFilters, toQuery } from "./LibraryFilters";
 import { canRefresh, RefreshLibraryButton } from "./RefreshButtons";
 import { useInstances, useLibraries } from "./useLibraries";
 
@@ -21,11 +22,19 @@ function Shelf({ libraryId }: { libraryId: string }) {
   const [layout, setLayout] = useState<Layout>(() =>
     localStorage.getItem(layoutKey) === "list" ? "list" : "grid",
   );
-  const labels = useLabels().data?.filter((l) => maySee(l, libraryId)) ?? [];
-  const [chosen, setChosen] = useState("");
+  const [chosen, setChosen] = useState(everything);
+  const { author, by } = useSearch({ strict: false }) as { author?: string; by?: string };
   // A label deleted meanwhile no longer filters.
-  const labelId = labels.some((l) => l.id === chosen) ? chosen : "";
-  const instances = useInstances(libraryId, q, labelId);
+  const labels = useLabels().data;
+  const choice = {
+    ...chosen,
+    label: labels?.some((l) => l.id === chosen.label) ? chosen.label : "",
+  };
+  const narrowed = Boolean(q || choice.status || choice.place || author);
+  const instances = useInstances(libraryId, {
+    ...toQuery(choice, q),
+    ...(author ? { author_id: author } : {}),
+  });
   const books = instances.data?.pages.flatMap((page) => page.items ?? []);
   const grid = layout === "grid";
   return (
@@ -51,23 +60,17 @@ function Shelf({ libraryId }: { libraryId: string }) {
           {t(grid ? "library.showList" : "library.showCovers")}
         </button>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        {labels.length > 0 && (
-          <select
-            className={`${field} min-w-0 flex-1`}
-            aria-label={t("labels.filter")}
-            value={labelId}
-            onChange={(e) => setChosen(e.target.value)}
-          >
-            <option value="">{t("labels.all")}</option>
-            {labels.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
+      <LibraryFilters libraryId={libraryId} choice={choice} onChange={setChosen} />
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        {author && (
+          <span className="flex items-center gap-2">
+            {t("library.byAuthor", { name: by ?? "" })}
+            <Link to="/library" search={{}} className="text-accent underline">
+              {t("library.allBooks")}
+            </Link>
+          </span>
         )}
-        <Link to="/labels" className="text-sm text-accent underline">
+        <Link to="/labels" className="text-accent underline">
           {t("labels.manage")}
         </Link>
       </div>
@@ -75,9 +78,15 @@ function Shelf({ libraryId }: { libraryId: string }) {
       {books?.length === 0 && (
         <EmptyState
           icon={<LibraryIcon />}
-          message={t(q ? "library.noResults" : labelId ? "library.noneLabelled" : "library.empty")}
+          message={t(
+            narrowed
+              ? "library.noResults"
+              : choice.label
+                ? "library.noneLabelled"
+                : "library.empty",
+          )}
         >
-          {!q && !labelId && (
+          {!narrowed && !choice.label && (
             <Link to="/scan/$libraryId" params={{ libraryId }} className={primary}>
               {t("library.addFirst")}
             </Link>

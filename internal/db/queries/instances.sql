@@ -15,37 +15,41 @@ UPDATE instances SET deleted_at = now(), updated_at = now() WHERE id = $1 AND de
 -- name: RestoreInstance :execrows
 UPDATE instances SET deleted_at = NULL, updated_at = now() WHERE id = $1 AND deleted_at IS NOT NULL;
 
--- name: ListInstances :many
+-- name: FindInstances :many
+-- The copies of one library, filtered and sorted. Every filter is optional. The default order
+-- pages by (created_at, id); the other orders page by offset.
 SELECT i.id, i.library_id, i.edition_id, i.place_id, i.kind, i.condition, i.notes, i.acquired_on,
        i.created_at, i.updated_at,
-       e.title, e.authors, e.isbn13, e.work_id, e.cover_id
+       e.title, e.authors, e.isbn13, e.work_id, e.cover_id, e.pages
 FROM instances i JOIN editions e ON e.id = i.edition_id
-WHERE i.library_id = $1 AND i.deleted_at IS NULL
-  AND (i.created_at, i.id) < ($2::timestamptz, $3::uuid)
+WHERE i.library_id = sqlc.arg('library_id') AND i.deleted_at IS NULL
+  AND (i.created_at, i.id) < (sqlc.arg('before')::timestamptz, sqlc.arg('before_id')::uuid)
+  AND (sqlc.arg('text')::text = ''
+       OR to_tsvector('simple', e.search_text) @@ websearch_to_tsquery('simple', lower(immutable_unaccent(sqlc.arg('text')::text)))
+       OR e.search_text ILIKE '%' || lower(immutable_unaccent(sqlc.arg('text')::text)) || '%'
+       OR word_similarity(lower(immutable_unaccent(sqlc.arg('text')::text)), e.search_text) >= 0.4)
+  AND (sqlc.narg('place_id')::uuid IS NULL OR i.place_id = sqlc.narg('place_id')::uuid)
+  AND (NOT sqlc.arg('unplaced')::boolean OR i.place_id IS NULL)
   -- A label covers the book's work, and also the books of an author or series that carries it.
   AND (sqlc.narg('label_id')::uuid IS NULL OR EXISTS (SELECT 1 FROM label_links k
        WHERE k.label_id = sqlc.narg('label_id')::uuid
          AND (k.work_id = e.work_id OR k.series_id = e.series_id
               OR k.author_id IN (SELECT ea.author_id FROM edition_authors ea WHERE ea.edition_id = e.id))))
-ORDER BY i.created_at DESC, i.id DESC
-LIMIT $4;
-
--- name: SearchInstances :many
-SELECT i.id, i.library_id, i.edition_id, i.place_id, i.kind, i.condition, i.notes, i.acquired_on,
-       i.created_at, i.updated_at,
-       e.title, e.authors, e.isbn13, e.work_id, e.cover_id
-FROM instances i JOIN editions e ON e.id = i.edition_id
-WHERE i.library_id = $1 AND i.deleted_at IS NULL
-  AND (to_tsvector('simple', e.search_text) @@ websearch_to_tsquery('simple', lower(immutable_unaccent($2::text)))
-       OR e.search_text ILIKE '%' || lower(immutable_unaccent($2::text)) || '%'
-       OR word_similarity(lower(immutable_unaccent($2::text)), e.search_text) >= 0.4)
-  -- A label covers the book's work, and also the books of an author or series that carries it.
-  AND (sqlc.narg('label_id')::uuid IS NULL OR EXISTS (SELECT 1 FROM label_links k
-       WHERE k.label_id = sqlc.narg('label_id')::uuid
-         AND (k.work_id = e.work_id OR k.series_id = e.series_id
-              OR k.author_id IN (SELECT ea.author_id FROM edition_authors ea WHERE ea.edition_id = e.id))))
-ORDER BY similarity(e.search_text, lower(immutable_unaccent($2::text))) DESC, e.title
-LIMIT $3;
+  AND (sqlc.narg('author_id')::uuid IS NULL OR EXISTS (SELECT 1 FROM edition_authors ea
+       WHERE ea.edition_id = e.id AND ea.author_id = sqlc.narg('author_id')::uuid))
+  -- The reading status is the caller's own; 'none' means they never set one.
+  AND (sqlc.arg('status')::text = ''
+       OR coalesce((SELECT r.status FROM reading_states r
+                    WHERE r.user_id = sqlc.arg('user_id') AND r.work_id = e.work_id), 'none') = sqlc.arg('status')::text)
+ORDER BY
+  CASE WHEN sqlc.arg('sort')::text = 'relevance'
+       THEN similarity(e.search_text, lower(immutable_unaccent(sqlc.arg('text')::text))) END DESC,
+  CASE sqlc.arg('sort')::text WHEN 'author' THEN lower(immutable_unaccent(coalesce(e.authors[1], '')))
+                              WHEN 'series' THEN e.series_name END,
+  CASE WHEN sqlc.arg('sort')::text = 'series' THEN e.series_position END NULLS LAST,
+  CASE WHEN sqlc.arg('sort')::text <> 'added' THEN lower(immutable_unaccent(e.title)) END,
+  i.created_at DESC, i.id DESC
+LIMIT sqlc.arg('max_rows') OFFSET sqlc.arg('skip');
 
 -- name: OwnedByWorkOrISBN :many
 -- "Do I own this?" across every library the user can read: same ISBN, or another edition of the work.
@@ -90,21 +94,6 @@ SELECT count(*) FROM instances WHERE library_id = $1 AND edition_id = $2 AND del
 -- name: ExportInstances :many
 SELECT i.id, i.edition_id, i.place_id, i.kind, i.condition, i.notes, i.acquired_on
 FROM instances i WHERE i.library_id = $1 AND i.deleted_at IS NULL ORDER BY i.created_at, i.id;
-
--- name: ListInstancesInPlace :many
--- Copies of a library placed exactly in one place (place_id) or placed nowhere (place_id NULL).
-SELECT i.id, i.library_id, i.edition_id, i.place_id, i.kind, i.condition, i.notes, i.acquired_on,
-       i.created_at, i.updated_at,
-       e.title, e.authors, e.isbn13, e.work_id, e.cover_id, e.pages
-FROM instances i JOIN editions e ON e.id = i.edition_id
-WHERE i.library_id = $1 AND i.deleted_at IS NULL AND i.place_id IS NOT DISTINCT FROM sqlc.narg('place_id')::uuid
-  -- A label covers the book's work, and also the books of an author or series that carries it.
-  AND (sqlc.narg('label_id')::uuid IS NULL OR EXISTS (SELECT 1 FROM label_links k
-       WHERE k.label_id = sqlc.narg('label_id')::uuid
-         AND (k.work_id = e.work_id OR k.series_id = e.series_id
-              OR k.author_id IN (SELECT ea.author_id FROM edition_authors ea WHERE ea.edition_id = e.id))))
-ORDER BY e.series_name, e.series_position NULLS LAST, e.title
-LIMIT $2;
 
 -- name: CopiesOfWorks :many
 -- One copy of each work among the given libraries, which the caller must already be allowed to read.

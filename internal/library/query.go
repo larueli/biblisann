@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,8 +21,9 @@ const (
 )
 
 type cursor struct {
-	T  time.Time `json:"t"`
-	ID uuid.UUID `json:"i"`
+	T      time.Time `json:"t"`
+	ID     uuid.UUID `json:"i"`
+	Offset int       `json:"o,omitempty"`
 }
 
 func encodeCursor(c cursor) string {
@@ -37,7 +37,7 @@ func decodeCursor(s string) (cursor, error) {
 	}
 	b, err := base64.RawURLEncoding.DecodeString(s)
 	var c cursor
-	if err != nil || json.Unmarshal(b, &c) != nil {
+	if err != nil || json.Unmarshal(b, &c) != nil || c.Offset < 0 || c.Offset > maxOffset {
 		return c, ErrInvalid
 	}
 	return c, nil
@@ -51,56 +51,6 @@ func clampLimit(n int) int {
 		return MaxPageSize
 	}
 	return n
-}
-
-// InstancePage is one page of a library listing.
-type InstancePage struct {
-	Items      []dbsqlc.ListInstancesRow
-	NextCursor string
-}
-
-// ListInstances lists copies, newest first, with cursor pagination.
-func (s *Service) ListInstances(ctx context.Context, libraryID uuid.UUID, cur string, limit int, filters ...Filter) (InstancePage, error) {
-	if _, err := s.Require(ctx, nil, libraryID, authz.RoleRead); err != nil {
-		return InstancePage{}, err
-	}
-	c, err := decodeCursor(cur)
-	if err != nil {
-		return InstancePage{}, err
-	}
-	limit = clampLimit(limit)
-	f, err := s.filter(ctx, libraryID, filters)
-	if err != nil {
-		return InstancePage{}, err
-	}
-	rows, err := s.q.ListInstances(ctx, dbsqlc.ListInstancesParams{LibraryID: libraryID, Column2: c.T, Column3: c.ID, LabelID: f.label, Limit: int32(limit + 1)})
-	if err != nil {
-		return InstancePage{}, fmt.Errorf("library: list: %w", err)
-	}
-	page := InstancePage{Items: rows}
-	if len(rows) > limit {
-		page.Items = rows[:limit]
-		last := rows[limit-1]
-		page.NextCursor = encodeCursor(cursor{T: last.CreatedAt, ID: last.ID})
-	}
-	return page, nil
-}
-
-// SearchInstances searches the copies of one library by title, author, publisher or ISBN. The
-// text is accent- and case-insensitive; typos are tolerated through trigram matching.
-func (s *Service) SearchInstances(ctx context.Context, libraryID uuid.UUID, query string, limit int, filters ...Filter) ([]dbsqlc.SearchInstancesRow, error) {
-	if _, err := s.Require(ctx, nil, libraryID, authz.RoleRead); err != nil {
-		return nil, err
-	}
-	query = strings.TrimSpace(query)
-	if query == "" || len(query) > 200 {
-		return nil, ErrInvalid
-	}
-	f, err := s.filter(ctx, libraryID, filters)
-	if err != nil {
-		return nil, err
-	}
-	return s.q.SearchInstances(ctx, dbsqlc.SearchInstancesParams{LibraryID: libraryID, Column2: query, LabelID: f.label, Limit: int32(clampLimit(limit))})
 }
 
 // OwnedMatch is one copy answering "do I own this?".
@@ -286,25 +236,6 @@ func (s *Service) Inventory(ctx context.Context, placeID uuid.UUID, scanned []st
 		}
 	}
 	return res, nil
-}
-
-// ListInstancesInPlace returns the copies standing exactly in a place (placeID nil: copies with no
-// place), in shelf order: by series and volume, then title.
-func (s *Service) ListInstancesInPlace(ctx context.Context, libraryID uuid.UUID, placeID *uuid.UUID, limit int, filters ...Filter) ([]dbsqlc.ListInstancesInPlaceRow, error) {
-	if _, err := s.Require(ctx, nil, libraryID, authz.RoleRead); err != nil {
-		return nil, err
-	}
-	if placeID != nil {
-		pl, err := s.q.GetPlace(ctx, *placeID)
-		if err != nil || pl.LibraryID != libraryID {
-			return nil, ErrNotFound
-		}
-	}
-	f, err := s.filter(ctx, libraryID, filters)
-	if err != nil {
-		return nil, err
-	}
-	return s.q.ListInstancesInPlace(ctx, dbsqlc.ListInstancesInPlaceParams{LibraryID: libraryID, PlaceID: placeID, LabelID: f.label, Limit: int32(clampLimit(limit))})
 }
 
 // Copy points at one owned copy of a work.

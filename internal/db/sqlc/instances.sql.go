@@ -189,6 +189,129 @@ func (q *Queries) ExportInstances(ctx context.Context, libraryID uuid.UUID) ([]E
 	return items, nil
 }
 
+const findInstances = `-- name: FindInstances :many
+SELECT i.id, i.library_id, i.edition_id, i.place_id, i.kind, i.condition, i.notes, i.acquired_on,
+       i.created_at, i.updated_at,
+       e.title, e.authors, e.isbn13, e.work_id, e.cover_id, e.pages
+FROM instances i JOIN editions e ON e.id = i.edition_id
+WHERE i.library_id = $1 AND i.deleted_at IS NULL
+  AND (i.created_at, i.id) < ($2::timestamptz, $3::uuid)
+  AND ($4::text = ''
+       OR to_tsvector('simple', e.search_text) @@ websearch_to_tsquery('simple', lower(immutable_unaccent($4::text)))
+       OR e.search_text ILIKE '%' || lower(immutable_unaccent($4::text)) || '%'
+       OR word_similarity(lower(immutable_unaccent($4::text)), e.search_text) >= 0.4)
+  AND ($5::uuid IS NULL OR i.place_id = $5::uuid)
+  AND (NOT $6::boolean OR i.place_id IS NULL)
+  -- A label covers the book's work, and also the books of an author or series that carries it.
+  AND ($7::uuid IS NULL OR EXISTS (SELECT 1 FROM label_links k
+       WHERE k.label_id = $7::uuid
+         AND (k.work_id = e.work_id OR k.series_id = e.series_id
+              OR k.author_id IN (SELECT ea.author_id FROM edition_authors ea WHERE ea.edition_id = e.id))))
+  AND ($8::uuid IS NULL OR EXISTS (SELECT 1 FROM edition_authors ea
+       WHERE ea.edition_id = e.id AND ea.author_id = $8::uuid))
+  -- The reading status is the caller's own; 'none' means they never set one.
+  AND ($9::text = ''
+       OR coalesce((SELECT r.status FROM reading_states r
+                    WHERE r.user_id = $10 AND r.work_id = e.work_id), 'none') = $9::text)
+ORDER BY
+  CASE WHEN $11::text = 'relevance'
+       THEN similarity(e.search_text, lower(immutable_unaccent($4::text))) END DESC,
+  CASE $11::text WHEN 'author' THEN lower(immutable_unaccent(coalesce(e.authors[1], '')))
+                              WHEN 'series' THEN e.series_name END,
+  CASE WHEN $11::text = 'series' THEN e.series_position END NULLS LAST,
+  CASE WHEN $11::text <> 'added' THEN lower(immutable_unaccent(e.title)) END,
+  i.created_at DESC, i.id DESC
+LIMIT $13 OFFSET $12
+`
+
+type FindInstancesParams struct {
+	LibraryID uuid.UUID
+	Before    time.Time
+	BeforeID  uuid.UUID
+	Text      string
+	PlaceID   *uuid.UUID
+	Unplaced  bool
+	LabelID   *uuid.UUID
+	AuthorID  *uuid.UUID
+	Status    string
+	UserID    uuid.UUID
+	Sort      string
+	Skip      int32
+	MaxRows   int32
+}
+
+type FindInstancesRow struct {
+	ID         uuid.UUID
+	LibraryID  uuid.UUID
+	EditionID  uuid.UUID
+	PlaceID    *uuid.UUID
+	Kind       string
+	Condition  string
+	Notes      string
+	AcquiredOn *time.Time
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	Title      string
+	Authors    []string
+	Isbn13     *string
+	WorkID     uuid.UUID
+	CoverID    *uuid.UUID
+	Pages      *int32
+}
+
+// The copies of one library, filtered and sorted. Every filter is optional. The default order
+// pages by (created_at, id); the other orders page by offset.
+func (q *Queries) FindInstances(ctx context.Context, arg FindInstancesParams) ([]FindInstancesRow, error) {
+	rows, err := q.db.Query(ctx, findInstances,
+		arg.LibraryID,
+		arg.Before,
+		arg.BeforeID,
+		arg.Text,
+		arg.PlaceID,
+		arg.Unplaced,
+		arg.LabelID,
+		arg.AuthorID,
+		arg.Status,
+		arg.UserID,
+		arg.Sort,
+		arg.Skip,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FindInstancesRow{}
+	for rows.Next() {
+		var i FindInstancesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.LibraryID,
+			&i.EditionID,
+			&i.PlaceID,
+			&i.Kind,
+			&i.Condition,
+			&i.Notes,
+			&i.AcquiredOn,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Title,
+			&i.Authors,
+			&i.Isbn13,
+			&i.WorkID,
+			&i.CoverID,
+			&i.Pages,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getIdempotency = `-- name: GetIdempotency :one
 SELECT request_hash, response_status, response_body FROM idempotency_keys WHERE user_id = $1 AND key = $2
 `
@@ -291,174 +414,6 @@ func (q *Queries) ListChanges(ctx context.Context, arg ListChangesParams) ([]Lis
 	return items, nil
 }
 
-const listInstances = `-- name: ListInstances :many
-SELECT i.id, i.library_id, i.edition_id, i.place_id, i.kind, i.condition, i.notes, i.acquired_on,
-       i.created_at, i.updated_at,
-       e.title, e.authors, e.isbn13, e.work_id, e.cover_id
-FROM instances i JOIN editions e ON e.id = i.edition_id
-WHERE i.library_id = $1 AND i.deleted_at IS NULL
-  AND (i.created_at, i.id) < ($2::timestamptz, $3::uuid)
-  -- A label covers the book's work, and also the books of an author or series that carries it.
-  AND ($5::uuid IS NULL OR EXISTS (SELECT 1 FROM label_links k
-       WHERE k.label_id = $5::uuid
-         AND (k.work_id = e.work_id OR k.series_id = e.series_id
-              OR k.author_id IN (SELECT ea.author_id FROM edition_authors ea WHERE ea.edition_id = e.id))))
-ORDER BY i.created_at DESC, i.id DESC
-LIMIT $4
-`
-
-type ListInstancesParams struct {
-	LibraryID uuid.UUID
-	Column2   time.Time
-	Column3   uuid.UUID
-	Limit     int32
-	LabelID   *uuid.UUID
-}
-
-type ListInstancesRow struct {
-	ID         uuid.UUID
-	LibraryID  uuid.UUID
-	EditionID  uuid.UUID
-	PlaceID    *uuid.UUID
-	Kind       string
-	Condition  string
-	Notes      string
-	AcquiredOn *time.Time
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	Title      string
-	Authors    []string
-	Isbn13     *string
-	WorkID     uuid.UUID
-	CoverID    *uuid.UUID
-}
-
-func (q *Queries) ListInstances(ctx context.Context, arg ListInstancesParams) ([]ListInstancesRow, error) {
-	rows, err := q.db.Query(ctx, listInstances,
-		arg.LibraryID,
-		arg.Column2,
-		arg.Column3,
-		arg.Limit,
-		arg.LabelID,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListInstancesRow{}
-	for rows.Next() {
-		var i ListInstancesRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.LibraryID,
-			&i.EditionID,
-			&i.PlaceID,
-			&i.Kind,
-			&i.Condition,
-			&i.Notes,
-			&i.AcquiredOn,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.Title,
-			&i.Authors,
-			&i.Isbn13,
-			&i.WorkID,
-			&i.CoverID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listInstancesInPlace = `-- name: ListInstancesInPlace :many
-SELECT i.id, i.library_id, i.edition_id, i.place_id, i.kind, i.condition, i.notes, i.acquired_on,
-       i.created_at, i.updated_at,
-       e.title, e.authors, e.isbn13, e.work_id, e.cover_id, e.pages
-FROM instances i JOIN editions e ON e.id = i.edition_id
-WHERE i.library_id = $1 AND i.deleted_at IS NULL AND i.place_id IS NOT DISTINCT FROM $3::uuid
-  -- A label covers the book's work, and also the books of an author or series that carries it.
-  AND ($4::uuid IS NULL OR EXISTS (SELECT 1 FROM label_links k
-       WHERE k.label_id = $4::uuid
-         AND (k.work_id = e.work_id OR k.series_id = e.series_id
-              OR k.author_id IN (SELECT ea.author_id FROM edition_authors ea WHERE ea.edition_id = e.id))))
-ORDER BY e.series_name, e.series_position NULLS LAST, e.title
-LIMIT $2
-`
-
-type ListInstancesInPlaceParams struct {
-	LibraryID uuid.UUID
-	Limit     int32
-	PlaceID   *uuid.UUID
-	LabelID   *uuid.UUID
-}
-
-type ListInstancesInPlaceRow struct {
-	ID         uuid.UUID
-	LibraryID  uuid.UUID
-	EditionID  uuid.UUID
-	PlaceID    *uuid.UUID
-	Kind       string
-	Condition  string
-	Notes      string
-	AcquiredOn *time.Time
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	Title      string
-	Authors    []string
-	Isbn13     *string
-	WorkID     uuid.UUID
-	CoverID    *uuid.UUID
-	Pages      *int32
-}
-
-// Copies of a library placed exactly in one place (place_id) or placed nowhere (place_id NULL).
-func (q *Queries) ListInstancesInPlace(ctx context.Context, arg ListInstancesInPlaceParams) ([]ListInstancesInPlaceRow, error) {
-	rows, err := q.db.Query(ctx, listInstancesInPlace,
-		arg.LibraryID,
-		arg.Limit,
-		arg.PlaceID,
-		arg.LabelID,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListInstancesInPlaceRow{}
-	for rows.Next() {
-		var i ListInstancesInPlaceRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.LibraryID,
-			&i.EditionID,
-			&i.PlaceID,
-			&i.Kind,
-			&i.Condition,
-			&i.Notes,
-			&i.AcquiredOn,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.Title,
-			&i.Authors,
-			&i.Isbn13,
-			&i.WorkID,
-			&i.CoverID,
-			&i.Pages,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const ownedByWorkOrISBN = `-- name: OwnedByWorkOrISBN :many
 SELECT i.id AS instance_id, i.library_id, l.name AS library_name, e.id AS edition_id, e.isbn13, e.title,
        (e.isbn13 = $2::text) AS same_edition
@@ -549,90 +504,6 @@ func (q *Queries) RestoreInstance(ctx context.Context, id uuid.UUID) (int64, err
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const searchInstances = `-- name: SearchInstances :many
-SELECT i.id, i.library_id, i.edition_id, i.place_id, i.kind, i.condition, i.notes, i.acquired_on,
-       i.created_at, i.updated_at,
-       e.title, e.authors, e.isbn13, e.work_id, e.cover_id
-FROM instances i JOIN editions e ON e.id = i.edition_id
-WHERE i.library_id = $1 AND i.deleted_at IS NULL
-  AND (to_tsvector('simple', e.search_text) @@ websearch_to_tsquery('simple', lower(immutable_unaccent($2::text)))
-       OR e.search_text ILIKE '%' || lower(immutable_unaccent($2::text)) || '%'
-       OR word_similarity(lower(immutable_unaccent($2::text)), e.search_text) >= 0.4)
-  -- A label covers the book's work, and also the books of an author or series that carries it.
-  AND ($4::uuid IS NULL OR EXISTS (SELECT 1 FROM label_links k
-       WHERE k.label_id = $4::uuid
-         AND (k.work_id = e.work_id OR k.series_id = e.series_id
-              OR k.author_id IN (SELECT ea.author_id FROM edition_authors ea WHERE ea.edition_id = e.id))))
-ORDER BY similarity(e.search_text, lower(immutable_unaccent($2::text))) DESC, e.title
-LIMIT $3
-`
-
-type SearchInstancesParams struct {
-	LibraryID uuid.UUID
-	Column2   string
-	Limit     int32
-	LabelID   *uuid.UUID
-}
-
-type SearchInstancesRow struct {
-	ID         uuid.UUID
-	LibraryID  uuid.UUID
-	EditionID  uuid.UUID
-	PlaceID    *uuid.UUID
-	Kind       string
-	Condition  string
-	Notes      string
-	AcquiredOn *time.Time
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	Title      string
-	Authors    []string
-	Isbn13     *string
-	WorkID     uuid.UUID
-	CoverID    *uuid.UUID
-}
-
-func (q *Queries) SearchInstances(ctx context.Context, arg SearchInstancesParams) ([]SearchInstancesRow, error) {
-	rows, err := q.db.Query(ctx, searchInstances,
-		arg.LibraryID,
-		arg.Column2,
-		arg.Limit,
-		arg.LabelID,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []SearchInstancesRow{}
-	for rows.Next() {
-		var i SearchInstancesRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.LibraryID,
-			&i.EditionID,
-			&i.PlaceID,
-			&i.Kind,
-			&i.Condition,
-			&i.Notes,
-			&i.AcquiredOn,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.Title,
-			&i.Authors,
-			&i.Isbn13,
-			&i.WorkID,
-			&i.CoverID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const softDeleteInstance = `-- name: SoftDeleteInstance :execrows
