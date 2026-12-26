@@ -377,6 +377,9 @@ func (s *Service) ImportLibrary(ctx context.Context, r io.Reader) (ImportReport,
 	if err := validateLibraryEntry(data); err != nil {
 		return rep, err
 	}
+	if err := s.registerNames(ctx, FormatLibrary, data); err != nil {
+		return rep, err
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return rep, fmt.Errorf("account: begin library import: %w", err)
@@ -584,6 +587,16 @@ func (s *Service) ImportAccount(ctx context.Context, r io.Reader) (ImportReport,
 	if err := validateAccountArchive(a, acc); err != nil {
 		return rep, err
 	}
+	if err := s.registerNames(ctx, FormatAccount, acc); err != nil {
+		return rep, err
+	}
+	for name, data := range a.entries {
+		if strings.HasPrefix(name, "libraries/") {
+			if err := s.registerNames(ctx, FormatLibrary, data); err != nil {
+				return rep, err
+			}
+		}
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return rep, fmt.Errorf("account: begin account import: %w", err)
@@ -693,6 +706,36 @@ func (s *Service) ImportAccount(ctx context.Context, r io.Reader) (ImportReport,
 	}
 	committedService.importCovers(ctx, a, covers)
 	return rep, nil
+}
+
+// registerNames registers the authors and series of the books an archive file will create, before
+// the import's transaction starts (see catalog.RegisterNames).
+func (s *Service) registerNames(ctx context.Context, format string, data []byte) error {
+	var authors, series []string
+	err := each(data, format, func(t string, raw json.RawMessage) error {
+		switch t {
+		case "edition", "reading", "past_reading", "grade":
+		default:
+			return nil
+		}
+		var r struct {
+			Authors    []string `json:"authors"`
+			SeriesName string   `json:"series_name"`
+			Book       struct {
+				Authors []string `json:"authors"`
+			} `json:"book"`
+		}
+		if json.Unmarshal(raw, &r) != nil {
+			return ErrArchive
+		}
+		authors = append(append(authors, r.Authors...), r.Book.Authors...)
+		series = append(series, r.SeriesName)
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	return s.catalog.RegisterNames(ctx, authors, series)
 }
 
 // bookFor finds or creates the edition a personal record refers to.

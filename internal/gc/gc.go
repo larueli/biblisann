@@ -35,11 +35,13 @@ func Defaults() Options {
 // Report counts what a run removed.
 type Report struct {
 	Instances, Editions, Works, Covers, CoverFiles, Superseded, Tombstones, Expired int64
+	Relinked, Authors, Series                                                       int64
 }
 
 func (r Report) String() string {
-	return fmt.Sprintf("instances=%d editions=%d works=%d covers=%d cover_files=%d changes_compacted=%d tombstones=%d expired=%d",
-		r.Instances, r.Editions, r.Works, r.Covers, r.CoverFiles, r.Superseded, r.Tombstones, r.Expired)
+	return fmt.Sprintf("instances=%d editions=%d works=%d covers=%d cover_files=%d changes_compacted=%d tombstones=%d expired=%d relinked=%d authors=%d series=%d",
+		r.Instances, r.Editions, r.Works, r.Covers, r.CoverFiles, r.Superseded, r.Tombstones, r.Expired,
+		r.Relinked, r.Authors, r.Series)
 }
 
 // Run executes every step. Storage failures are logged and skipped (the next run retries them:
@@ -105,5 +107,13 @@ func Run(ctx context.Context, pool *pgxpool.Pool, covers storage.Store, o Option
 		return nil
 	})
 	step("expired", func() (err error) { r.Expired, err = q.GCExpireMisc(ctx, int32(o.ProviderCacheDay)); return })
+	// Last: a slow run on a large catalog must not keep the steps above from running.
+	step("names", func() error {
+		n, err := q.GCLinkDriftedEditions(ctx)
+		r.Relinked = int64(n)
+		return err
+	})
+	step("authors", func() (err error) { r.Authors, err = q.GCPurgeUnusedAuthors(ctx); return })
+	step("series", func() (err error) { r.Series, err = q.GCPurgeUnusedSeries(ctx); return })
 	return r, errors.Join(errs...)
 }

@@ -169,3 +169,30 @@ func TestRestoreRebuildsTheReadingHistory(t *testing.T) {
 		t.Fatalf("rebuilt entries: %d %v", n, err)
 	}
 }
+
+// A backup made before authors and series were records has names only: restoring it rebuilds them.
+func TestRestoreRebuildsAuthorsAndSeries(t *testing.T) {
+	ctx := context.Background()
+	src := dbtest.Pool(t)
+	covers, _ := storage.NewLocal(t.TempDir())
+	for _, q := range []string{
+		"INSERT INTO works (id, title) VALUES ('00000000-0000-0000-0000-0000000000b1', 'Book')",
+		`INSERT INTO editions (work_id, title, authors, series_name) VALUES ('00000000-0000-0000-0000-0000000000b1', 'Book', '{"Jane Doe"}', 'Cycle')`,
+	} {
+		if _, err := src.Exec(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var buf bytes.Buffer
+	if err := backup.Export(ctx, src, covers, &buf, "test"); err != nil {
+		t.Fatal(err)
+	}
+	dst := dbtest.Pool(t)
+	if err := backup.Restore(ctx, dst, covers, bytes.NewReader(buf.Bytes()), nil); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := dst.QueryRow(ctx, "SELECT count(*) FROM edition_authors ea JOIN editions e ON e.id = ea.edition_id WHERE e.series_id IS NOT NULL").Scan(&n); err != nil || n != 1 {
+		t.Fatalf("rebuilt links: %d %v", n, err)
+	}
+}

@@ -60,6 +60,17 @@ func (q *Queries) GCExpireMisc(ctx context.Context, dollar_1 int32) (int64, erro
 	return column_1, err
 }
 
+const gCLinkDriftedEditions = `-- name: GCLinkDriftedEditions :one
+SELECT link_drifted_editions()::int
+`
+
+func (q *Queries) GCLinkDriftedEditions(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, gCLinkDriftedEditions)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const gCPruneOldTombstones = `-- name: GCPruneOldTombstones :many
 WITH gone AS (
     DELETE FROM changes c
@@ -119,6 +130,21 @@ func (q *Queries) GCPurgeSoftDeletedInstances(ctx context.Context, dollar_1 int3
 	return result.RowsAffected(), nil
 }
 
+const gCPurgeUnusedAuthors = `-- name: GCPurgeUnusedAuthors :execrows
+DELETE FROM authors WHERE id IN (
+    SELECT a.id FROM authors a WHERE NOT EXISTS (SELECT 1 FROM edition_authors ea WHERE ea.author_id = a.id)
+    FOR UPDATE SKIP LOCKED)
+`
+
+// A record a writer is about to link is locked: it is skipped, not waited for.
+func (q *Queries) GCPurgeUnusedAuthors(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, gCPurgeUnusedAuthors)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const gCPurgeUnusedEditions = `-- name: GCPurgeUnusedEditions :execrows
 DELETE FROM editions e
 WHERE e.created_at < now() - make_interval(days => $1::int)
@@ -132,6 +158,20 @@ WHERE e.created_at < now() - make_interval(days => $1::int)
 // Editions nobody owns, listed or reads, long after their creation.
 func (q *Queries) GCPurgeUnusedEditions(ctx context.Context, dollar_1 int32) (int64, error) {
 	result, err := q.db.Exec(ctx, gCPurgeUnusedEditions, dollar_1)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const gCPurgeUnusedSeries = `-- name: GCPurgeUnusedSeries :execrows
+DELETE FROM series WHERE id IN (
+    SELECT s.id FROM series s WHERE NOT EXISTS (SELECT 1 FROM editions e WHERE e.series_id = s.id)
+    FOR UPDATE SKIP LOCKED)
+`
+
+func (q *Queries) GCPurgeUnusedSeries(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, gCPurgeUnusedSeries)
 	if err != nil {
 		return 0, err
 	}

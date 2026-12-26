@@ -256,6 +256,27 @@ func tooLong(in EditionInput) bool {
 	return false
 }
 
+// RegisterNames creates the author and series records that are missing. A caller creating many
+// books in one transaction calls it first, outside that transaction, so that other writers bringing
+// the same new name do not wait for the whole batch. Records left unused are collected by gc.
+func (s *Service) RegisterNames(ctx context.Context, authors, series []string) error {
+	authors = cleanList(authors)
+	slices.Sort(authors)
+	if _, err := s.q.ResolveAuthors(ctx, slices.Compact(authors)); err != nil {
+		return fmt.Errorf("catalog: register authors: %w", err)
+	}
+	slices.Sort(series)
+	for _, name := range slices.Compact(series) {
+		if name = strings.TrimSpace(name); name == "" || len(name) > 300 {
+			continue // Create refuses it
+		}
+		if _, err := s.q.ResolveSeries(ctx, name); err != nil {
+			return fmt.Errorf("catalog: register series: %w", err)
+		}
+	}
+	return nil
+}
+
 // Create stores an edition (and its work), reusing an existing edition with the same ISBN. The
 // returned bool says whether a new edition was created.
 func (s *Service) Create(ctx context.Context, userID uuid.UUID, in EditionInput, coverURL string, prov map[string]Provenance) (dbsqlc.Edition, bool, error) {
@@ -287,6 +308,15 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, in EditionInput,
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := s.q.WithTx(tx)
+
+	// Authors and series are records: the book is stored under their names (ADR 0034).
+	if authors, err = q.ResolveAuthors(ctx, authors); err != nil {
+		return dbsqlc.Edition{}, false, fmt.Errorf("catalog: authors: %w", err)
+	}
+	series, err := q.ResolveSeries(ctx, strings.TrimSpace(in.Series))
+	if err != nil {
+		return dbsqlc.Edition{}, false, fmt.Errorf("catalog: series: %w", err)
+	}
 
 	work, err := q.FindWorkByTitleAuthors(ctx, dbsqlc.FindWorkByTitleAuthorsParams{Column1: title, Column2: authors})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -323,7 +353,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, in EditionInput,
 		WorkID: work.ID, Isbn13: isbn13, Isbn10: isbn10, Title: title, Subtitle: strings.TrimSpace(in.Subtitle),
 		Authors: authors, Publisher: strings.TrimSpace(in.Publisher), PublishedYear: year,
 		Language: strings.TrimSpace(in.Language), Pages: pages, Description: in.Description,
-		SeriesName: strings.TrimSpace(in.Series), SeriesPosition: in.SeriesPos, CoverID: coverID,
+		SeriesName: series, SeriesPosition: in.SeriesPos, CoverID: coverID,
 		Provenance: provJSON, CreatedBy: &userID,
 	})
 	var pgErr *pgconn.PgError
@@ -334,6 +364,12 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, in EditionInput,
 	}
 	if err != nil {
 		return dbsqlc.Edition{}, false, fmt.Errorf("catalog: create edition: %w", err)
+	}
+	if err := q.LinkEditionNames(ctx, e.ID); err != nil {
+		return dbsqlc.Edition{}, false, fmt.Errorf("catalog: link names: %w", err)
+	}
+	if e, err = q.GetEdition(ctx, e.ID); err != nil {
+		return dbsqlc.Edition{}, false, fmt.Errorf("catalog: read edition: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return dbsqlc.Edition{}, false, fmt.Errorf("catalog: commit: %w", err)

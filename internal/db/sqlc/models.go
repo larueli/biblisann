@@ -23,6 +23,18 @@ type AccessToken struct {
 	CreatedAt  time.Time
 }
 
+type Author struct {
+	ID        uuid.UUID
+	Name      string
+	CreatedAt time.Time
+}
+
+type AuthorName struct {
+	Key      string
+	AuthorID uuid.UUID
+	Name     string
+}
+
 type Change struct {
 	Seq       int64
 	LibraryID uuid.UUID
@@ -74,6 +86,13 @@ type Edition struct {
 	SyncExcluded   bool
 	SyncStatus     string
 	SyncedAt       *time.Time
+	SeriesID       *uuid.UUID
+}
+
+type EditionAuthor struct {
+	EditionID uuid.UUID
+	Position  int32
+	AuthorID  uuid.UUID
 }
 
 type EmailQuotum struct {
@@ -387,6 +406,18 @@ type RecoveryCode struct {
 	UserID   uuid.UUID
 	CodeHash []byte
 	UsedAt   *time.Time
+}
+
+type Series struct {
+	ID        uuid.UUID
+	Name      string
+	CreatedAt time.Time
+}
+
+type SeriesName struct {
+	Key      string
+	SeriesID uuid.UUID
+	Name     string
 }
 
 type Session struct {

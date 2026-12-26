@@ -173,10 +173,30 @@ func (s *Service) store(ctx context.Context, e dbsqlc.Edition, prov map[string]P
 	if err != nil {
 		return dbsqlc.Edition{}, fmt.Errorf("catalog: provenance: %w", err)
 	}
-	return s.q.UpdateEditionMetadata(ctx, dbsqlc.UpdateEditionMetadataParams{ID: e.ID, Title: e.Title, Subtitle: e.Subtitle,
+	var none dbsqlc.Edition
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return none, fmt.Errorf("catalog: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := s.q.WithTx(tx)
+	if _, err := q.UpdateEditionMetadata(ctx, dbsqlc.UpdateEditionMetadataParams{ID: e.ID, Title: e.Title, Subtitle: e.Subtitle,
 		Authors: e.Authors, Publisher: e.Publisher, PublishedYear: e.PublishedYear, Language: e.Language, Pages: e.Pages,
 		Description: e.Description, SeriesName: e.SeriesName, SeriesPosition: e.SeriesPosition, CoverID: e.CoverID,
-		Provenance: raw, LockedFields: locked})
+		Provenance: raw, LockedFields: locked}); err != nil {
+		return none, err
+	}
+	if err := q.LinkEditionNames(ctx, e.ID); err != nil {
+		return none, fmt.Errorf("catalog: link names: %w", err)
+	}
+	stored, err := q.GetEdition(ctx, e.ID)
+	if err != nil {
+		return none, fmt.Errorf("catalog: read edition: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return none, fmt.Errorf("catalog: commit: %w", err)
+	}
+	return stored, nil
 }
 
 // SetSyncExcluded includes or excludes an edition from provider refreshes.
