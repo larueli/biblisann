@@ -27,7 +27,7 @@ The window lasts 5 minutes (`GET /v1/auth/session` shows `step_up_until` while i
 
 ## Request quota
 
-Every authenticated `/v1/*` call, every `/mcp` call and every `/opds/*` request is metered per user (OPDS: per client address), at `BIBLISANN_API_RATE_LIMIT` tokens per minute (default 600). Calls weigh 1, except provider lookups (`GET /v1/isbn/{isbn}`, `POST /v1/libraries/{id}/scan`, the MCP `add_book` tool: 5), refreshes (10) and imports (20). Cover images are not metered.
+Every authenticated `/v1/*` call, every `/mcp` call and every `/opds/*` request is metered per user (OPDS: per client address), at `BIBLISANN_API_RATE_LIMIT` tokens per minute (default 600). Calls weigh 1, except provider lookups (`GET /v1/isbn/{isbn}`, `POST /v1/libraries/{id}/scan`, the MCP `add_book` tool: 5), refreshes (10) and imports (20). Cover images are not metered. One request to `/mcp` carries one call: JSON-RPC batches are refused.
 
 Responses carry the IETF rate-limit fields (`draft-ietf-httpapi-ratelimit-headers`, still a draft):
 

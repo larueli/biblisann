@@ -14,6 +14,7 @@ import { useLibraries } from "../library/useLibraries";
 import { BookReadings } from "../reading/BookReadings";
 import { useReadingChanged } from "../reading/queries";
 import { ReviewForm } from "./ReviewForm";
+import { ToCheck } from "./ToCheck";
 
 const statuses = ["to_read", "reading", "read", "abandoned"] as const;
 type Status = (typeof statuses)[number];
@@ -117,6 +118,8 @@ function Book({ copy }: { copy: Schemas["InstanceBody"] }) {
           )}
         </div>
       </header>
+
+      {copy.to_check && <ToCheck copy={copy} canEdit={canRefresh(role)} />}
 
       <Reading workId={e.work_id} />
 

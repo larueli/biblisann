@@ -132,7 +132,7 @@ func (s *Service) libraryEntry(ctx context.Context, userID, libraryID uuid.UUID)
 		_ = w.add("edition", row)
 	}
 	for _, i := range insts {
-		row := instanceRow{Key: i.ID.String(), Edition: i.EditionID.String(), Kind: i.Kind, Condition: i.Condition, Notes: i.Notes, AcquiredOn: day(i.AcquiredOn)}
+		row := instanceRow{Key: i.ID.String(), Edition: i.EditionID.String(), Kind: i.Kind, Condition: i.Condition, Notes: i.Notes, AcquiredOn: day(i.AcquiredOn), ToCheck: i.ToCheck}
 		if i.PlaceID != nil {
 			row.Place = i.PlaceID.String()
 		}
@@ -497,7 +497,7 @@ func (s *Service) importLibrary(ctx context.Context, a *archive, data []byte, re
 			if !ok {
 				return fmt.Errorf("%w: instance edition", ErrArchive)
 			}
-			in := library.InstanceInput{EditionID: e.ID, Kind: r.Kind, Condition: r.Condition, Notes: r.Notes, AcquiredOn: parseDay(r.AcquiredOn)}
+			in := library.InstanceInput{EditionID: e.ID, Kind: r.Kind, Condition: r.Condition, Notes: r.Notes, AcquiredOn: parseDay(r.AcquiredOn), ToCheck: &r.ToCheck}
 			if r.Place != "" {
 				if pid, ok := places[r.Place]; ok {
 					in.PlaceID = &pid

@@ -61,6 +61,36 @@
         ],
         "type": "object"
       },
+      "Add-book-by-titleRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_duplicate": {
+            "description": "Add the copy even if I already own this work.",
+            "type": "boolean"
+          },
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array"
+          },
+          "place_id": {
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "authors"
+        ],
+        "type": "object"
+      },
       "Add-list-itemRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1674,6 +1704,10 @@
           "place_id": {
             "type": "string"
           },
+          "to_check": {
+            "description": "Added by title and author, and not confirmed yet.",
+            "type": "boolean"
+          },
           "updated_at": {
             "format": "date-time",
             "type": "string"
@@ -1686,6 +1720,7 @@
           "kind",
           "condition",
           "notes",
+          "to_check",
           "created_at",
           "updated_at"
         ],
@@ -1722,6 +1757,10 @@
           },
           "place_id": {
             "type": "string"
+          },
+          "to_check": {
+            "description": "Added by title and not confirmed. Left out, the copy keeps its mark.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1788,6 +1827,10 @@
           "title": {
             "type": "string"
           },
+          "to_check": {
+            "description": "Added by title and author, and not confirmed yet.",
+            "type": "boolean"
+          },
           "updated_at": {
             "format": "date-time",
             "type": "string"
@@ -1803,6 +1846,7 @@
           "kind",
           "condition",
           "notes",
+          "to_check",
           "created_at",
           "updated_at",
           "title",
@@ -8864,6 +8908,98 @@
         "x-permission": "library:admin"
       }
     },
+    "/v1/libraries/{id}/books": {
+      "post": {
+        "operationId": "add-book-by-title",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 8,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Add-book-by-titleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Add a book known by its title and author, marked to check (safe to replay with the same Idempotency-Key)",
+        "tags": [
+          "catalog"
+        ],
+        "x-permission": "library:edit"
+      }
+    },
     "/v1/libraries/{id}/borrowed": {
       "post": {
         "operationId": "borrow-book",
@@ -9201,6 +9337,16 @@
             "name": "unplaced",
             "schema": {
               "description": "Only the copies that have no place.",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only the copies added by title and not confirmed yet.",
+            "explode": false,
+            "in": "query",
+            "name": "to_check",
+            "schema": {
+              "description": "Only the copies added by title and not confirmed yet.",
               "type": "boolean"
             }
           },
