@@ -76,6 +76,17 @@ describe("LibraryPage", () => {
     expect(await screen.findByText("No book matches.")).toBeInTheDocument();
   });
 
+  it("narrows to the books still to check", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Only books to check" }));
+    await waitFor(() =>
+      expect(get).toHaveBeenCalledWith("/v1/libraries/{id}/instances", {
+        params: { path: { id: "home" }, query: { to_check: true, limit: 100 } },
+      }),
+    );
+    expect(await screen.findByText("No book matches.")).toBeInTheDocument();
+  });
+
   it("shows one author's books when asked from a book", async () => {
     search.value = { author: "ada", by: "Ada Ames" };
     show();

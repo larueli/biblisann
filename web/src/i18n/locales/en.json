@@ -75,7 +75,9 @@
       "added": "Newest first"
     },
     "byAuthor": "Books by {{name}}",
-    "allBooks": "Show all books"
+    "allBooks": "Show all books",
+    "toCheck": "To check",
+    "onlyToCheck": "Only books to check"
   },
   "scan": {
     "title": "Scan books",
@@ -230,7 +232,9 @@
     "place": "Place",
     "notes": "Notes",
     "edit": "Edit catalog details",
-    "saved": "Saved."
+    "saved": "Saved.",
+    "toCheck": "This book was added from its title and author. Check that it is the right one.",
+    "confirm": "It is the right book"
   },
   "security": {
     "title": "Two-factor authentication",

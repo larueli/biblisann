@@ -14,9 +14,10 @@ export interface Choice {
   status: string;
   place: string;
   sort: string;
+  toCheck: boolean;
 }
 
-export const everything: Choice = { label: "", status: "", place: "", sort: "" };
+export const everything: Choice = { label: "", status: "", place: "", sort: "", toCheck: false };
 
 /** The query of a choice. "unplaced" stands for the books without a place. */
 export function toQuery(c: Choice, q: string): InstanceFilters {
@@ -25,6 +26,7 @@ export function toQuery(c: Choice, q: string): InstanceFilters {
     ...(c.label ? { label_id: c.label } : {}),
     ...(c.status ? { status: c.status as (typeof statuses)[number] } : {}),
     ...(c.place === "unplaced" ? { unplaced: true } : c.place ? { place_id: c.place } : {}),
+    ...(c.toCheck ? { to_check: true } : {}),
     ...(c.sort ? { sort: c.sort as (typeof orders)[number] } : {}),
   };
 }
@@ -112,6 +114,14 @@ export function LibraryFilters({
           </option>
         ))}
       </select>
+      <label className="col-span-full flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={choice.toCheck}
+          onChange={(e) => set({ toCheck: e.target.checked })}
+        />
+        {t("library.onlyToCheck")}
+      </label>
     </div>
   );
 }

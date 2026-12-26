@@ -10,6 +10,10 @@
 
 **Home** suggests unread books of your libraries and says why: the next volume of a series you are reading, a book you marked to read, another book by an author you graded 8 or more, one on a list, one sharing a label with books you liked, or one that has waited over a year. Nothing leaves your server for this.
 
+## Adding a book by title and author
+
+When a book has no readable ISBN, or all you have is a photo of its spine, it can be added by title and author: `POST /v1/libraries/{id}/books`, or the `add_book_by_title` tool of the MCP server. An assistant that can see images can fill a library from photos of your shelves this way. Nothing is looked up, so the book has no cover or publisher, and it is marked **To check**. Open it and press **It is the right book** once you have looked; **Only books to check** above the library lists what is left. A book you already own under the same title and author is not added twice unless you ask for it.
+
 ## Discover
 
 **Discover** (under **More** on a phone) finds books to read or to get when you press **Search**, at most 10 times a day. The results stay until you search again.

@@ -35,6 +35,7 @@ type Query struct {
 	Text     string
 	Place    *uuid.UUID // only the copies standing exactly there
 	Unplaced bool       // only the copies that have no place
+	ToCheck  bool       // only the copies added by title and not confirmed yet
 	Label    *uuid.UUID // the book, its series or one of its authors carries it
 	Author   *uuid.UUID
 	Status   string // the caller's reading status, or "none"
@@ -88,7 +89,7 @@ func (s *Service) Find(ctx context.Context, libraryID uuid.UUID, q Query) (Insta
 	}
 	limit := clampLimit(q.Limit)
 	rows, err := s.q.FindInstances(ctx, dbsqlc.FindInstancesParams{LibraryID: libraryID, Before: c.T, BeforeID: c.ID,
-		Text: q.Text, PlaceID: q.Place, Unplaced: q.Unplaced, LabelID: q.Label, AuthorID: q.Author, Status: q.Status,
+		Text: q.Text, PlaceID: q.Place, Unplaced: q.Unplaced, ToCheck: q.ToCheck, LabelID: q.Label, AuthorID: q.Author, Status: q.Status,
 		UserID: p.UserID, Sort: q.Sort, MaxRows: int32(limit + 1), Skip: int32(c.Offset)})
 	if err != nil {
 		return InstancePage{}, fmt.Errorf("library: list: %w", err)

@@ -281,7 +281,8 @@ func (s *Service) RegisterNames(ctx context.Context, authors, series []string) e
 // returned bool says whether a new edition was created.
 func (s *Service) Create(ctx context.Context, userID uuid.UUID, in EditionInput, coverURL string, prov map[string]Provenance) (dbsqlc.Edition, bool, error) {
 	title := strings.TrimSpace(in.Title)
-	if title == "" || len(title) > 1000 || len(in.Authors) > 50 || tooLong(in) {
+	badAuthor := func(a string) bool { return !validText(a, 300) }
+	if title == "" || !validText(title, 1000) || len(in.Authors) > 50 || slices.ContainsFunc(in.Authors, badAuthor) || tooLong(in) {
 		return dbsqlc.Edition{}, false, ErrInvalidEdition
 	}
 	var isbn13, isbn10 *string

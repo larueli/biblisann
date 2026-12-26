@@ -30,7 +30,7 @@ function Shelf({ libraryId }: { libraryId: string }) {
     ...chosen,
     label: labels?.some((l) => l.id === chosen.label) ? chosen.label : "",
   };
-  const narrowed = Boolean(q || choice.status || choice.place || author);
+  const narrowed = Boolean(q || choice.status || choice.place || choice.toCheck || author);
   const instances = useInstances(libraryId, {
     ...toQuery(choice, q),
     ...(author ? { author_id: author } : {}),
@@ -124,6 +124,7 @@ function Shelf({ libraryId }: { libraryId: string }) {
                 <span className={`${muted} ${grid ? "truncate text-xs" : ""}`}>
                   {i.authors.join(", ")}
                 </span>
+                {i.to_check && <span className="text-xs text-accent">{t("library.toCheck")}</span>}
                 {!grid && i.isbn13 && <span className="text-xs text-subtle">{i.isbn13}</span>}
               </span>
             </Link>

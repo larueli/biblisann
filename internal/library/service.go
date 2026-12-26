@@ -299,6 +299,12 @@ type InstanceInput struct {
 	Condition  string
 	Notes      string
 	AcquiredOn *time.Time
+	// ToCheck marks a copy its owner has not confirmed; nil leaves it as it is. Left out of the
+	// encoding when nil, so the keys of earlier requests keep their hash.
+	ToCheck *bool `json:",omitempty"`
+	// Request is not stored. It identifies what the caller asked for when the edition alone does
+	// not, so that a replayed key is compared with the request itself.
+	Request string `json:",omitempty"`
 }
 
 func (in InstanceInput) validate() error {
@@ -309,6 +315,14 @@ func (in InstanceInput) validate() error {
 		return ErrInvalid
 	}
 	return nil
+}
+
+// CheckPlace tells whether a book may be put there: nil, or a place of this library.
+func (s *Service) CheckPlace(ctx context.Context, libraryID uuid.UUID, placeID *uuid.UUID) error {
+	if _, err := s.RequirePerm(ctx, nil, libraryID, authz.PermWrite); err != nil {
+		return err
+	}
+	return s.checkPlace(ctx, s.q, libraryID, placeID)
 }
 
 func (s *Service) checkPlace(ctx context.Context, q *dbsqlc.Queries, libraryID uuid.UUID, placeID *uuid.UUID) error {
@@ -387,7 +401,8 @@ func (s *Service) AddInstance(ctx context.Context, libraryID uuid.UUID, in Insta
 		return dbsqlc.Instance{}, err
 	}
 	inst, err := q.CreateInstance(ctx, dbsqlc.CreateInstanceParams{LibraryID: libraryID, EditionID: in.EditionID,
-		PlaceID: in.PlaceID, Kind: in.Kind, Condition: cond, Notes: in.Notes, AcquiredOn: in.AcquiredOn, CreatedBy: &p.UserID})
+		PlaceID: in.PlaceID, Kind: in.Kind, Condition: cond, Notes: in.Notes, AcquiredOn: in.AcquiredOn, CreatedBy: &p.UserID,
+		ToCheck: in.ToCheck != nil && *in.ToCheck})
 	if err != nil {
 		return inst, fmt.Errorf("library: create instance: %w", err)
 	}
@@ -442,9 +457,13 @@ func (s *Service) UpdateInstance(ctx context.Context, id uuid.UUID, in InstanceI
 	if cond == "" {
 		cond = cur.Condition
 	}
+	toCheck := cur.ToCheck
+	if in.ToCheck != nil {
+		toCheck = *in.ToCheck
+	}
 	return s.withChange(ctx, cur.LibraryID, id, "upsert", func(q *dbsqlc.Queries) (dbsqlc.Instance, error) {
 		return q.UpdateInstance(ctx, dbsqlc.UpdateInstanceParams{ID: id, PlaceID: in.PlaceID, Kind: kind,
-			Condition: cond, Notes: in.Notes, AcquiredOn: in.AcquiredOn})
+			Condition: cond, Notes: in.Notes, AcquiredOn: in.AcquiredOn, ToCheck: toCheck})
 	})
 }
 
@@ -501,6 +520,26 @@ func (s *Service) withChange(ctx context.Context, libID, id uuid.UUID, op string
 // idempotency key, or nil when the key is unknown. It lets callers answer a replay without
 // re-evaluating state that the first call changed (for example the "already owned" check).
 func (s *Service) ReplayedInstance(ctx context.Context, libraryID uuid.UUID, isbn string, placeID *uuid.UUID, idemKey string) (*dbsqlc.Instance, error) {
+	normalized, _, err := catalog.NormalizeISBN(isbn)
+	if err != nil {
+		return nil, err
+	}
+	return s.replayed(ctx, libraryID, InstanceInput{PlaceID: placeID}, idemKey,
+		func(e dbsqlc.Edition) bool { return e.Isbn13 != nil && *e.Isbn13 == normalized })
+}
+
+// ReplayedRequest is ReplayedInstance for a copy added by title, marked to check. request is what
+// that call gave as InstanceInput.Request.
+func (s *Service) ReplayedRequest(ctx context.Context, libraryID uuid.UUID, request string, placeID *uuid.UUID, idemKey string) (*dbsqlc.Instance, error) {
+	toCheck := true
+	return s.replayed(ctx, libraryID, InstanceInput{PlaceID: placeID, ToCheck: &toCheck, Request: request}, idemKey,
+		func(dbsqlc.Edition) bool { return true })
+}
+
+// replayed finds the copy of an earlier call with this key and checks that it was the same
+// request: in is what that call passed to AddInstance, without the edition, and same tells
+// whether the edition is the one now asked for.
+func (s *Service) replayed(ctx context.Context, libraryID uuid.UUID, in InstanceInput, idemKey string, same func(dbsqlc.Edition) bool) (*dbsqlc.Instance, error) {
 	p, err := authz.From(ctx)
 	if err != nil {
 		return nil, err
@@ -522,20 +561,16 @@ func (s *Service) ReplayedInstance(ctx context.Context, libraryID uuid.UUID, isb
 	if _, err := s.RequirePerm(ctx, nil, inst.LibraryID, authz.PermWrite); err != nil {
 		return nil, err
 	}
-	normalized, _, err := catalog.NormalizeISBN(isbn)
-	if err != nil {
-		return nil, err
-	}
 	edition, err := s.q.GetEdition(ctx, inst.EditionID)
 	if err != nil {
 		return nil, fmt.Errorf("library: replay edition: %w", err)
 	}
-	if edition.Isbn13 == nil || *edition.Isbn13 != normalized {
+	if !same(edition) {
 		return nil, ErrIdempotencyConflict
 	}
 	// Verify the original AddInstance request, including the library and place. The stored
 	// response is not enough: the instance may have been moved since it was created.
-	in := InstanceInput{EditionID: inst.EditionID, PlaceID: placeID, Kind: "print"}
+	in.EditionID, in.Kind = inst.EditionID, "print"
 	canon, err := json.Marshal(in)
 	if err != nil {
 		return nil, fmt.Errorf("library: hash replay: %w", err)

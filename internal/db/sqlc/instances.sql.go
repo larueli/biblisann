@@ -90,8 +90,8 @@ func (q *Queries) CountInstancesOfEdition(ctx context.Context, arg CountInstance
 }
 
 const createInstance = `-- name: CreateInstance :one
-INSERT INTO instances (library_id, edition_id, place_id, kind, condition, notes, acquired_on, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, library_id, edition_id, place_id, kind, condition, notes, acquired_on, created_by, created_at, updated_at, deleted_at
+INSERT INTO instances (library_id, edition_id, place_id, kind, condition, notes, acquired_on, created_by, to_check)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, library_id, edition_id, place_id, kind, condition, notes, acquired_on, created_by, created_at, updated_at, deleted_at, to_check
 `
 
 type CreateInstanceParams struct {
@@ -103,6 +103,7 @@ type CreateInstanceParams struct {
 	Notes      string
 	AcquiredOn *time.Time
 	CreatedBy  *uuid.UUID
+	ToCheck    bool
 }
 
 func (q *Queries) CreateInstance(ctx context.Context, arg CreateInstanceParams) (Instance, error) {
@@ -115,6 +116,7 @@ func (q *Queries) CreateInstance(ctx context.Context, arg CreateInstanceParams) 
 		arg.Notes,
 		arg.AcquiredOn,
 		arg.CreatedBy,
+		arg.ToCheck,
 	)
 	var i Instance
 	err := row.Scan(
@@ -130,6 +132,7 @@ func (q *Queries) CreateInstance(ctx context.Context, arg CreateInstanceParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.ToCheck,
 	)
 	return i, err
 }
@@ -147,7 +150,7 @@ func (q *Queries) DeleteOldIdempotency(ctx context.Context) (int64, error) {
 }
 
 const exportInstances = `-- name: ExportInstances :many
-SELECT i.id, i.edition_id, i.place_id, i.kind, i.condition, i.notes, i.acquired_on
+SELECT i.id, i.edition_id, i.place_id, i.kind, i.condition, i.notes, i.acquired_on, i.to_check
 FROM instances i WHERE i.library_id = $1 AND i.deleted_at IS NULL ORDER BY i.created_at, i.id
 `
 
@@ -159,6 +162,7 @@ type ExportInstancesRow struct {
 	Condition  string
 	Notes      string
 	AcquiredOn *time.Time
+	ToCheck    bool
 }
 
 func (q *Queries) ExportInstances(ctx context.Context, libraryID uuid.UUID) ([]ExportInstancesRow, error) {
@@ -178,6 +182,7 @@ func (q *Queries) ExportInstances(ctx context.Context, libraryID uuid.UUID) ([]E
 			&i.Condition,
 			&i.Notes,
 			&i.AcquiredOn,
+			&i.ToCheck,
 		); err != nil {
 			return nil, err
 		}
@@ -191,7 +196,7 @@ func (q *Queries) ExportInstances(ctx context.Context, libraryID uuid.UUID) ([]E
 
 const findInstances = `-- name: FindInstances :many
 SELECT i.id, i.library_id, i.edition_id, i.place_id, i.kind, i.condition, i.notes, i.acquired_on,
-       i.created_at, i.updated_at,
+       i.created_at, i.updated_at, i.to_check,
        e.title, e.authors, e.isbn13, e.work_id, e.cover_id, e.pages
 FROM instances i JOIN editions e ON e.id = i.edition_id
 WHERE i.library_id = $1 AND i.deleted_at IS NULL
@@ -202,26 +207,27 @@ WHERE i.library_id = $1 AND i.deleted_at IS NULL
        OR word_similarity(lower(immutable_unaccent($4::text)), e.search_text) >= 0.4)
   AND ($5::uuid IS NULL OR i.place_id = $5::uuid)
   AND (NOT $6::boolean OR i.place_id IS NULL)
+  AND (NOT $7::boolean OR i.to_check)
   -- A label covers the book's work, and also the books of an author or series that carries it.
-  AND ($7::uuid IS NULL OR EXISTS (SELECT 1 FROM label_links k
-       WHERE k.label_id = $7::uuid
+  AND ($8::uuid IS NULL OR EXISTS (SELECT 1 FROM label_links k
+       WHERE k.label_id = $8::uuid
          AND (k.work_id = e.work_id OR k.series_id = e.series_id
               OR k.author_id IN (SELECT ea.author_id FROM edition_authors ea WHERE ea.edition_id = e.id))))
-  AND ($8::uuid IS NULL OR EXISTS (SELECT 1 FROM edition_authors ea
-       WHERE ea.edition_id = e.id AND ea.author_id = $8::uuid))
+  AND ($9::uuid IS NULL OR EXISTS (SELECT 1 FROM edition_authors ea
+       WHERE ea.edition_id = e.id AND ea.author_id = $9::uuid))
   -- The reading status is the caller's own; 'none' means they never set one.
-  AND ($9::text = ''
+  AND ($10::text = ''
        OR coalesce((SELECT r.status FROM reading_states r
-                    WHERE r.user_id = $10 AND r.work_id = e.work_id), 'none') = $9::text)
+                    WHERE r.user_id = $11 AND r.work_id = e.work_id), 'none') = $10::text)
 ORDER BY
-  CASE WHEN $11::text = 'relevance'
+  CASE WHEN $12::text = 'relevance'
        THEN similarity(e.search_text, lower(immutable_unaccent($4::text))) END DESC,
-  CASE $11::text WHEN 'author' THEN lower(immutable_unaccent(coalesce(e.authors[1], '')))
+  CASE $12::text WHEN 'author' THEN lower(immutable_unaccent(coalesce(e.authors[1], '')))
                               WHEN 'series' THEN e.series_name END,
-  CASE WHEN $11::text = 'series' THEN e.series_position END NULLS LAST,
-  CASE WHEN $11::text <> 'added' THEN lower(immutable_unaccent(e.title)) END,
+  CASE WHEN $12::text = 'series' THEN e.series_position END NULLS LAST,
+  CASE WHEN $12::text <> 'added' THEN lower(immutable_unaccent(e.title)) END,
   i.created_at DESC, i.id DESC
-LIMIT $13 OFFSET $12
+LIMIT $14 OFFSET $13
 `
 
 type FindInstancesParams struct {
@@ -231,6 +237,7 @@ type FindInstancesParams struct {
 	Text      string
 	PlaceID   *uuid.UUID
 	Unplaced  bool
+	ToCheck   bool
 	LabelID   *uuid.UUID
 	AuthorID  *uuid.UUID
 	Status    string
@@ -251,6 +258,7 @@ type FindInstancesRow struct {
 	AcquiredOn *time.Time
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
+	ToCheck    bool
 	Title      string
 	Authors    []string
 	Isbn13     *string
@@ -269,6 +277,7 @@ func (q *Queries) FindInstances(ctx context.Context, arg FindInstancesParams) ([
 		arg.Text,
 		arg.PlaceID,
 		arg.Unplaced,
+		arg.ToCheck,
 		arg.LabelID,
 		arg.AuthorID,
 		arg.Status,
@@ -295,6 +304,7 @@ func (q *Queries) FindInstances(ctx context.Context, arg FindInstancesParams) ([
 			&i.AcquiredOn,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ToCheck,
 			&i.Title,
 			&i.Authors,
 			&i.Isbn13,
@@ -335,7 +345,7 @@ func (q *Queries) GetIdempotency(ctx context.Context, arg GetIdempotencyParams) 
 }
 
 const getInstance = `-- name: GetInstance :one
-SELECT id, library_id, edition_id, place_id, kind, condition, notes, acquired_on, created_by, created_at, updated_at, deleted_at FROM instances WHERE id = $1 AND deleted_at IS NULL
+SELECT id, library_id, edition_id, place_id, kind, condition, notes, acquired_on, created_by, created_at, updated_at, deleted_at, to_check FROM instances WHERE id = $1 AND deleted_at IS NULL
 `
 
 func (q *Queries) GetInstance(ctx context.Context, id uuid.UUID) (Instance, error) {
@@ -354,6 +364,7 @@ func (q *Queries) GetInstance(ctx context.Context, id uuid.UUID) (Instance, erro
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.ToCheck,
 	)
 	return i, err
 }
@@ -416,7 +427,7 @@ func (q *Queries) ListChanges(ctx context.Context, arg ListChangesParams) ([]Lis
 
 const ownedByWorkOrISBN = `-- name: OwnedByWorkOrISBN :many
 SELECT i.id AS instance_id, i.library_id, l.name AS library_name, e.id AS edition_id, e.isbn13, e.title,
-       (e.isbn13 = $2::text) AS same_edition
+       COALESCE(e.isbn13 = $2::text, false)::boolean AS same_edition
 FROM instances i
 JOIN editions e ON e.id = i.edition_id
 JOIN libraries l ON l.id = i.library_id
@@ -566,8 +577,8 @@ func (q *Queries) SyncInstanceRows(ctx context.Context, dollar_1 []uuid.UUID) ([
 }
 
 const updateInstance = `-- name: UpdateInstance :one
-UPDATE instances SET place_id = $2, kind = $3, condition = $4, notes = $5, acquired_on = $6, updated_at = now()
-WHERE id = $1 AND deleted_at IS NULL RETURNING id, library_id, edition_id, place_id, kind, condition, notes, acquired_on, created_by, created_at, updated_at, deleted_at
+UPDATE instances SET place_id = $2, kind = $3, condition = $4, notes = $5, acquired_on = $6, to_check = $7, updated_at = now()
+WHERE id = $1 AND deleted_at IS NULL RETURNING id, library_id, edition_id, place_id, kind, condition, notes, acquired_on, created_by, created_at, updated_at, deleted_at, to_check
 `
 
 type UpdateInstanceParams struct {
@@ -577,6 +588,7 @@ type UpdateInstanceParams struct {
 	Condition  string
 	Notes      string
 	AcquiredOn *time.Time
+	ToCheck    bool
 }
 
 func (q *Queries) UpdateInstance(ctx context.Context, arg UpdateInstanceParams) (Instance, error) {
@@ -587,6 +599,7 @@ func (q *Queries) UpdateInstance(ctx context.Context, arg UpdateInstanceParams) 
 		arg.Condition,
 		arg.Notes,
 		arg.AcquiredOn,
+		arg.ToCheck,
 	)
 	var i Instance
 	err := row.Scan(
@@ -602,6 +615,7 @@ func (q *Queries) UpdateInstance(ctx context.Context, arg UpdateInstanceParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.ToCheck,
 	)
 	return i, err
 }

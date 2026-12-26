@@ -75,7 +75,9 @@
       "added": "Plus récents d’abord"
     },
     "byAuthor": "Livres de {{name}}",
-    "allBooks": "Voir tous les livres"
+    "allBooks": "Voir tous les livres",
+    "toCheck": "À vérifier",
+    "onlyToCheck": "Seulement les livres à vérifier"
   },
   "scan": {
     "title": "Scanner des livres",
@@ -230,7 +232,9 @@
     "place": "Emplacement",
     "notes": "Notes",
     "edit": "Modifier la fiche",
-    "saved": "Enregistré."
+    "saved": "Enregistré.",
+    "toCheck": "Ce livre a été ajouté à partir de son titre et de son auteur. Vérifiez que c’est le bon.",
+    "confirm": "C’est le bon livre"
   },
   "security": {
     "title": "Authentification à deux facteurs",

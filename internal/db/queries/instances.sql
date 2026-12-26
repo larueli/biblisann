@@ -1,12 +1,12 @@
 -- name: CreateInstance :one
-INSERT INTO instances (library_id, edition_id, place_id, kind, condition, notes, acquired_on, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *;
+INSERT INTO instances (library_id, edition_id, place_id, kind, condition, notes, acquired_on, created_by, to_check)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *;
 
 -- name: GetInstance :one
 SELECT * FROM instances WHERE id = $1 AND deleted_at IS NULL;
 
 -- name: UpdateInstance :one
-UPDATE instances SET place_id = $2, kind = $3, condition = $4, notes = $5, acquired_on = $6, updated_at = now()
+UPDATE instances SET place_id = $2, kind = $3, condition = $4, notes = $5, acquired_on = $6, to_check = $7, updated_at = now()
 WHERE id = $1 AND deleted_at IS NULL RETURNING *;
 
 -- name: SoftDeleteInstance :execrows
@@ -19,7 +19,7 @@ UPDATE instances SET deleted_at = NULL, updated_at = now() WHERE id = $1 AND del
 -- The copies of one library, filtered and sorted. Every filter is optional. The default order
 -- pages by (created_at, id); the other orders page by offset.
 SELECT i.id, i.library_id, i.edition_id, i.place_id, i.kind, i.condition, i.notes, i.acquired_on,
-       i.created_at, i.updated_at,
+       i.created_at, i.updated_at, i.to_check,
        e.title, e.authors, e.isbn13, e.work_id, e.cover_id, e.pages
 FROM instances i JOIN editions e ON e.id = i.edition_id
 WHERE i.library_id = sqlc.arg('library_id') AND i.deleted_at IS NULL
@@ -30,6 +30,7 @@ WHERE i.library_id = sqlc.arg('library_id') AND i.deleted_at IS NULL
        OR word_similarity(lower(immutable_unaccent(sqlc.arg('text')::text)), e.search_text) >= 0.4)
   AND (sqlc.narg('place_id')::uuid IS NULL OR i.place_id = sqlc.narg('place_id')::uuid)
   AND (NOT sqlc.arg('unplaced')::boolean OR i.place_id IS NULL)
+  AND (NOT sqlc.arg('to_check')::boolean OR i.to_check)
   -- A label covers the book's work, and also the books of an author or series that carries it.
   AND (sqlc.narg('label_id')::uuid IS NULL OR EXISTS (SELECT 1 FROM label_links k
        WHERE k.label_id = sqlc.narg('label_id')::uuid
@@ -54,7 +55,7 @@ LIMIT sqlc.arg('max_rows') OFFSET sqlc.arg('skip');
 -- name: OwnedByWorkOrISBN :many
 -- "Do I own this?" across every library the user can read: same ISBN, or another edition of the work.
 SELECT i.id AS instance_id, i.library_id, l.name AS library_name, e.id AS edition_id, e.isbn13, e.title,
-       (e.isbn13 = $2::text) AS same_edition
+       COALESCE(e.isbn13 = $2::text, false)::boolean AS same_edition
 FROM instances i
 JOIN editions e ON e.id = i.edition_id
 JOIN libraries l ON l.id = i.library_id
@@ -92,7 +93,7 @@ DELETE FROM idempotency_keys WHERE created_at < now() - interval '7 days';
 SELECT count(*) FROM instances WHERE library_id = $1 AND edition_id = $2 AND deleted_at IS NULL;
 
 -- name: ExportInstances :many
-SELECT i.id, i.edition_id, i.place_id, i.kind, i.condition, i.notes, i.acquired_on
+SELECT i.id, i.edition_id, i.place_id, i.kind, i.condition, i.notes, i.acquired_on, i.to_check
 FROM instances i WHERE i.library_id = $1 AND i.deleted_at IS NULL ORDER BY i.created_at, i.id;
 
 -- name: CopiesOfWorks :many

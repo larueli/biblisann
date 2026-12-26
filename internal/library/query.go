@@ -66,13 +66,6 @@ type OwnedMatch struct {
 // Owned answers "do I own this?" across every library the caller can read, at Work level: the
 // same edition and other editions of the same work both match.
 func (s *Service) Owned(ctx context.Context, rawISBN string) ([]OwnedMatch, error) {
-	p, err := authz.From(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if !p.HasScope("read") && !p.HasScope("write") {
-		return nil, ErrForbidden
-	}
 	isbn13, _, err := catalog.NormalizeISBN(rawISBN)
 	if err != nil {
 		return nil, err
@@ -80,6 +73,22 @@ func (s *Service) Owned(ctx context.Context, rawISBN string) ([]OwnedMatch, erro
 	workID := uuid.Nil
 	if e, err := s.q.GetEditionByISBN13(ctx, &isbn13); err == nil {
 		workID = e.WorkID
+	}
+	return s.owned(ctx, isbn13, workID)
+}
+
+// OwnedWork is Owned for a work whose ISBN is unknown.
+func (s *Service) OwnedWork(ctx context.Context, workID uuid.UUID) ([]OwnedMatch, error) {
+	return s.owned(ctx, "", workID)
+}
+
+func (s *Service) owned(ctx context.Context, isbn13 string, workID uuid.UUID) ([]OwnedMatch, error) {
+	p, err := authz.From(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !p.HasScope("read") && !p.HasScope("write") {
+		return nil, ErrForbidden
 	}
 	rows, err := s.q.OwnedByWorkOrISBN(ctx, dbsqlc.OwnedByWorkOrISBNParams{UserID: p.UserID, Column2: isbn13, Column3: workID})
 	if err != nil {

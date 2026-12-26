@@ -84,6 +84,7 @@ type (
 		Condition  string `json:"condition"`
 		Notes      string `json:"notes,omitempty"`
 		AcquiredOn string `json:"acquired_on,omitempty"`
+		ToCheck    bool   `json:"to_check,omitempty"`
 	}
 	listRow struct {
 		Key  string `json:"key"`

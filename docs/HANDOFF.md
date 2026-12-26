@@ -67,7 +67,7 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 
 ## In progress (2026-12-26)
 
-ADR 0036. Rules (`internal/recommend`) are PR #53. Books to read or get (`internal/discover`, `internal/llm`, the Discover screen, migration 00029) are on `feat/discover`, stacked on it. Left, in order: add a book by title and author with a "to check" flag (API and MCP); shelf photo import with a vision model (`BIBLISANN_LLM_VISION_MODEL`) and a review screen; bookcase view (`web/src/features/shelves/Bookcase.tsx` draws one place). The model adapters were tested against fakes only, never a live model. The Helm chart takes the `LLM_*` and `SHOP_URL` settings through `extraEnv`; `deploy/compose/.env.example` was not updated (agents may not read it).
+ADR 0036. Rules (#53) and books to read or get (#54) are merged. Adding a book by title and author, marked "to check" (`scan.AddByTitle`, `instances.to_check`, migration 00030), is on `feat/add-by-title`. Left, in order: shelf photo import with a vision model (`BIBLISANN_LLM_VISION_MODEL`) and a review screen; bookcase view (`web/src/features/shelves/Bookcase.tsx` draws one place). The model adapters were tested against fakes only, never a live model. The Helm chart takes the `LLM_*` and `SHOP_URL` settings through `extraEnv`; `deploy/compose/.env.example` was not updated (agents may not read it).
 
 ## Commands that matter right now
 
