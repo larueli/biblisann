@@ -4,6 +4,12 @@ INSERT INTO oauth_clients (id, name, redirect_uris) VALUES ($1, $2, $3);
 -- name: GetOAuthClient :one
 SELECT * FROM oauth_clients WHERE id = $1;
 
+-- name: LockOAuthClient :one
+SELECT id FROM oauth_clients WHERE id = $1 FOR SHARE;
+
+-- name: UpdateOAuthClient :exec
+UPDATE oauth_clients SET name = $2, redirect_uris = $3 WHERE id = $1;
+
 -- name: CountOAuthClients :one
 SELECT count(*) FROM oauth_clients;
 

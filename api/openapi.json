@@ -2360,7 +2360,7 @@
         "additionalProperties": false,
         "properties": {
           "client_id": {
-            "maxLength": 100,
+            "maxLength": 500,
             "type": "string"
           },
           "code_challenge": {
@@ -10683,7 +10683,7 @@
             "name": "client_id",
             "required": true,
             "schema": {
-              "maxLength": 100,
+              "maxLength": 500,
               "type": "string"
             }
           }

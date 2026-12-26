@@ -13,7 +13,7 @@ import (
 )
 
 type oauthRequest struct {
-	ClientID            string `json:"client_id" maxLength:"100"`
+	ClientID            string `json:"client_id" maxLength:"500"`
 	RedirectURI         string `json:"redirect_uri" maxLength:"500"`
 	CodeChallenge       string `json:"code_challenge" maxLength:"128"`
 	CodeChallengeMethod string `json:"code_challenge_method" maxLength:"10"`
@@ -35,6 +35,9 @@ func oauthProblem(err error) error {
 		return huma.Error422UnprocessableEntity(err.Error())
 	case errors.Is(err, oauth.ErrInvalidGrant):
 		return huma.Error403Forbidden("session expired or revoked")
+	}
+	if errors.Is(err, oauth.ErrTooManyClients) {
+		return huma.Error503ServiceUnavailable("too many applications are registered; try again later")
 	}
 	return huma.Error500InternalServerError("internal error")
 }
@@ -83,10 +86,10 @@ func (s *Server) registerOAuth(a huma.API) {
 					RedirectTo string `json:"redirect_to"`
 				}
 			}{}
-			if _, _, err := s.OAuth.Validate(ctx, req); err != nil {
-				return nil, oauthProblem(err)
-			}
 			if !in.Body.Approve {
+				if _, _, err := s.OAuth.Validate(ctx, req); err != nil {
+					return nil, oauthProblem(err)
+				}
 				out.Body.RedirectTo = s.OAuth.Deny(req)
 				return out, nil
 			}

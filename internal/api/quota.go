@@ -23,6 +23,9 @@ func requestCost(r *http.Request) int {
 	switch {
 	case r.Method == http.MethodGet && strings.HasPrefix(p, "/v1/isbn/"):
 		return 5
+	// The consent screen may fetch a client's metadata document.
+	case r.Method == http.MethodPost && (p == "/v1/oauth/request" || p == "/v1/oauth/consent"):
+		return 5
 	case r.Method == http.MethodPost && strings.HasSuffix(p, "/scan"):
 		return 5
 	case r.Method == http.MethodPost && strings.HasSuffix(p, "/refresh"):

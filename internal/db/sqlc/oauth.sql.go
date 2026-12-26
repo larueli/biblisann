@@ -236,6 +236,17 @@ func (q *Queries) ListOAuthGrants(ctx context.Context, userID uuid.UUID) ([]List
 	return items, nil
 }
 
+const lockOAuthClient = `-- name: LockOAuthClient :one
+SELECT id FROM oauth_clients WHERE id = $1 FOR SHARE
+`
+
+func (q *Queries) LockOAuthClient(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, lockOAuthClient, id)
+	var id_2 string
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const lockOAuthRefresh = `-- name: LockOAuthRefresh :one
 SELECT token_hash, client_id, user_id, scopes, library_ids, resource, expires_at, created_at, family_id, used_at FROM oauth_refresh_tokens WHERE token_hash = $1 AND expires_at > now() FOR UPDATE
 `
@@ -411,4 +422,19 @@ func (q *Queries) RevokeOAuthRefreshForClient(ctx context.Context, arg RevokeOAu
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const updateOAuthClient = `-- name: UpdateOAuthClient :exec
+UPDATE oauth_clients SET name = $2, redirect_uris = $3 WHERE id = $1
+`
+
+type UpdateOAuthClientParams struct {
+	ID           string
+	Name         string
+	RedirectUris []string
+}
+
+func (q *Queries) UpdateOAuthClient(ctx context.Context, arg UpdateOAuthClientParams) error {
+	_, err := q.db.Exec(ctx, updateOAuthClient, arg.ID, arg.Name, arg.RedirectUris)
+	return err
 }

@@ -157,7 +157,7 @@ func (s *Server) registerAccount(a huma.API) {
 	Register(a, huma.Operation{OperationID: "revoke-authorized-app", Method: http.MethodDelete, Path: "/v1/me/authorized-apps/{client_id}",
 		Summary: "Revoke an application's access (refresh and access tokens)", Tags: []string{"account"}, DefaultStatus: http.StatusNoContent, Errors: []int{404}}, PermAuthenticated,
 		func(ctx context.Context, in *struct {
-			ClientID string `path:"client_id" maxLength:"100"`
+			ClientID string `path:"client_id" maxLength:"500"`
 		}) (*struct{}, error) {
 			sess := SessionFrom(ctx)
 			if sess == nil || s.OAuth == nil {

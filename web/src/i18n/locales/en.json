@@ -248,6 +248,7 @@
     "allow": "Allow",
     "deny": "Deny",
     "invalid": "This authorization request is invalid. Close this page.",
+    "publishedBy": "Published by:",
     "redirectsTo": "After you approve, your browser is sent to:",
     "unverified": "Anyone can register an application under any name. Only continue if you started this connection yourself and recognise this address."
   },
