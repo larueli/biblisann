@@ -114,3 +114,12 @@ SELECT cover_id, id, isbn13, provenance FROM (
 ) candidates
 WHERE candidate_rank <= 5
 ORDER BY cover_id, id;
+
+-- name: ResolveAuthors :one
+SELECT resolve_authors(sqlc.arg('names')::text[])::text[] AS names;
+
+-- name: ResolveSeries :one
+SELECT resolve_series(sqlc.arg('name')::text)::text AS name;
+
+-- name: LinkEditionNames :exec
+SELECT link_editions(ARRAY[sqlc.arg('edition_id')::uuid]);

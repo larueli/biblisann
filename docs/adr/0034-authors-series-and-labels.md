@@ -1,7 +1,7 @@
 # 0034. Authors and series as records, and labels
 
 Date: 2026-12-26
-Status: Proposed
+Status: Accepted
 
 ## Context
 

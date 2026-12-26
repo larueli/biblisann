@@ -2,6 +2,7 @@ package account_test
 
 import (
 	"bytes"
+	"context"
 	"testing"
 	"time"
 
@@ -54,5 +55,29 @@ func TestImportKeepsAnUnknownFinishDate(t *testing.T) {
 	page, err := e.rd.History(b, reading.HistoryInput{})
 	if err != nil || len(page.Items) != 1 || page.Items[0].FinishedOn != nil {
 		t.Fatalf("history: %+v %v", page.Items, err)
+	}
+}
+
+// An import runs in one long transaction. New names are registered before it, so that nobody else
+// adding a book by the same author waits for the import to finish: they survive its failure, and the
+// cleanup job collects them.
+func TestImportRegistersNamesBeforeItsTransaction(t *testing.T) {
+	e := newEnv(t)
+	ctx, _ := e.user(t, "me@example.org", false)
+	lib := importArchive(t, "library.ndjson", `{"format":"biblisann-library","version":1}
+{"t":"library","r":{"name":"Home"}}
+{"t":"edition","r":{"key":"a","title":"One","authors":["Jane Doe"],"series_name":"Cycle"}}
+{"t":"edition","r":{"key":"b","title":""}}
+`)
+	if _, err := e.acc.ImportLibrary(ctx, bytes.NewReader(lib)); err == nil {
+		t.Fatal("an invalid row must fail the import")
+	}
+	var authors, series, books int
+	if err := e.pool.QueryRow(context.Background(),
+		"SELECT (SELECT count(*) FROM authors), (SELECT count(*) FROM series), (SELECT count(*) FROM editions)").Scan(&authors, &series, &books); err != nil {
+		t.Fatal(err)
+	}
+	if authors != 1 || series != 1 || books != 0 {
+		t.Errorf("authors=%d series=%d books=%d", authors, series, books)
 	}
 }

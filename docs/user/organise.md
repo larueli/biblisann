@@ -22,6 +22,10 @@ On a phone, **Shelves**, lists, loans and settings are under **More**.
 
 Every account has a **wishlist**; **Lists** can hold books you do not own. Items you already own (any edition) are flagged. Under **Missing volumes**, one click adds every missing volume of a series to your wishlist.
 
+## Authors and series
+
+Two spellings that differ only in capitals, accents, punctuation or spacing are one author or series, as are "Doe, Jane" and "Jane Doe". Books are shown under the spelling already known.
+
 ## Shelves and places
 
 ![A place drawn as a bookcase](../assets/screenshots/shelves.png)

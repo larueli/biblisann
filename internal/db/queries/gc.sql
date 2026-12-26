@@ -60,3 +60,17 @@ WITH a AS (DELETE FROM provider_cache WHERE fetched_at < now() - make_interval(d
      m AS (DELETE FROM email_quota WHERE day < current_date - 7 RETURNING 1)
 SELECT ((SELECT count(*) FROM a) + (SELECT count(*) FROM b) + (SELECT count(*) FROM c) + (SELECT count(*) FROM d) + (SELECT count(*) FROM e)
       + (SELECT count(*) FROM f) + (SELECT count(*) FROM g) + (SELECT count(*) FROM h) + (SELECT count(*) FROM i) + (SELECT count(*) FROM j) + (SELECT count(*) FROM k) + (SELECT count(*) FROM m))::bigint;
+
+-- name: GCLinkDriftedEditions :one
+SELECT link_drifted_editions()::int;
+
+-- name: GCPurgeUnusedAuthors :execrows
+-- A record a writer is about to link is locked: it is skipped, not waited for.
+DELETE FROM authors WHERE id IN (
+    SELECT a.id FROM authors a WHERE NOT EXISTS (SELECT 1 FROM edition_authors ea WHERE ea.author_id = a.id)
+    FOR UPDATE SKIP LOCKED);
+
+-- name: GCPurgeUnusedSeries :execrows
+DELETE FROM series WHERE id IN (
+    SELECT s.id FROM series s WHERE NOT EXISTS (SELECT 1 FROM editions e WHERE e.series_id = s.id)
+    FOR UPDATE SKIP LOCKED);

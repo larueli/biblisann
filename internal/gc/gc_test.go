@@ -162,3 +162,35 @@ func TestRunSurvivesPurgedLentCopy(t *testing.T) {
 		t.Errorf("the loan keeps its history: %d %v", n, err)
 	}
 }
+
+// Authors and series nobody uses are collected, and a book written without links (by a replica still
+// on an older version) gets them back.
+func TestRunKeepsNamesAndBooksInStep(t *testing.T) {
+	ctx := context.Background()
+	pool := dbtest.Pool(t)
+	covers, _ := storage.NewLocal(t.TempDir())
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	for _, q := range []string{
+		"INSERT INTO works (id, title) VALUES ('00000000-0000-0000-0000-0000000000b1', 'Book')",
+		`INSERT INTO editions (work_id, title, authors, series_name) VALUES ('00000000-0000-0000-0000-0000000000b1', 'Book', '{"Jane Doe"}', 'Cycle')`,
+		"INSERT INTO authors (name) VALUES ('Nobody')",
+		"INSERT INTO series (name) VALUES ('Nothing')",
+	} {
+		if _, err := pool.Exec(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := gc.Run(ctx, pool, covers, gc.Defaults(), log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Relinked != 1 || r.Authors != 1 || r.Series != 1 {
+		t.Errorf("report: %s", r)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM editions e JOIN edition_authors ea ON ea.edition_id = e.id
+		JOIN authors a ON a.id = ea.author_id JOIN series s ON s.id = e.series_id
+		WHERE a.name = 'Jane Doe' AND s.name = 'Cycle'`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("relinked: %d %v", n, err)
+	}
+}
