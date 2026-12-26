@@ -31,6 +31,7 @@ import (
 	"github.com/larueli/biblisann/internal/passkeys"
 	"github.com/larueli/biblisann/internal/ratelimit"
 	"github.com/larueli/biblisann/internal/reading"
+	"github.com/larueli/biblisann/internal/recommend"
 	"github.com/larueli/biblisann/internal/scan"
 	"github.com/larueli/biblisann/internal/scim"
 	"github.com/larueli/biblisann/internal/telemetry"
@@ -59,6 +60,7 @@ type Deps struct {
 	Lists     *lists.Service
 	Labels    *labels.Service
 	Loans     *loans.Service
+	Recommend *recommend.Service
 	TokenSvc  *tokens.Service
 	Notify    *notify.Dispatcher
 	Channels  *notify.Channels
@@ -165,6 +167,7 @@ func New(d Deps) (http.Handler, huma.API) {
 	srv.registerCatalog(a)
 	srv.registerNames(a)
 	srv.registerLabels(a)
+	srv.registerRecommendations(a)
 	srv.registerJobs(a)
 	srv.registerSync(a)
 	srv.registerReading(a)

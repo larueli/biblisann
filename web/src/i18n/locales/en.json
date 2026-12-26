@@ -470,7 +470,16 @@
     "readEver": "Read in all",
     "toRead": "To read",
     "averageGrade": "Average grade",
-    "failed": "Could not load your library."
+    "failed": "Could not load your library.",
+    "readNext": "Read next",
+    "why": {
+      "next_in_series": "Next in {{name}}",
+      "to_read": "You marked it to read",
+      "liked_author": "You liked another book by {{name}}",
+      "on_list": "On your list {{name}}",
+      "liked_label": "Labelled {{name}}, like books you liked",
+      "long_on_shelf": "Waiting on the shelf for over a year"
+    }
   },
   "history": {
     "inProgress": "In progress",

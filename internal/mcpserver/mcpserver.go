@@ -23,17 +23,19 @@ import (
 	"github.com/larueli/biblisann/internal/lists"
 	"github.com/larueli/biblisann/internal/loans"
 	"github.com/larueli/biblisann/internal/reading"
+	"github.com/larueli/biblisann/internal/recommend"
 	"github.com/larueli/biblisann/internal/scan"
 )
 
 // Deps are the services the tools use.
 type Deps struct {
-	Version string
-	Library *library.Service
-	Scan    *scan.Service
-	Reading *reading.Service
-	Lists   *lists.Service
-	Loans   *loans.Service
+	Version   string
+	Library   *library.Service
+	Scan      *scan.Service
+	Reading   *reading.Service
+	Lists     *lists.Service
+	Loans     *loans.Service
+	Recommend *recommend.Service
 	// Charge takes extra quota tokens for a tool that weighs more than a plain request (provider
 	// lookups). It returns false, and how long to wait, when the quota is spent. Nil: unlimited.
 	Charge func(p *authz.Principal, cost int) (retryAfter time.Duration, ok bool)

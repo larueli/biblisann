@@ -26,6 +26,7 @@ import (
 	"github.com/larueli/biblisann/internal/oauth"
 	"github.com/larueli/biblisann/internal/providers"
 	"github.com/larueli/biblisann/internal/reading"
+	"github.com/larueli/biblisann/internal/recommend"
 	"github.com/larueli/biblisann/internal/scan"
 	"github.com/larueli/biblisann/internal/tokens"
 )
@@ -68,7 +69,7 @@ func TestMCPEndToEnd(t *testing.T) {
 	h, _ := api.New(api.Deps{Version: "t", Log: slog.New(slog.NewTextHandler(io.Discard, nil)), BaseURL: &url.URL{Scheme: "http", Host: "localhost"},
 		Auth: a, Library: lib, Tokens: api.MultiResolver{tk, oauthSvc}, OAuth: oauthSvc,
 		MCP: mcpserver.Handler(mcpserver.Deps{Version: "t", Library: lib, Scan: scan.New(cat, lib), Reading: reading.NewService(pool),
-			Lists: lists.NewService(pool, lib), Loans: loans.NewService(pool, lib)})})
+			Lists: lists.NewService(pool, lib), Loans: loans.NewService(pool, lib), Recommend: recommend.NewService(pool, lib)})})
 	srv := httptest.NewServer(h)
 	defer srv.Close()
 

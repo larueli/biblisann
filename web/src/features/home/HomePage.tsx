@@ -12,6 +12,7 @@ import { useCurrentLibrary } from "../library/currentLibrary";
 import { useLibraries } from "../library/useLibraries";
 import { BookRow } from "../reading/BookRow";
 import { useReadingList, useStats } from "../reading/queries";
+import { ReadNext } from "./ReadNext";
 
 type Item = Schemas["InstanceListItem"];
 
@@ -160,6 +161,7 @@ export function HomePage() {
         <>
           <OverdueLoans />
           <ReadingNow />
+          <ReadNext />
           <RecentlyAdded libraryId={libraryId} />
           <Figures />
         </>
