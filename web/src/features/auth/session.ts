@@ -104,6 +104,8 @@ export function useAuthActions() {
     },
     onSuccess: async () => {
       await clearLocalData(qc);
+      // A full load: nothing else would leave the page, and nothing of this user stays in memory.
+      window.location.assign("/login");
     },
   });
   return { login, register, logout, completeMfa, passkeyLogin };
