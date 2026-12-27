@@ -43,8 +43,8 @@ func longRequest(w http.ResponseWriter, r *http.Request, next http.Handler) {
 	next.ServeHTTP(w, r.WithContext(ctx))
 }
 
-// guardImports rejects unauthorized requests and limits concurrent buffered bodies before Huma
-// reads them: archive imports, which share their slots, and shelf photos.
+// guardImports rejects unauthorized requests and limits concurrent large bodies before they
+// are read: archive imports, which share their slots, and shelf photos.
 func guardImports(next http.Handler) http.Handler {
 	active := make(chan struct{}, 2)
 	photos := make(chan struct{}, photoUploads)
@@ -99,6 +99,13 @@ func guardImports(next http.Handler) http.Handler {
 			writeProblem(w, http.StatusServiceUnavailable, "too many imports")
 			return
 		}
+		if r.ContentLength > maxImportBytes {
+			writeProblem(w, http.StatusRequestEntityTooLarge, "the archive is too large")
+			return
+		}
+		// The import reads the body itself, as it arrives: bound its size and its time here.
+		r.Body = http.MaxBytesReader(w, r.Body, maxImportBytes)
+		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(importUpload))
 		longRequest(w, r, next)
 	})
 }

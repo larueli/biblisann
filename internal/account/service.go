@@ -383,7 +383,7 @@ func (s *Service) ImportLibrary(ctx context.Context, r io.Reader) (ImportReport,
 		return rep, authz.ErrForbidden
 	}
 	select {
-	case s.imports <- struct{}{}: // bounded memory: archives are held in RAM while they are imported
+	case s.imports <- struct{}{}: // bounded memory: each import holds its NDJSON entries in RAM
 		defer func() { <-s.imports }()
 	default:
 		return rep, ErrBusy

@@ -1,10 +1,11 @@
 package api
 
 import (
-	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -51,9 +52,32 @@ func requireAdmin(ctx context.Context) (*authz.Principal, error) {
 	return p, nil
 }
 
+// archiveUpload hands an import the request body as it arrives. A RawBody field would have Huma
+// hold the whole archive in memory first; guardImports bounds its size and the time it may take.
+type archiveUpload struct{ body io.Reader }
+
+// Resolve implements huma.Resolver.
+func (u *archiveUpload) Resolve(ctx huma.Context) []error {
+	u.body = ctx.BodyReader()
+	return nil
+}
+
+// archiveBody documents what archiveUpload reads, which Huma cannot infer.
+func archiveBody() *huma.RequestBody {
+	return &huma.RequestBody{Required: true, Content: map[string]*huma.MediaType{"application/x-tar": {
+		Schema: &huma.Schema{Type: "string", Format: "binary",
+			Extensions: map[string]any{"contentMediaType": "application/octet-stream"}},
+	}}}
+}
+
 func accountErr(s *Server, err error) error {
 	var sole *account.ErrSoleAdmin
+	var tooLarge *http.MaxBytesError
 	switch {
+	case errors.As(err, &tooLarge):
+		return huma.NewError(http.StatusRequestEntityTooLarge, "the archive is too large")
+	case errors.Is(err, os.ErrDeadlineExceeded):
+		return huma.NewError(http.StatusRequestTimeout, "the archive took too long to arrive")
 	case errors.As(err, &sole):
 		return huma.Error409Conflict(sole.Error())
 	case errors.Is(err, account.ErrLastInstanceAdmin):
@@ -172,11 +196,9 @@ func (s *Server) registerAccount(a huma.API) {
 	// ---- import (documented here; exports are plain downloads, see serveExport)
 	Register(a, huma.Operation{OperationID: "import-library", Method: http.MethodPost, Path: "/v1/libraries/import",
 		Summary: "Create a new library from a Biblisann library export (tar)", Description: "Send the archive as the request body (application/x-tar, at most 64 MiB). The caller becomes the administrator of the new library.",
-		Tags: []string{"account"}, Errors: []int{413, 422}, MaxBodyBytes: maxImportBytes, BodyReadTimeout: importUpload}, PermAuthenticated,
-		func(ctx context.Context, in *struct {
-			RawBody []byte `contentType:"application/x-tar"`
-		}) (*struct{ Body importReportBody }, error) {
-			rep, err := s.Account.ImportLibrary(ctx, bytes.NewReader(in.RawBody))
+		Tags: []string{"account"}, Errors: []int{413, 422}, RequestBody: archiveBody()}, PermAuthenticated,
+		func(ctx context.Context, in *archiveUpload) (*struct{ Body importReportBody }, error) {
+			rep, err := s.Account.ImportLibrary(ctx, in.body)
 			if err != nil {
 				return nil, accountErr(s, err)
 			}
@@ -185,11 +207,9 @@ func (s *Server) registerAccount(a huma.API) {
 	Register(a, huma.Operation{OperationID: "import-account", Method: http.MethodPost, Path: "/v1/me/import",
 		Summary:     "Restore personal data (lists, reading, grades, contacts, libraries) from an account export (tar)",
 		Description: "Libraries in the archive become new libraries. The profile in the archive is never applied.",
-		Tags:        []string{"account"}, Errors: []int{413, 422}, MaxBodyBytes: maxImportBytes, BodyReadTimeout: importUpload}, PermAuthenticated,
-		func(ctx context.Context, in *struct {
-			RawBody []byte `contentType:"application/x-tar"`
-		}) (*struct{ Body importReportBody }, error) {
-			rep, err := s.Account.ImportAccount(ctx, bytes.NewReader(in.RawBody))
+		Tags:        []string{"account"}, Errors: []int{413, 422}, RequestBody: archiveBody()}, PermAuthenticated,
+		func(ctx context.Context, in *archiveUpload) (*struct{ Body importReportBody }, error) {
+			rep, err := s.Account.ImportAccount(ctx, in.body)
 			if err != nil {
 				return nil, accountErr(s, err)
 			}
