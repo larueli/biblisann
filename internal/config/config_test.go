@@ -46,6 +46,7 @@ func TestDependentSettingErrorsUseFullNames(t *testing.T) {
 	}{
 		{map[string]string{"BIBLISANN_OIDC_ISSUER": "https://example.org"}, []string{"OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_CLIENT_SECRET_FILE"}},
 		{map[string]string{"BIBLISANN_LLM_PROVIDER": "anthropic"}, []string{"LLM_PROVIDER", "LLM_MODEL", "LLM_API_KEY", "LLM_API_KEY_FILE"}},
+		{map[string]string{"BIBLISANN_LLM_VISION_MODEL": "a-vision-model"}, []string{"LLM_VISION_MODEL", "LLM_PROVIDER"}},
 		{map[string]string{"BIBLISANN_SHOP_URL": "https://{query}.example.org/"}, []string{"SHOP_URL"}},
 		{map[string]string{"BIBLISANN_STORAGE_BACKEND": "s3"}, []string{"STORAGE_BACKEND", "S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY", "S3_SECRET_KEY_FILE"}},
 	}
@@ -237,8 +238,11 @@ func TestDefaultsOfLaterSettings(t *testing.T) {
 
 func TestLanguageModel(t *testing.T) {
 	c, err := Load(env(map[string]string{"BIBLISANN_LLM_PROVIDER": "openai", "BIBLISANN_LLM_MODEL": "a-model",
-		"BIBLISANN_SHOP_URL": "https://shop.example.org/?q={query}"}), Options{})
+		"BIBLISANN_SHOP_URL": "https://shop.example.org/?q={query}", "BIBLISANN_LLM_VISION_MODEL": "a-vision-model"}), Options{})
 	if err != nil || c.LLMURL != "https://api.openai.com/v1" || c.ShopURL != "https://shop.example.org/?q={query}" {
 		t.Fatalf("%v %q %q", err, c.LLMURL, c.ShopURL)
+	}
+	if c.LLMVisionModel != "a-vision-model" {
+		t.Errorf("vision model %q", c.LLMVisionModel)
 	}
 }

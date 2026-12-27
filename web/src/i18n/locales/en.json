@@ -614,5 +614,28 @@
     "shop": "Find in a shop",
     "catalogue_failed": "The book catalogue could not be asked; some suggestions may be missing.",
     "model_failed": "The language model did not answer; its suggestions are missing."
+  },
+  "photo": {
+    "title": "Add from a photo",
+    "off": "This server reads no photos.",
+    "sent": "Your photo is sent to {{host}} to read the titles on it. Biblisann does not keep it, but whoever runs that server may. Nothing is added before you have checked the list.",
+    "place": "Where are these books?",
+    "pick": "Photo of the shelf",
+    "reading": "Reading the photo… this can take a minute.",
+    "failed": "The photo could not be read.",
+    "nothing": "No title could be read. Try a closer, sharper photo.",
+    "review": "Check what was read: it can be wrong. Several authors are separated by commas.",
+    "keep": "Add {{title}}",
+    "bookTitle": "Title",
+    "authors": "Authors",
+    "authorNeeded": "Author (needed to add)",
+    "add_one": "Add {{count}} book",
+    "add_other": "Add {{count}} books",
+    "results": {
+      "added": "Added, to check",
+      "already_owned": "You already have it",
+      "failed": "Could not be added"
+    },
+    "link": "Add from a photo"
   }
 }

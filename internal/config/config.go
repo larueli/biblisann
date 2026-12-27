@@ -84,7 +84,9 @@ type Config struct {
 	LLMProvider string
 	LLMURL      string
 	LLMModel    string
-	LLMAPIKey   Secret
+	// LLMVisionModel reads shelf photos; empty: the feature is off.
+	LLMVisionModel string
+	LLMAPIKey      Secret
 	// ShopURL builds a link to buy a proposed book; it holds {isbn} or {query}. Empty: no link.
 	ShopURL string
 
@@ -152,6 +154,7 @@ func Load(src Sources, opts Options) (Config, error) {
 		S3Prefix:             r.str("S3_PREFIX", ""),
 		LLMProvider:          r.oneOf("LLM_PROVIDER", "", "", "openai", "anthropic"),
 		LLMModel:             r.str("LLM_MODEL", ""),
+		LLMVisionModel:       r.str("LLM_VISION_MODEL", ""),
 		ShopURL:              r.shopURL("SHOP_URL"),
 		SMTPHost:             r.str("SMTP_HOST", ""),
 		SMTPPort:             r.integer("SMTP_PORT", 587),
@@ -223,6 +226,9 @@ func Load(src Sources, opts Options) (Config, error) {
 	}
 	if strings.ContainsAny(c.LLMURL, "?#") {
 		r.fail("%sLLM_URL: must not have a query or fragment", prefix)
+	}
+	if c.LLMVisionModel != "" && c.LLMProvider == "" {
+		r.fail("%sLLM_VISION_MODEL needs %sLLM_PROVIDER", prefix, prefix)
 	}
 	if c.LLMProvider != "" && c.LLMModel == "" {
 		r.fail("%sLLM_MODEL is required when %sLLM_PROVIDER is set", prefix, prefix)

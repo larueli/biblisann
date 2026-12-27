@@ -170,6 +170,10 @@ func Build(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) (http.Handle
 	if err != nil {
 		return nil, nil, err
 	}
+	photoSvc, err := newPhoto(cfg, pool, libSvc)
+	if err != nil {
+		return nil, nil, err
+	}
 	readingSvc := reading.NewService(pool)
 	listsSvc := lists.NewService(pool, libSvc)
 	loansSvc := loans.NewService(pool, libSvc)
@@ -300,6 +304,7 @@ func Build(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) (http.Handle
 		Lists: listsSvc, Labels: labels.NewService(pool, libSvc), Loans: loansSvc,
 		Recommend: recommend.NewService(pool, libSvc),
 		Discover:  discoverSvc,
+		Photo:     photoSvc,
 		MCP: mcpserver.Handler(mcpserver.Deps{Version: version.Version(), ResourceMetadataURL: oauthSvc.ResourceMetadataURL(), Library: libSvc, Scan: scanSvc, Reading: readingSvc, Lists: listsSvc, Loans: loansSvc,
 			Recommend: recommend.NewService(pool, libSvc),
 			Charge: func(p *authz.Principal, cost int) (time.Duration, bool) {
