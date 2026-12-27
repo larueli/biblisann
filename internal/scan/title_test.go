@@ -3,6 +3,7 @@ package scan_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -127,5 +128,60 @@ func TestAddByTitle(t *testing.T) {
 	done, err := lib.UpdateInstance(ctx, first.Instance.ID, library.InstanceInput{EditionID: first.Instance.EditionID, ToCheck: &no})
 	if err != nil || done.ToCheck {
 		t.Fatalf("checked: %v %+v", err, done)
+	}
+}
+
+// A book typed by hand keeps its ISBN, so that scanning it later knows it is owned.
+func TestAddByTitleKeepsTheISBN(t *testing.T) {
+	ctx := context.Background()
+	pool := dbtest.Pool(t)
+	a, err := auth.NewService(pool, auth.RegistrationOpen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := a.Register(ctx, "me@example.org", "tulips in the garden", "Me")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx = authz.With(ctx, &authz.Principal{UserID: u.ID, Via: "session"})
+	lib := library.NewService(pool)
+	l, err := lib.CreateLibrary(ctx, "Home")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat := catalog.NewService(pool, catalog.Config{})
+	svc := scan.New(cat, lib)
+	in := scan.TitleInput{LibraryID: l.ID, Title: "The Glass Orchard", Authors: []string{"Ada Invented"},
+		ISBN: "978-0-306-40615-7", Checked: true, IdempotencyKey: "request-0001"}
+
+	first, err := svc.AddByTitle(ctx, in)
+	if err != nil || first.Status != scan.Added || first.Instance.ToCheck {
+		t.Fatalf("add: %v %+v", err, first)
+	}
+	if first.Edition.Isbn13 == nil || *first.Edition.Isbn13 != "9780306406157" {
+		t.Fatalf("isbn not kept: %v", first.Edition.Isbn13)
+	}
+	// A refresh from providers must not overwrite what was typed.
+	for _, field := range []string{`"title"`, `"authors"`} {
+		if !strings.Contains(string(first.Edition.Provenance), field) {
+			t.Errorf("%s not marked as typed by hand: %s", field, first.Edition.Provenance)
+		}
+	}
+	// The same ISBN under any title is a book already on the shelves.
+	other := in
+	other.Title, other.IdempotencyKey = "Another Title", "request-0002"
+	if res, err := svc.AddByTitle(ctx, other); err != nil || res.Status != scan.AlreadyOwned {
+		t.Fatalf("same isbn: %v %+v", err, res)
+	}
+	// The key of one book cannot be reused for the same words under another ISBN.
+	reused := in
+	reused.ISBN = "9782070612758"
+	if _, err := svc.AddByTitle(ctx, reused); !errors.Is(err, library.ErrIdempotencyConflict) {
+		t.Fatalf("reused key: %v", err)
+	}
+	bad := in
+	bad.ISBN, bad.IdempotencyKey = "9780306406158", "request-0003"
+	if _, err := svc.AddByTitle(ctx, bad); !errors.Is(err, catalog.ErrInvalidISBN) {
+		t.Fatalf("bad isbn: %v", err)
 	}
 }
