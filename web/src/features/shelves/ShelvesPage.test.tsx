@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../i18n";
 import { chooseLibrary } from "../library/currentLibrary";
@@ -20,6 +20,8 @@ vi.mock("../../api/client", () => {
     l2: [
       { id: "room", name: "Study", kind: "room", position: 0 },
       { id: "case", name: "Oak case", kind: "shelf", position: 3, parent_id: "room" },
+      { id: "s10", name: "Shelf 10", kind: "place", position: 0, parent_id: "case" },
+      { id: "s2", name: "Shelf 2", kind: "place", position: 0, parent_id: "case" },
     ],
   };
   return {
@@ -64,6 +66,16 @@ describe("ShelvesPage", () => {
     show();
     expect(await screen.findByRole("option", { name: "Study › Oak case" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "First shelf" })).toBeNull();
+  });
+
+  it("draws a bookcase in a room with its shelves as rows", async () => {
+    show();
+    const bookcase = await screen.findByRole("region", { name: "Oak case" });
+    expect(
+      within(bookcase)
+        .getAllByRole("region")
+        .map((r) => r.getAttribute("aria-label")),
+    ).toEqual(["Shelf 2", "Shelf 10", "Oak case (directly here)"]);
   });
 
   it("deletes a place only once confirmed", async () => {
