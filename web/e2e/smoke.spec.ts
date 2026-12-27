@@ -116,6 +116,26 @@ test("scan to list: register, create a library, add a book by ISBN, find it", as
   await page.getByRole("link", { name: "Discover" }).click();
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText(/^Searched on/)).toBeVisible();
+
+  // With no network the installed app still opens, answers "do I own this?" and keeps the scans.
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await page.context().setOffline(true);
+  await page.reload();
+  await expect(page.getByRole("status")).toContainText("cannot be reached");
+  await page.getByRole("link", { name: "Scan" }).click();
+  const isbn = page.getByLabel("ISBN", { exact: true });
+  const add = page.getByRole("button", { name: "Add", exact: true });
+  await isbn.fill("9782070612758");
+  await add.click();
+  await expect(page.getByText(/^You already own/)).toBeVisible();
+  await isbn.fill("9780306406157");
+  await add.click();
+  await expect(page.getByText(/^Added to the queue/)).toBeVisible();
+  await page.context().setOffline(false);
+  await expect(page.getByRole("listitem").filter({ hasText: "Fixture Handbook" })).toContainText(
+    "Added",
+    { timeout: 30_000 },
+  );
 });
 
 // The API viewers are hosted by the server itself and must work under its Content-Security-Policy.

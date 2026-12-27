@@ -1,5 +1,8 @@
 {
   "app": {
+    "offline": "Le serveur est injoignable. Vous pouvez toujours scanner : les livres seront ajoutés à son retour.",
+    "update": "Une nouvelle version est prête.",
+    "reload": "Recharger",
     "name": "Biblisann",
     "tagline": "Votre bibliothèque papier, dans votre poche."
   },

@@ -13,9 +13,10 @@ import {
   SettingsIcon,
   ShelvesIcon,
 } from "../components/icons";
-import { useAuthActions, useSession } from "../features/auth/session";
+import { isOffline, useAuthActions, useSession } from "../features/auth/session";
 import { LanguageSwitcher } from "../features/home/LanguageSwitcher";
 import { useCurrentLibrary } from "../features/library/currentLibrary";
+import { useOfflineSync } from "../offline/useOfflineSync";
 import { Footer } from "./Footer";
 import { muted, secondary } from "./ui";
 
@@ -60,6 +61,10 @@ function Account() {
 /** Side bar on wide screens, bottom bar (within thumb reach) on phones. */
 export function Shell({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
+  const session = useSession().data;
+  const libraryId = useCurrentLibrary();
+  const offline = isOffline(session);
+  useOfflineSync(offline ? undefined : session?.user.id, libraryId);
   const brand = (
     <Link to="/" className="font-display text-2xl font-bold text-accent">
       {t("app.name")}
@@ -114,6 +119,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </aside>
       <div className="mx-auto flex min-h-dvh w-full max-w-4xl min-w-0 flex-col gap-4 p-4 pb-24 md:p-8">
         <header className="md:hidden">{brand}</header>
+        {offline && (
+          <p role="status" className="rounded-lg bg-accent-soft p-3">
+            {t("app.offline")}
+          </p>
+        )}
         {children}
         <Footer />
       </div>

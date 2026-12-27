@@ -8,7 +8,9 @@ vi.mock("@tanstack/react-router", () => ({
     <a href={to}>{children}</a>
   ),
 }));
+vi.mock("../offline/useOfflineSync", () => ({ useOfflineSync: () => undefined }));
 vi.mock("../features/auth/session", () => ({
+  isOffline: () => false,
   useSession: () => ({ data: undefined }),
   useAuthActions: () => ({ logout: { mutate: () => undefined } }),
 }));

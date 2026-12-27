@@ -8,11 +8,11 @@ import {
   redirect,
 } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { api, setCsrfToken } from "../api/client";
 import { AuthorizePage } from "../features/auth/AuthorizePage";
 import { InvitePage } from "../features/auth/InvitePage";
 import { LoginPage } from "../features/auth/LoginPage";
 import { ResetPage } from "../features/auth/ResetPage";
+import { sessionQuery } from "../features/auth/session";
 import { BookPage } from "../features/book/BookPage";
 import { DiscoverPage } from "../features/discover/DiscoverPage";
 import { HomePage } from "../features/home/HomePage";
@@ -51,16 +51,7 @@ interface RouterContext {
 }
 
 async function requireSession(queryClient: QueryClient) {
-  const session = await queryClient.fetchQuery({
-    queryKey: ["session"],
-    queryFn: async () => {
-      const { data, response } = await api.GET("/v1/auth/session");
-      if (response.status === 401 || !data) return null;
-      setCsrfToken(data.csrf_token);
-      return data;
-    },
-    staleTime: 5 * 60 * 1000,
-  });
+  const session = await queryClient.fetchQuery(sessionQuery);
   if (!session)
     throw redirect({
       to: "/login",

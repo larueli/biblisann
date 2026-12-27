@@ -1,14 +1,25 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, problemMessage } from "../../api/client";
+import { api, problemMessage, type Schemas } from "../../api/client";
 import type { paths } from "../../api/schema";
+import { recall, remember } from "../../offline/remember";
 
 export function useLibraries() {
   return useQuery({
     queryKey: ["libraries"],
+    // Remembered so that the scan entry still has a library with no network.
     queryFn: async () => {
-      const { data } = await api.GET("/v1/libraries");
-      if (!data) throw new Error("libraries request failed");
-      return data;
+      try {
+        const { data } = await api.GET("/v1/libraries");
+        if (data) {
+          remember("libraries", data);
+          return data;
+        }
+      } catch {
+        /* no network */
+      }
+      const known = recall<Schemas["LibraryBody"][]>("libraries");
+      if (!known) throw new Error("libraries request failed");
+      return known;
     },
   });
 }
