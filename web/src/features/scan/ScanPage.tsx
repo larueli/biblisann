@@ -2,7 +2,7 @@ import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { field, primary } from "../../app/ui";
+import { field, primary, secondary } from "../../app/ui";
 import { normalizeIsbn } from "../../lib/isbn";
 import { dbForUser } from "../../offline/db";
 import {
@@ -16,6 +16,7 @@ import { isOffline, useSession } from "../auth/session";
 import { PhotoLink } from "../photo/PhotoLink";
 import { BulkIsbns } from "./BulkIsbns";
 import { createDetector } from "./scanner";
+import { TypeABook } from "./TypeABook";
 
 export function ScanPage() {
   const userId = useSession().data?.user.id;
@@ -32,6 +33,8 @@ function UserScanPage({ userId }: { userId: string }) {
   const [manual, setManual] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [cameraError, setCameraError] = useState(false);
+  // The book being typed by hand; `key` is its place in the recent scans, when it came from there.
+  const [typing, setTyping] = useState<{ isbn?: string; key?: string } | null>(null);
   const lastSeen = useRef<{ code: string; at: number }>({ code: "", at: 0 });
   const outbox = useLiveQuery(
     () => db.outbox.orderBy("createdAt").reverse().limit(30).toArray(),
@@ -125,6 +128,13 @@ function UserScanPage({ userId }: { userId: string }) {
     };
   }, [handleCode]);
 
+  async function typed(title: string) {
+    if (typing?.key) await db.outbox.update(typing.key, { status: "added", title });
+    setTyping(null);
+    setMessage(t("scan.typed", { title }));
+    void sync();
+  }
+
   function submitManual(e: FormEvent) {
     e.preventDefault();
     void handleCode(manual);
@@ -168,6 +178,25 @@ function UserScanPage({ userId }: { userId: string }) {
           {message}
         </p>
       )}
+      {reachable && (
+        <button
+          type="button"
+          className={`${secondary} self-start`}
+          aria-expanded={typing !== null}
+          onClick={() => setTyping(typing ? null : {})}
+        >
+          {t("scan.typeBook")}
+        </button>
+      )}
+      {reachable && typing && (
+        <TypeABook
+          key={typing.key ?? ""}
+          libraryId={libraryId}
+          isbn={typing.isbn}
+          placeId={placeId}
+          onAdded={(title) => void typed(title)}
+        />
+      )}
       <PhotoLink libraryId={libraryId} />
       <BulkIsbns db={db} libraryId={libraryId} {...(placeId ? { placeId } : {})} />
       <section>
@@ -179,6 +208,15 @@ function UserScanPage({ userId }: { userId: string }) {
                 <span>{o.title ?? o.isbn13}</span>
                 <span>{t(`scan.status.${o.status}`)}</span>
               </div>
+              {o.status === "not_found" && reachable && (
+                <button
+                  type="button"
+                  className="self-start underline"
+                  onClick={() => setTyping({ isbn: o.isbn13, key: o.key })}
+                >
+                  {t("scan.typeIt")}
+                </button>
+              )}
               {o.similarNames && (
                 <Link to="/names" className="underline">
                   {t("scan.similar", { names: o.similarNames.join(", ") })}

@@ -1041,7 +1041,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add a book known by its title and author, marked to check (safe to replay with the same Idempotency-Key) */
+        /** Add a book by its title and author, marked to check unless said otherwise (safe to replay with the same Idempotency-Key) */
         post: operations["add-book-by-title"];
         delete?: never;
         options?: never;
@@ -2234,6 +2234,10 @@ export interface components {
             /** @description Add the copy even if I already own this work. */
             allow_duplicate?: boolean;
             authors: string[];
+            /** @description Typed from the book in hand: not marked to check. */
+            checked?: boolean;
+            /** @description Kept with the book, so that a later scan finds it. */
+            isbn?: string;
             place_id?: string;
             title: string;
         };
