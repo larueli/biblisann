@@ -8,7 +8,11 @@
 
 ## Offline
 
-Install the app (browser menu: *Install app* / *Add to Home screen*). The list of your books is kept on the phone and refreshed whenever you are online. In a shop without network, scan a book: Biblisann answers from the phone whether you own it. New scans wait in a queue and are sent when the network returns; sending twice never creates two copies.
+Install the app (browser menu: *Install app* / *Add to Home screen*). The list of books of the library you have chosen is kept on the phone and refreshed while you use the app online. In a shop without network, scan a book: Biblisann answers from the phone whether you own it. New scans wait in a queue and are sent when the network returns; sending twice never creates two copies.
+
+With no network, or when the server cannot be reached, the app opens as the last signed-in user and says so. **Scan** works, by camera or by typing the ISBN; the other screens need the server. For this the device remembers your account details and library names, and signing out removes them. A session ended from elsewhere is only noticed when the device next reaches the server.
+
+When the server has been upgraded, the app says a new version is ready and offers to reload.
 
 Offline books and queued scans are kept separately for each account. The app verifies the signed-in account before sending queued scans, so they wait while the session cannot be verified. When the scanner reconnects, it removes cached books from libraries you can no longer read; pending scans for those libraries remain queued if access is restored. Signing out removes that account's offline data, including pending scans.
 

@@ -1,19 +1,52 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, problemMessage, setCsrfToken } from "../../api/client";
+import { api, problemMessage, type Schemas, setCsrfToken } from "../../api/client";
 import { dbForUser } from "../../offline/db";
+import { forgetRemembered, recall, remember } from "../../offline/remember";
 import { getPasskey } from "./passkeys";
+
+/**
+ * The signed-in user, null when there is none. With the server out of reach, the last one seen,
+ * without a CSRF token: enough to open the app and scan, not to change anything.
+ */
+export async function fetchSession() {
+  try {
+    const { data, response } = await api.GET("/v1/auth/session");
+    if (response.status === 401) {
+      forgetRemembered();
+      return null;
+    }
+    if (data) {
+      setCsrfToken(data.csrf_token);
+      remember("user", data.user);
+      return data;
+    }
+    if (response.status < 500) return null;
+  } catch {
+    /* no network */
+  }
+  const user = recall<Schemas["UserBody"]>("user");
+  return user ? { user, csrf_token: "", expires_at: "" } : null;
+}
+
+type Session = Awaited<ReturnType<typeof fetchSession>>;
+
+export const sessionQuery = {
+  queryKey: ["session"],
+  queryFn: fetchSession,
+  // A session recalled offline is asked again at once, and until the server answers.
+  staleTime: (q: { state: { data?: Session | undefined } }) =>
+    isOffline(q.state.data) ? 0 : 5 * 60 * 1000,
+};
+
+/** Whether this session was recalled because the server could not be reached. */
+export function isOffline(session: Session | undefined): boolean {
+  return session?.csrf_token === "";
+}
 
 export function useSession() {
   return useQuery({
-    queryKey: ["session"],
-    queryFn: async () => {
-      const { data, response } = await api.GET("/v1/auth/session");
-      if (response.status === 401) return null;
-      if (!data) throw new Error("session request failed");
-      setCsrfToken(data.csrf_token);
-      return data;
-    },
-    staleTime: 5 * 60 * 1000,
+    ...sessionQuery,
+    refetchInterval: (q) => (isOffline(q.state.data) ? 15_000 : false),
   });
 }
 
@@ -81,6 +114,7 @@ export async function clearLocalData(qc: QueryClient): Promise<void> {
   const session = qc.getQueryData<{ user: { id: string } } | null>(["session"]);
   qc.clear();
   qc.setQueryData(["session"], null);
+  forgetRemembered();
   setCsrfToken("");
   try {
     if (session) await dbForUser(session.user.id).delete();

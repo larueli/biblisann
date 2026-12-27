@@ -1,5 +1,8 @@
 {
   "app": {
+    "offline": "The server cannot be reached. You can still scan: books are added when it is back.",
+    "update": "A new version is ready.",
+    "reload": "Reload",
     "name": "Biblisann",
     "tagline": "Your physical library, in your pocket."
   },

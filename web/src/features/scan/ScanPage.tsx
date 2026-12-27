@@ -12,7 +12,7 @@ import {
   reconcileLibraries,
   syncIndex,
 } from "../../offline/sync";
-import { useSession } from "../auth/session";
+import { isOffline, useSession } from "../auth/session";
 import { PhotoLink } from "../photo/PhotoLink";
 import { BulkIsbns } from "./BulkIsbns";
 import { createDetector } from "./scanner";
@@ -74,11 +74,14 @@ function UserScanPage({ userId }: { userId: string }) {
     [db, libraryId, placeId, sync, t],
   );
 
+  // The "online" event covers the device's own network; a server that was down and came back
+  // shows as a session that answers again.
+  const reachable = !isOffline(useSession().data);
   useEffect(() => {
-    void sync();
+    if (reachable) void sync();
     window.addEventListener("online", sync);
     return () => window.removeEventListener("online", sync);
-  }, [sync]);
+  }, [sync, reachable]);
 
   useEffect(() => {
     let stopped = false;

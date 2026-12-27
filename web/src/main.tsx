@@ -4,11 +4,16 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createAppRouter } from "./app/router";
+import { offerUpdate, UpdateNotice } from "./app/UpdateNotice";
 import { StepUpDialog } from "./features/auth/StepUpDialog";
 import "./i18n";
 import "./index.css";
 
-const queryClient = new QueryClient();
+// "always": with the device offline, a query runs and fails (or answers from what is remembered)
+// instead of waiting for ever.
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { networkMode: "always", refetchOnReconnect: true } },
+});
 const router = createAppRouter(queryClient);
 
 const root = document.getElementById("root");
@@ -19,9 +24,13 @@ createRoot(root).render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
       <StepUpDialog />
+      <UpdateNotice />
     </QueryClientProvider>
   </StrictMode>,
 );
 
-// "prompt" mode: the new service worker waits; an update prompt UI comes with Slice 1.
-registerSW({ immediate: true });
+// "prompt" mode: the new service worker waits until the user asks for it (UpdateNotice).
+const update = registerSW({
+  immediate: true,
+  onNeedRefresh: () => offerUpdate(() => void update(true)),
+});
