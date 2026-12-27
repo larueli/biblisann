@@ -49,9 +49,7 @@ func Photo(data []byte) ([]byte, error) {
 	if edge := max(b.Dx(), b.Dy()); edge > photoEdge {
 		height = max(1, b.Dy()*photoEdge/edge)
 	}
-	// Photos are large: CatmullRom would hold an intermediate of 32 bytes per destination column
-	// and source row, some 160 MB here. This scaler holds none.
-	out, _, _, err := encode(flatten(src), height, 85, xdraw.ApproxBiLinear)
+	out, _, _, err := encode(flatten(src), height, 85)
 	return out, err
 }
 
@@ -90,11 +88,11 @@ func Process(data []byte) (*Result, error) {
 		return nil, err
 	}
 	flat := flatten(src)
-	full, w, h, err := encode(flat, fullHeight, 85, xdraw.CatmullRom)
+	full, w, h, err := encode(flat, fullHeight, 85)
 	if err != nil {
 		return nil, err
 	}
-	thumb, _, _, err := encode(flat, thumbHeight, 80, xdraw.CatmullRom)
+	thumb, _, _, err := encode(flat, thumbHeight, 80)
 	if err != nil {
 		return nil, err
 	}
@@ -110,12 +108,19 @@ func flatten(src image.Image) *image.RGBA {
 	return dst
 }
 
-func encode(src *image.RGBA, maxH, quality int, scaler xdraw.Scaler) ([]byte, int, int, error) {
+// sharpBudget bounds the pixels of the intermediate CatmullRom keeps, one per destination column
+// and source row at 32 bytes each: 80 MB. Covers of usual shapes stay well under it.
+const sharpBudget = 2_500_000
+
+func encode(src *image.RGBA, maxH, quality int) ([]byte, int, int, error) {
 	b := src.Bounds()
 	w, h := b.Dx(), b.Dy()
 	out := image.Image(src)
 	if h > maxH {
-		w = max(1, w*maxH/h)
+		scaler := xdraw.Scaler(xdraw.CatmullRom)
+		if w = max(1, w*maxH/h); w*h > sharpBudget {
+			scaler = xdraw.ApproxBiLinear // softer, but keeps no intermediate
+		}
 		h = maxH
 		dst := image.NewRGBA(image.Rect(0, 0, w, h))
 		scaler.Scale(dst, dst.Bounds(), src, b, xdraw.Over, nil)
