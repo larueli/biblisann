@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"image/jpeg"
 	"image/png"
+	"runtime"
 	"testing"
 )
 
@@ -55,6 +56,24 @@ func TestProcessRejects(t *testing.T) {
 	} {
 		if _, err := Process(data); err == nil {
 			t.Errorf("%s accepted", name)
+		}
+	}
+}
+
+// A very wide picture must not cost hundreds of megabytes to resize: the server has little memory.
+func TestProcessMemoryIsBounded(t *testing.T) {
+	for _, tc := range []struct{ w, h int }{{7400, 810}, {2400, 2400}} {
+		data := pngOf(tc.w, tc.h)
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		if _, err := Process(data); err != nil {
+			t.Fatal(err)
+		}
+		runtime.ReadMemStats(&after)
+		if got := (after.TotalAlloc - before.TotalAlloc) >> 20; got > 180 {
+			t.Errorf("%dx%d allocated %d MiB", tc.w, tc.h, got)
+		} else {
+			t.Logf("%dx%d allocated %d MiB", tc.w, tc.h, got)
 		}
 	}
 }
