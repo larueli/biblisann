@@ -8,7 +8,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { ShelvesIcon } from "../../components/icons";
 import { LabelPicker } from "../labels/LabelPicker";
 import { useCurrentLibrary } from "../library/currentLibrary";
-import { Board, type Item } from "./Bookcase";
+import { Board, Case, type Item } from "./Bookcase";
 import { AddPlace, PlaceEditor } from "./PlaceEditor";
 import { orderPlaces } from "./placeTree";
 
@@ -54,7 +54,6 @@ function Shelves({ libraryId }: { libraryId: string }) {
   const all: Place[] = places.data ?? [];
   const ordered = orderPlaces(all);
   const current = all.find((p) => p.id === placeId) ?? ordered[0]?.place;
-  const layers = current ? all.filter((p) => p.parent_id === current.id) : [];
   const show = (id: string) => {
     setPlaceId(id);
     setAdding(false);
@@ -158,24 +157,13 @@ function Shelves({ libraryId }: { libraryId: string }) {
             libraryId={libraryId}
             name={current.name}
           />
-          {/* The bookcase: one board per layer, then what stands on the place itself. */}
-          <div className="rounded-lg border-x-[10px] border-t-[10px] border-amber-800 bg-surface dark:border-amber-900">
-            {layers.map((l) => (
-              <Board
-                key={l.id}
-                {...board}
-                placeId={l.id}
-                label={l.name}
-                onOpen={() => show(l.id)}
-              />
-            ))}
-            <Board
-              key={current.id}
-              {...board}
-              placeId={current.id}
-              label={layers.length > 0 ? t("shelves.onTop", { name: current.name }) : current.name}
-            />
-          </div>
+          <Case
+            key={current.id}
+            {...board}
+            place={current}
+            places={ordered.map((e) => e.place)}
+            onOpen={show}
+          />
           <p className={muted}>{t("shelves.hint")}</p>
         </>
       )}

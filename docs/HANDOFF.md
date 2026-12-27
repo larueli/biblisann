@@ -65,9 +65,9 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 - Request bodies of imports are still buffered by Huma (64 MiB); only covers are spooled to disk. True streaming needs a plain handler (spec impact); tracked in the roadmap.
 - Decisions the owner did not spell out and that are my choices: catalog edits are administrators only; email confirmation uses a code, not a link; quotas are request-based only (no storage quota).
 
-## In progress (2026-12-26)
+## Latest (2026-12-27)
 
-ADR 0036. Rules (#53), books to read or get (#54) and add by title and author (#56) are merged. Shelf photos (`internal/photo`, `web/src/features/photo`, `BIBLISANN_LLM_VISION_MODEL`, migration 00031) are on `feat/shelf-photo`. Consent is per photo (the request names the host shown), with 20 photos per user per day. Left: bookcase view (`web/src/features/shelves/Bookcase.tsx` draws one place). The model adapters, image requests included, were tested against fakes only, never a live model. The Helm chart takes the `LLM_*` and `SHOP_URL` settings through `extraEnv`; `deploy/compose/.env.example` was not updated (agents may not read it).
+ADR 0036. Rules (#53), books to read or get (#54) and add by title and author (#56) are merged. Shelf photos (`internal/photo`, `web/src/features/photo`, `BIBLISANN_LLM_VISION_MODEL`, migration 00031) are merged (#57). Consent is per photo (the request names the host shown), with 20 photos per user per day. The bookcase view (`Case` in `web/src/features/shelves/Bookcase.tsx`) completes the ADR: any place holding places gets its own case, whatever its `kind`, which the web app does not set. The model adapters, image requests included, were tested against fakes only, never a live model. The Helm chart takes the `LLM_*` and `SHOP_URL` settings through `extraEnv`; `deploy/compose/.env.example` was not updated (agents may not read it).
 
 ## Commands that matter right now
 

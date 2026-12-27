@@ -2,13 +2,20 @@ interface Node {
   id: string;
   name: string;
   parent_id?: string | undefined;
+  position?: number | undefined;
 }
 
-/** Places as a flat list, each after its parent, with its depth and the way to it. */
+// Shelves are told apart by their names: "Shelf 2" comes before "Shelf 10".
+const byName = new Intl.Collator(undefined, { numeric: true });
+
+/** Places as a flat list, in order, each after its parent, with its depth and the way to it. */
 export function orderPlaces<P extends Node>(places: P[]) {
   const out: { place: P; depth: number; path: string }[] = [];
+  const sorted = [...places].sort(
+    (a, b) => (a.position ?? 0) - (b.position ?? 0) || byName.compare(a.name, b.name),
+  );
   const walk = (parent: string | undefined, depth: number, above: string) => {
-    for (const place of places) {
+    for (const place of sorted) {
       if (place.parent_id !== parent) continue;
       const path = above ? `${above} › ${place.name}` : place.name;
       out.push({ place, depth, path });

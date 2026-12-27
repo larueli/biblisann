@@ -45,6 +45,77 @@ function Spine({
   );
 }
 
+type Place = Schemas["PlaceBody"];
+
+type BoardActions = {
+  libraryId: string;
+  selected: string | null;
+  onSelect: (i: Item) => void;
+  onDropBook: (instanceId: string, placeId: string | null) => void;
+};
+
+/**
+ * A place drawn as a bookcase: one row for each place inside it, then what stands on the place
+ * itself. A place inside that holds places too, such as a bookcase in a room, gets its own case.
+ */
+export function Case({
+  place,
+  places,
+  onOpen,
+  ...actions
+}: BoardActions & {
+  place: Place;
+  /** Every place of the library, in the order to draw them. */
+  places: Place[];
+  /** Look into one of the places inside on its own. */
+  onOpen: (id: string) => void;
+}) {
+  const { t } = useTranslation();
+  const inside = places.filter((p) => p.parent_id === place.id);
+  const holdsPlaces = (p: Place) => places.some((c) => c.parent_id === p.id);
+  return (
+    // A room holding bookcases is not one itself: only the innermost cases are framed in wood.
+    <div
+      className={
+        inside.some(holdsPlaces)
+          ? "flex flex-col gap-4"
+          : "rounded-lg border-x-[10px] border-t-[10px] border-amber-800 bg-surface dark:border-amber-900"
+      }
+    >
+      {inside.map((p) =>
+        holdsPlaces(p) ? (
+          <section key={p.id} aria-label={p.name}>
+            <h2 className="px-2 pb-1 font-semibold">
+              <button
+                type="button"
+                className="underline-offset-4 hover:underline"
+                onClick={() => onOpen(p.id)}
+              >
+                {p.name}
+              </button>
+            </h2>
+            <Case {...actions} place={p} places={places} onOpen={onOpen} />
+          </section>
+        ) : (
+          <Board
+            key={p.id}
+            {...actions}
+            placeId={p.id}
+            label={p.name}
+            onOpen={() => onOpen(p.id)}
+          />
+        ),
+      )}
+      <Board
+        key={place.id}
+        {...actions}
+        placeId={place.id}
+        label={inside.length > 0 ? t("shelves.onTop", { name: place.name }) : place.name}
+      />
+    </div>
+  );
+}
+
 /** One board and the books standing on it, as spines. It accepts dropped books. */
 export function Board({
   libraryId,
@@ -54,15 +125,11 @@ export function Board({
   selected,
   onSelect,
   onDropBook,
-}: {
-  libraryId: string;
+}: BoardActions & {
   placeId: string | null;
   label: string;
   /** Set on a layer, to look into it on its own. */
   onOpen?: (() => void) | undefined;
-  selected: string | null;
-  onSelect: (i: Item) => void;
-  onDropBook: (instanceId: string, placeId: string | null) => void;
 }) {
   const { t } = useTranslation();
   const items = useQuery({
