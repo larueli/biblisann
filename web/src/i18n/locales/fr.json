@@ -641,5 +641,26 @@
       "failed": "N’a pas pu être ajouté"
     },
     "link": "Ajouter à partir d’une photo"
+  },
+  "copy": {
+    "title": "Mon exemplaire",
+    "edit": "Modifier ou retirer",
+    "got": "Obtenu le",
+    "condition": "État",
+    "conditions": {
+      "ok": "Bon",
+      "worn": "Usé",
+      "damaged": "Abîmé"
+    },
+    "kind": "Support",
+    "kinds": {
+      "print": "Papier",
+      "ebook": "Numérique"
+    },
+    "remove": "Retirer ce livre",
+    "removeWarning": "Retirer cet exemplaire de la bibliothèque ? Vous pourrez annuler à l’écran suivant.",
+    "confirmRemove": "Oui, le retirer",
+    "removed": "Le livre a été retiré.",
+    "undo": "Annuler"
   }
 }
