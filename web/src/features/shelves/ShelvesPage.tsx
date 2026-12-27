@@ -150,15 +150,16 @@ function Shelves({ libraryId }: { libraryId: string }) {
               onShow={show}
             />
           )}
+          {/* Siblings need distinct keys, or React leaves old ones on screen. */}
           <LabelPicker
-            key={current.id}
+            key={`labels:${current.id}`}
             kind="places"
             targetId={current.id}
             libraryId={libraryId}
             name={current.name}
           />
           <Case
-            key={current.id}
+            key={`case:${current.id}`}
             {...board}
             place={current}
             places={ordered.map((e) => e.place)}

@@ -71,6 +71,11 @@ ADR 0036. Rules (#53), books to read or get (#54) and add by title and author (#
 
 The PWA opens offline as the last signed-in user (`web/src/offline/remember.ts`, no token stored); scanning works, other screens need the server, and there is no offline search by title yet. Not tried on a real phone.
 
+Two web fixes followed (branch `fix/shelves-duplicate-button`): sign-out now loads `/login`
+(before, the page changed only at the next click), and the Shelves screen no longer keeps one more
+labels button each time the place is changed (two siblings shared a React key). Open with the owner:
+show the places on Shelves as levels rather than one flat list.
+
 ## Commands that matter right now
 
 - `make check` (slow: tests with containers), `make build`, `make dev`, `make e2e`, `make generate`, `make docs`

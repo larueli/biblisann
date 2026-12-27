@@ -78,6 +78,14 @@ describe("ShelvesPage", () => {
     ).toEqual(["Shelf 2", "Shelf 10", "Oak case (directly here)"]);
   });
 
+  it("offers one labels button however often the place is changed", async () => {
+    show();
+    const choose = await screen.findByRole("combobox", { name: "Shelf or room" });
+    for (const id of ["case", "s2", "s10", "room"])
+      fireEvent.change(choose, { target: { value: id } });
+    expect(screen.getAllByRole("button", { name: /^Labels of/ })).toHaveLength(1);
+  });
+
   it("deletes a place only once confirmed", async () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Edit place" }));

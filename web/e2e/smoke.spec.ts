@@ -136,6 +136,12 @@ test("scan to list: register, create a library, add a book by ISBN, find it", as
     "Added",
     { timeout: 30_000 },
   );
+
+  // Signing out leaves the page at once, with no further click.
+  await page.getByRole("link", { name: "Back to the library" }).click();
+  await page.getByRole("link", { name: "More" }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
 });
 
 // The API viewers are hosted by the server itself and must work under its Content-Security-Policy.
