@@ -376,7 +376,8 @@
   "shelves": {
     "title": "Shelves",
     "noPlaces": "No places yet. A place is a room, a bookcase or a shelf; places can sit inside one another.",
-    "choose": "Shelf or room",
+    "all": "All places",
+    "path": "You are here",
     "hint": "Tap a book to open or move it. With a mouse, you can also drag it to another board.",
     "onTop": "{{name}} (directly here)",
     "unplaced": "Books without a place",

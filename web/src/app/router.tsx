@@ -143,7 +143,14 @@ const sharingRoute = guarded("/settings/sharing", inShell(SharingSettings));
 const dataRoute = guarded("/settings/data", inShell(DataSettings));
 const adminRoute = guarded("/settings/admin", inShell(AdminSettings));
 const namesRoute = guarded("/names", inShell(NamesPage));
-const shelvesRoute = guarded("/shelves", inShell(ShelvesPage));
+const shelvesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/shelves",
+  validateSearch: (s: Record<string, unknown>): { place?: string } =>
+    typeof s.place === "string" ? { place: s.place } : {},
+  beforeLoad: ({ context }) => requireSession(context.queryClient),
+  component: inShell(ShelvesPage),
+});
 
 const scanRoute = createRoute({
   getParentRoute: () => rootRoute,

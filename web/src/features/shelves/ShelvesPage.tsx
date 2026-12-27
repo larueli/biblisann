@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, problemMessage, type Schemas } from "../../api/client";
@@ -9,8 +9,9 @@ import { ShelvesIcon } from "../../components/icons";
 import { LabelPicker } from "../labels/LabelPicker";
 import { useCurrentLibrary } from "../library/currentLibrary";
 import { Board, Case, type Item } from "./Bookcase";
+import { Path, PlaceCards } from "./Levels";
 import { AddPlace, PlaceEditor } from "./PlaceEditor";
-import { orderPlaces } from "./placeTree";
+import { ancestors, indented, orderPlaces } from "./placeTree";
 
 type Place = Schemas["PlaceBody"];
 
@@ -47,16 +48,20 @@ function Shelves({ libraryId }: { libraryId: string }) {
       return data;
     },
   });
-  const [placeId, setPlaceId] = useState("");
+  // The place on screen is in the address, so that the phone's back button goes up again.
+  const { place: placeId } = useSearch({ strict: false }) as { place?: string };
+  const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState<Item | null>(null);
   const all: Place[] = places.data ?? [];
   const ordered = orderPlaces(all);
-  const current = all.find((p) => p.id === placeId) ?? ordered[0]?.place;
+  const inOrder = ordered.map((e) => e.place);
+  const current = all.find((p) => p.id === placeId);
   const show = (id: string) => {
-    setPlaceId(id);
+    void navigate({ to: "/shelves", search: id ? { place: id } : {} });
     setAdding(false);
+    setEditing(false);
   };
 
   const move = useMutation({
@@ -97,7 +102,7 @@ function Shelves({ libraryId }: { libraryId: string }) {
     <main className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-3xl">{t("shelves.title")}</h1>
-        {current && (
+        {all.length > 0 && (
           <button
             type="button"
             className={secondary}
@@ -114,24 +119,23 @@ function Shelves({ libraryId }: { libraryId: string }) {
           <AddPlace libraryId={libraryId} label={t("places.name")} />
         </EmptyState>
       )}
-      {adding && (
-        <AddPlace libraryId={libraryId} label={t("places.name")} onAdded={(p) => show(p.id)} />
+      {all.length > 0 && (
+        <Path above={ancestors(all, current?.id ?? "")} current={current} onShow={show} />
       )}
+      {adding && (
+        <AddPlace
+          key={current?.id ?? ""}
+          libraryId={libraryId}
+          parentId={current?.id}
+          label={t(current ? "places.addInside" : "places.name")}
+          onAdded={() => setAdding(false)}
+        />
+      )}
+      {!current && <PlaceCards places={inOrder} onShow={show} />}
       {current && (
         <>
-          <div className="flex items-center gap-2">
-            <select
-              className={`${field} min-w-0 flex-1`}
-              aria-label={t("shelves.choose")}
-              value={current.id}
-              onChange={(e) => show(e.target.value)}
-            >
-              {ordered.map((e) => (
-                <option key={e.place.id} value={e.place.id}>
-                  {e.path}
-                </option>
-              ))}
-            </select>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="min-w-0 truncate text-2xl">{current.name}</h2>
             <button
               type="button"
               className={secondary}
@@ -151,18 +155,20 @@ function Shelves({ libraryId }: { libraryId: string }) {
             />
           )}
           {/* Siblings need distinct keys, or React leaves old ones on screen. */}
-          <LabelPicker
-            key={`labels:${current.id}`}
-            kind="places"
-            targetId={current.id}
-            libraryId={libraryId}
-            name={current.name}
-          />
+          <div key={`labels:${current.id}`} className="flex items-start gap-2">
+            <span className={muted}>{t("labels.title")}</span>
+            <LabelPicker
+              kind="places"
+              targetId={current.id}
+              libraryId={libraryId}
+              name={current.name}
+            />
+          </div>
           <Case
             key={`case:${current.id}`}
             {...board}
             place={current}
-            places={ordered.map((e) => e.place)}
+            places={inOrder}
             onOpen={show}
           />
           <p className={muted}>{t("shelves.hint")}</p>
@@ -194,7 +200,7 @@ function Shelves({ libraryId }: { libraryId: string }) {
                 <option value="">{t("shelves.unplaced")}</option>
                 {ordered.map((e) => (
                   <option key={e.place.id} value={e.place.id}>
-                    {e.path}
+                    {indented(e)}
                   </option>
                 ))}
               </select>
