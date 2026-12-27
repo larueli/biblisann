@@ -9,52 +9,137 @@ Boolean settings accept `true` or `false` (also `1`, `0`, `t`, `f` and their upp
 !!! warning "One source per value"
     Giving the same value twice (variable and `_FILE`, or environment and config file) stops the server at startup with an error that names the setting. Error messages never print values.
 
-A commented starting point is in `deploy/compose/.env.example`.
+[`biblisann.env.example`](biblisann.env.example) lists every setting, commented out, ready to copy. Secrets are listed with both forms below.
 
-| Variable | Default | Sensitive | Description |
-|----------|---------|-----------|-------------|
-| `BIBLISANN_DATABASE_URL` | none, required | yes (`_FILE`) | PostgreSQL connection string; see [PostgreSQL connection](#postgresql-connection). |
-| `BIBLISANN_BASE_URL` | `http://localhost:8080` | no | Absolute `http` or `https` origin with optional port, without credentials, path, query or fragment. `https` enables HSTS. |
-| `BIBLISANN_LISTEN_ADDR` | `:8080` | no | TCP listen address in `host:port` form, for example `:8080` or `127.0.0.1:8080`. |
-| `BIBLISANN_TRUSTED_PROXIES` | empty | no | Comma-separated CIDRs or IPs of reverse proxies allowed to set `X-Forwarded-For`. Empty: the header is ignored. |
-| `BIBLISANN_LOG_LEVEL` | `info` | no | `debug`, `info`, `warn`, `error`. |
-| `BIBLISANN_LOG_FORMAT` | `json` | no | `json` or `text`. |
-| `BIBLISANN_SHUTDOWN_TIMEOUT` | `20s` | no | Positive duration allowed to finish in-flight requests on SIGTERM, for example `30s`. |
-| `BIBLISANN_MIGRATE_ON_START` | `true` | no | Apply database migrations at start. |
-| `BIBLISANN_REGISTRATION` | `first-user` | no | `first-user`: only the very first account may register (it becomes the administrator). `open`: anyone. `closed`: nobody (administrators create accounts). |
-| `BIBLISANN_FILE_DATA_DIR` | `data` (`/data` in the image) | no | Root directory for persistent local file data, distinct from the PostgreSQL database. With `BIBLISANN_STORAGE_BACKEND=local`, covers and thumbnails are stored in its `covers` subdirectory. Use a writable, persistent directory or volume. Relative paths are resolved from the process working directory. |
-| `BIBLISANN_PROVIDERS` | `bnf,openlibrary` | no | Comma-separated provider names in priority order: `bnf`, `openlibrary`, `google`, `loc`, `k10plus`, `static`, or a configured addon name. Libraries, users and single requests can override the list. |
-| `BIBLISANN_DISABLED_PROVIDERS` | empty | no | Comma-separated provider names disabled for everyone. Each lookup sends an ISBN to the provider: disable providers you do not want to leak to. |
-| `BIBLISANN_STATIC_PROVIDER_FILE` | none | no | JSON file `{"<isbn13>": {"title": "...", "authors": [...]}}` served by the `static` provider (add `static` to `BIBLISANN_PROVIDERS`). No network. |
-| `BIBLISANN_STORAGE_BACKEND` | `local` | no | File storage: `local` (currently covers under `BIBLISANN_FILE_DATA_DIR/covers`) or `s3`. PostgreSQL remains the database in either case. |
-| `BIBLISANN_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY`, `_PREFIX` | none | no | S3 endpoint (`host:port`, no scheme), existing bucket name, region, access-key ID and optional object-key prefix. Endpoint, bucket and access key are required with the `s3` backend. Covers use `covers/` under the configured prefix. |
-| `BIBLISANN_S3_SECRET_KEY` | none | yes (`_FILE`) | S3 secret key, required with the `s3` backend. `BIBLISANN_S3_USE_SSL` is a boolean (default `true`): use HTTPS when true, HTTP when false. |
-| `BIBLISANN_SMTP_HOST`, `_PORT` (587), `_USERNAME`, `_FROM`, `_MODE` | none | no | Outgoing email: hostname, numeric port, optional authentication username, and sender email address. `_FROM` is required with a host. `_MODE`: `starttls` (default), `tls`, `none` (trusted local relay only). |
-| `BIBLISANN_SMTP_PASSWORD` | none | yes (`_FILE`) | SMTP password; only sent over TLS. |
-| `BIBLISANN_VAPID_PUBLIC_KEY`, `BIBLISANN_VAPID_PRIVATE_KEY` | none | private key: yes (`_FILE`) | Web Push keys; generate with `biblisann vapid`. Set both or none. `BIBLISANN_VAPID_SUBJECT` is the contact URL (defaults to the base URL). |
-| `BIBLISANN_SECRET_KEY` | none | yes (`_FILE`) | Base64 of 32 random bytes (`openssl rand -base64 32`). Seals authenticator secrets; without it two-factor is off. Losing it disables enrolled authenticators. |
-| `BIBLISANN_PASSKEYS` | `true` | no | `false` turns passkey sign-in off. Passkeys need `BIBLISANN_BASE_URL` to be the real https address (or localhost). |
-| `BIBLISANN_OIDC_ISSUER`, `_CLIENT_ID`, `_SCOPES`, `_GROUPS_CLAIM` (`groups`), `_ADMIN_GROUP`, `_AUTO_CREATE` (`true`), `_LABEL` | none | no | Single sign-on: issuer URL, client ID, comma-separated scopes (default `openid,email,profile,groups` when empty), group claim name, administrator group, auto-create boolean and display label. Set client ID and secret with the issuer. Redirect URI to register at the provider: `<BASE_URL>/v1/auth/oidc/callback`. |
-| `BIBLISANN_EMAIL_DAILY_CAP` | `20` | no | Most mails one user can trigger per day (notifications and email confirmation codes). Extra mails are skipped until tomorrow. |
-| `BIBLISANN_API_RATE_LIMIT` | `600` | no | Request quota per user and minute (1–65535; the current parser rejects `0`). Calls that reach external providers weigh 5, refreshes 10, imports 20; MCP calls count like API calls (adding a book through MCP weighs 5) and OPDS feeds are metered per client address; cover images and other anonymous routes are not metered. Shared by all replicas when `BIBLISANN_VALKEY_URL` is set. |
-| `BIBLISANN_OIDC_CLIENT_SECRET` | none | yes (`_FILE`) | OIDC client secret. |
-| `BIBLISANN_GOOGLE_BOOKS_KEY` | none | yes (`_FILE`) | Optional Google Books API key (add `google` to `BIBLISANN_PROVIDERS` to use the provider). Other providers: `loc`, `k10plus`. |
-| `BIBLISANN_ADDON_PROVIDERS_FILE` | none | no (the file holds tokens) | JSON list `[{"name":"mine","url":"https://...","token":"..."}]` of addon providers. |
-| `BIBLISANN_HARDCOVER_TOKEN` | none | yes (`_FILE`) | Enables community ratings from Hardcover for every book with an ISBN, refreshed in the background. |
-| `BIBLISANN_HARDCOVER_REFRESH_DAYS`, `_PER_MINUTE` | `3`, `50` | no | Positive integer days before rechecking a rated book, and positive integer request budget per minute, respectively (Hardcover allows 60). |
-| `BIBLISANN_VALKEY_URL` | none | yes (`_FILE`) | `redis://` or `rediss://` URL; shares rate limits between replicas. |
-| `BIBLISANN_METRICS_TOKEN` | none | yes (`_FILE`) | Enables `/metrics` (Prometheus) protected by `Authorization: Bearer <token>`. |
-| `BIBLISANN_METRICS_PUBLIC` | `false` | no | `true` enables `/metrics` **without** authentication: only behind a reverse proxy or network policy that protects it. Without a token and without this flag the route does not exist. |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | none | no | Absolute OTLP/HTTP collector URL. Either nonempty setting enables tracing; when both are empty, tracing is off. The trace-specific endpoint takes precedence. The exporter also reads standard OpenTelemetry exporter settings; see the [OTLP exporter specification](https://opentelemetry.io/docs/specs/otel/protocol/exporter/). |
-| `BIBLISANN_LLM_PROVIDER` | none | no | `openai` (the chat completions format: OpenAI, LiteLLM, Ollama and other compatible servers) or `anthropic`. Unset, no language model is used. Each user must also agree on the **Discover** screen before their reading is sent. |
-| `BIBLISANN_LLM_MODEL` | none | with a provider | Model name, as the server knows it. |
-| `BIBLISANN_LLM_VISION_MODEL` | none | no | A model that accepts images, on the same provider and address. Set, books can be added from a photo of a shelf; it may be the same as `BIBLISANN_LLM_MODEL`. |
-| `BIBLISANN_LLM_URL` | `https://api.openai.com/v1` or `https://api.anthropic.com/v1` | no | API root. This one address may be on a private network or localhost (a self-hosted model); link-local and cloud metadata addresses stay blocked. Use `https` unless the server is local: with `http` the key and the data travel in clear text. |
-| `BIBLISANN_LLM_API_KEY` (or `_FILE`) | none | with `anthropic` | API key; optional for a local server. |
-| `BIBLISANN_SHOP_URL` | none | no | Link to a shop for proposed books, with `{isbn}` or `{query}`, for example `https://shop.example.org/search?q={isbn}`. With `{isbn}`, books without one get no link. |
-| `BIBLISANN_SOURCE_URL` | `https://github.com/larueli/biblisann` | no | Absolute HTTP(S) URL without credentials pointing to the source of the running version. Exposed in `/v1/about` and shown in the footer (AGPL section 13). For GitHub URLs, release builds append `/tree/v<version>`; other URLs are used as configured. Operators of modified versions should point to the matching source. |
-| `BIBLISANN_GC_SOFT_DELETE_DAYS` | `90` | no | Positive integer days during which a deleted copy can be restored before the daily cleanup purges it. |
-| `BIBLISANN_CONFIG_FILE` | none | no | Path of an optional config file. |
+## All settings
+
+In the tables, a second name ending in `_FILE` means the setting is secret and can be read from a file. No other setting has a `_FILE` form.
+
+### Server
+
+| Variable | Default | Description |
+|---|---|---|
+| `BIBLISANN_DATABASE_URL`<br>`BIBLISANN_DATABASE_URL_FILE` | none, required | PostgreSQL connection string; see [PostgreSQL connection](#postgresql-connection). |
+| `BIBLISANN_BASE_URL` | `http://localhost:8080` | Public address of the server: an `http` or `https` origin with optional port, without credentials, path, query or fragment. `https` enables HSTS. |
+| `BIBLISANN_LISTEN_ADDR` | `:8080` | TCP listen address in `host:port` form, for example `127.0.0.1:8080`. |
+| `BIBLISANN_TRUSTED_PROXIES` | empty | Comma-separated CIDRs or IPs of reverse proxies allowed to set `X-Forwarded-For`. Empty: the header is ignored. |
+| `BIBLISANN_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
+| `BIBLISANN_LOG_FORMAT` | `json` | `json` or `text`. |
+| `BIBLISANN_SHUTDOWN_TIMEOUT` | `20s` | Time allowed to finish requests in flight on SIGTERM. |
+| `BIBLISANN_MIGRATE_ON_START` | `true` | Apply database migrations at start. |
+| `BIBLISANN_FILE_DATA_DIR` | `data` (`/data` in the image) | Directory for local files, separate from the database. With `local` storage, covers are kept in its `covers` subdirectory. Must be writable and persistent. A relative path starts at the working directory. |
+| `BIBLISANN_SOURCE_URL` | `https://github.com/larueli/biblisann` | Address of the source of the running version, shown in the footer and in `/v1/about` (AGPL section 13). For GitHub addresses, release builds append `/tree/v<version>`. Operators of modified versions point it at their source. |
+| `BIBLISANN_CONFIG_FILE` | none | Path of an optional settings file (see the top of this page). Read from the environment only. |
+
+### Accounts and sign-in
+
+| Variable | Default | Description |
+|---|---|---|
+| `BIBLISANN_REGISTRATION` | `first-user` | `first-user`: only the first account may register, and it becomes the administrator. `open`: anyone. `closed`: nobody (administrators create accounts). |
+| `BIBLISANN_SECRET_KEY`<br>`BIBLISANN_SECRET_KEY_FILE` | none | Base64 of 32 random bytes (`openssl rand -base64 32`). Seals authenticator secrets; without it two-factor is off. Losing it disables enrolled authenticators. |
+| `BIBLISANN_PASSKEYS` | `true` | `false` turns passkey sign-in off. Passkeys need `BIBLISANN_BASE_URL` to be the real `https` address (or localhost). |
+
+### Single sign-on (OIDC)
+
+Off unless the issuer is set; the client ID and secret are then required. Register `<BASE_URL>/v1/auth/oidc/callback` as the redirect URI. See [single sign-on](oidc.md).
+
+| Variable | Default | Description |
+|---|---|---|
+| `BIBLISANN_OIDC_ISSUER` | none | Issuer address of the provider. |
+| `BIBLISANN_OIDC_CLIENT_ID` | none | Client ID. |
+| `BIBLISANN_OIDC_CLIENT_SECRET`<br>`BIBLISANN_OIDC_CLIENT_SECRET_FILE` | none | Client secret. |
+| `BIBLISANN_OIDC_SCOPES` | `openid,email,profile,groups` | Comma-separated scopes. |
+| `BIBLISANN_OIDC_GROUPS_CLAIM` | `groups` | Claim holding the user's groups. |
+| `BIBLISANN_OIDC_ADMIN_GROUP` | none | Members of this group are administrators. |
+| `BIBLISANN_OIDC_AUTO_CREATE` | `true` | Create an account at the first sign-in. |
+| `BIBLISANN_OIDC_LABEL` | none | Text of the sign-in button. |
+
+### Book data
+
+Each lookup sends an ISBN to the providers in use: disable those you do not want to tell.
+
+| Variable | Default | Description |
+|---|---|---|
+| `BIBLISANN_PROVIDERS` | `bnf,openlibrary` | Comma-separated, in priority order: `bnf`, `openlibrary`, `google`, `loc`, `k10plus`, `static`, or an addon's name. Libraries, users and single requests can change the list. |
+| `BIBLISANN_DISABLED_PROVIDERS` | empty | Providers disabled for everyone. |
+| `BIBLISANN_GOOGLE_BOOKS_KEY`<br>`BIBLISANN_GOOGLE_BOOKS_KEY_FILE` | none | Optional Google Books API key, for the `google` provider. |
+| `BIBLISANN_STATIC_PROVIDER_FILE` | none | JSON file `{"<isbn13>": {"title": "...", "authors": [...]}}` served by the `static` provider, with no network. |
+| `BIBLISANN_ADDON_PROVIDERS_FILE` | none | JSON list `[{"name":"mine","url":"https://...","token":"..."}]` of [addon providers](../dev/addons.md). This is always a path; protect the file, as it holds tokens. |
+| `BIBLISANN_HARDCOVER_TOKEN`<br>`BIBLISANN_HARDCOVER_TOKEN_FILE` | none | Enables community ratings from Hardcover, fetched in the background. |
+| `BIBLISANN_HARDCOVER_REFRESH_DAYS` | `3` | Days before a rated book is checked again. |
+| `BIBLISANN_HARDCOVER_PER_MINUTE` | `50` | Request budget per minute (Hardcover allows 60). |
+
+### Cover storage
+
+| Variable | Default | Description |
+|---|---|---|
+| `BIBLISANN_STORAGE_BACKEND` | `local` | `local` or `s3`. PostgreSQL is the database either way. |
+| `BIBLISANN_S3_ENDPOINT` | none | `host:port`, without a scheme. Required with `s3`. |
+| `BIBLISANN_S3_BUCKET` | none | An existing bucket. Required with `s3`. |
+| `BIBLISANN_S3_REGION` | none | Region. |
+| `BIBLISANN_S3_ACCESS_KEY` | none | Access key ID. Required with `s3`. |
+| `BIBLISANN_S3_SECRET_KEY`<br>`BIBLISANN_S3_SECRET_KEY_FILE` | none | Secret key. Required with `s3`. |
+| `BIBLISANN_S3_PREFIX` | none | Object key prefix. Covers go under `covers/` below it. |
+| `BIBLISANN_S3_USE_SSL` | `true` | Use HTTPS (`false`: HTTP). |
+
+### Email
+
+Off unless the host is set.
+
+| Variable | Default | Description |
+|---|---|---|
+| `BIBLISANN_SMTP_HOST` | none | Mail server. |
+| `BIBLISANN_SMTP_PORT` | `587` | Port. |
+| `BIBLISANN_SMTP_MODE` | `starttls` | `starttls`, `tls`, or `none` (trusted local relay only). |
+| `BIBLISANN_SMTP_USERNAME` | none | User name, when the server asks for one. |
+| `BIBLISANN_SMTP_PASSWORD`<br>`BIBLISANN_SMTP_PASSWORD_FILE` | none | Password, only sent over TLS. |
+| `BIBLISANN_SMTP_FROM` | none | Sender address. Required with a host. |
+| `BIBLISANN_EMAIL_DAILY_CAP` | `20` | Most mails one user can trigger per day (notifications and confirmation codes). |
+
+### Web Push
+
+Generate the keys with `biblisann vapid`. Set both keys or neither.
+
+| Variable | Default | Description |
+|---|---|---|
+| `BIBLISANN_VAPID_PUBLIC_KEY` | none | Public key. |
+| `BIBLISANN_VAPID_PRIVATE_KEY`<br>`BIBLISANN_VAPID_PRIVATE_KEY_FILE` | none | Private key. |
+| `BIBLISANN_VAPID_SUBJECT` | the base URL | Contact address given to push services. |
+
+### Language model
+
+Off unless a provider is set. See [security](security.md) for what is sent.
+
+| Variable | Default | Description |
+|---|---|---|
+| `BIBLISANN_LLM_PROVIDER` | none | `openai` (the chat completions format: OpenAI, LiteLLM, Ollama and other compatible servers) or `anthropic`. Each user must also agree on the **Discover** screen before their reading is sent. |
+| `BIBLISANN_LLM_MODEL` | none | Model name, as the server knows it. Required with a provider. |
+| `BIBLISANN_LLM_VISION_MODEL` | none | A model that accepts images, on the same provider. Set, books can be added from a photo of a shelf. |
+| `BIBLISANN_LLM_URL` | the provider's public API | API root (`https://api.openai.com/v1` or `https://api.anthropic.com/v1`). This one address may be on a private network or localhost; link-local and cloud metadata addresses stay blocked. With `http` the key and data travel in clear text. |
+| `BIBLISANN_LLM_API_KEY`<br>`BIBLISANN_LLM_API_KEY_FILE` | none | API key. Required with `anthropic`; optional for a local server. |
+| `BIBLISANN_SHOP_URL` | none | Link to a shop for proposed books, with `{isbn}` or `{query}`, for example `https://shop.example.org/search?q={isbn}`. With `{isbn}`, books without one get no link. |
+
+### Limits, scaling and monitoring
+
+| Variable | Default | Description |
+|---|---|---|
+| `BIBLISANN_API_RATE_LIMIT` | `600` | Requests per user and minute, 1 to 65535; it cannot be turned off. Calls that reach external providers weigh 5, refreshes 10, imports 20. MCP calls count like API calls, OPDS is metered per client address, covers and other anonymous routes are not metered. |
+| `BIBLISANN_VALKEY_URL`<br>`BIBLISANN_VALKEY_URL_FILE` | none | `redis://` or `rediss://` address; shares rate limits between replicas. |
+| `BIBLISANN_GC_SOFT_DELETE_DAYS` | `90` | Days a deleted copy can be restored before the daily cleanup purges it. |
+| `BIBLISANN_METRICS_TOKEN`<br>`BIBLISANN_METRICS_TOKEN_FILE` | none | Enables `/metrics` (Prometheus), protected by `Authorization: Bearer <token>`. |
+| `BIBLISANN_METRICS_PUBLIC` | `false` | `true` enables `/metrics` **without** authentication: only behind something that protects it. |
+
+### Tracing
+
+| Variable | Default | Description |
+|---|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT`<br>`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | none | Absolute OTLP/HTTP collector address. Either one enables tracing; the trace-specific one wins. The exporter also reads the other standard OpenTelemetry settings; see the [OTLP exporter specification](https://opentelemetry.io/docs/specs/otel/protocol/exporter/). These have no `_FILE` form and are not read from the settings file. |
+
+## Giving settings to a deployment
+
+- **Binary:** environment variables, or a file named by `BIBLISANN_CONFIG_FILE`.
+- **Compose:** the [example](install.md) reads `.env`. It already sets `BIBLISANN_DATABASE_URL_FILE` and `BIBLISANN_SECRET_KEY_FILE`; do not also set the plain form of either. For another `_FILE` setting, add the secret under `secrets:` in the Compose file so that the file exists in the container.
+- **Helm:** the chart's values cover the common settings. Pass the others through `extraEnv` or `extraEnvFrom`, taking secrets from a Kubernetes Secret.
 
 ## PostgreSQL connection
 

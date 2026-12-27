@@ -99,7 +99,7 @@ Database migrations run automatically at start (`BIBLISANN_MIGRATE_ON_START=fals
 
 ## Compose for a real server
 
-`deploy/compose/compose.yaml` is for development (it builds the image). For a server, start from `deploy/compose/compose.example.yaml` and `deploy/compose/.env.example`:
+`deploy/compose/compose.yaml` is for development (it builds the image). For a server, start from `deploy/compose/compose.example.yaml` and `deploy/compose/.env.example`. Every other setting is listed in [`biblisann.env.example`](biblisann.env.example), which can be used as `.env` too:
 
 ```bash
 mkdir -p /path/to/biblisann/secrets && cd /path/to/biblisann
