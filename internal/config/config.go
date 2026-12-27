@@ -98,7 +98,7 @@ type Config struct {
 	SMTPFrom     string
 	// EmailDailyCap is the most mails one user can trigger per day (notifications and confirmation codes).
 	EmailDailyCap int
-	// APIRateLimit is the request quota per user and minute (weighted, see docs/user/configuration.md); 0 turns it off.
+	// APIRateLimit is the request quota per user and minute (weighted, see docs/user/configuration.md).
 	APIRateLimit int
 	SMTPMode     string // starttls, tls or none
 
