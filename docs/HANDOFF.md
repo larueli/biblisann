@@ -76,8 +76,9 @@ Two web fixes followed (branch `fix/shelves-duplicate-button`): sign-out now loa
 labels button each time the place is changed (two siblings shared a React key). Then, on `feat/shelves-levels` and chosen by the owner: Shelves is walked level by level (cards,
 breadcrumb, `?place=` in the address) instead of one drop-down; menus indent places by level.
 On `feat/type-a-book` (stacked on it): a form on the Scan screen to type a book in, keeping a valid
-ISBN. The owner wants cover OCR only to fill that form, never to search; try the phone's own text
-scanning in it before adding PaddleOCR (`@paddleocr/paddleocr-js`, not yet approved).
+ISBN. The owner wants cover OCR only to fill that form, never to search; the phone's own text scanning
+was too clumsy for them. On `feat/cover-reading` (stacked on it): ADR 0037, PaddleOCR models run
+with `onnxruntime-web` on the device, built into the binary. Not tried on real phone photos.
 
 ## Commands that matter right now
 

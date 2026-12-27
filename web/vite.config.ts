@@ -66,7 +66,8 @@ export default defineConfig({
       injectManifest: {
         // wasm: the barcode decoder for browsers without their own, needed to scan offline
         globPatterns: ["**/*.{js,css,html,svg,png,woff2,wasm}"],
-        globIgnores: ["docs/**"], // the API viewers are large and not part of the app
+        // The API viewers are not part of the app. The cover reader is large, and fetched when used.
+        globIgnores: ["docs/**", "assets/ort-*.wasm"],
       },
     }),
     keepGitkeep(),
