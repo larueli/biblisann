@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.4.0](https://github.com/larueli/biblisann/compare/v0.3.0...v0.4.0) (2026-12-27)
+
+
+### Features
+
+* add a book by title and author, marked to check ([#56](https://github.com/larueli/biblisann/issues/56)) ([bfd78c2](https://github.com/larueli/biblisann/commit/bfd78c2aa3bfcb08324fc19c6b9e9be740b9df91))
+* add books from a photo of a shelf ([#57](https://github.com/larueli/biblisann/issues/57)) ([3d95f2f](https://github.com/larueli/biblisann/commit/3d95f2f4aab6444d8a8bcc38c1c50b8456d8ea5a))
+* **api:** labels on books, authors, series, places and lists ([#47](https://github.com/larueli/biblisann/issues/47)) ([c0f364d](https://github.com/larueli/biblisann/commit/c0f364d928649060b9188a8a79b5a441fae27d92))
+* **api:** reading history ([#42](https://github.com/larueli/biblisann/issues/42)) ([b60bdf1](https://github.com/larueli/biblisann/commit/b60bdf15844fbcc318d17bf69375ad0c23579d40))
+* **catalog:** authors and series are records ([#45](https://github.com/larueli/biblisann/issues/45)) ([0d3cc44](https://github.com/larueli/biblisann/commit/0d3cc44c49c8db856d7a9f3b5135aaa5e0fc12ca))
+* **catalog:** find, merge and rename authors and series ([#46](https://github.com/larueli/biblisann/issues/46)) ([dd6d9d8](https://github.com/larueli/biblisann/commit/dd6d9d8dbf1e6a84aff882769531fddc833f7275))
+* filter and sort the library ([#50](https://github.com/larueli/biblisann/issues/50)) ([a4790c2](https://github.com/larueli/biblisann/commit/a4790c2c666083eabade2631651619d8b54b5c16))
+* find books to read or to get, with an optional language model ([#54](https://github.com/larueli/biblisann/issues/54)) ([94477e3](https://github.com/larueli/biblisann/commit/94477e3b968215f1b21af4669a2543dd97eb6898))
+* suggest what to read next by fixed rules ([#53](https://github.com/larueli/biblisann/issues/53)) ([7761e99](https://github.com/larueli/biblisann/commit/7761e99c06ea3d07bf315ccef9f7c19cd1ccf01d))
+* **web:** cover grid and a page for each book ([#38](https://github.com/larueli/biblisann/issues/38)) ([583f4b1](https://github.com/larueli/biblisann/commit/583f4b11b0791b463697d0fc614c8b28ce36429c))
+* **web:** draw each bookcase in a room with its shelves as rows ([#58](https://github.com/larueli/biblisann/issues/58)) ([446afaf](https://github.com/larueli/biblisann/commit/446afaf6785d4dfc1c459baf141d6b6c8defdca3))
+* **web:** home screen, tabbed settings and screenshots ([#40](https://github.com/larueli/biblisann/issues/40)) ([9ef8ac0](https://github.com/larueli/biblisann/commit/9ef8ac0cf7c5c045e941d07ce5c2ffe46bc4dd79))
+* **web:** label screens and library filter by label ([#48](https://github.com/larueli/biblisann/issues/48)) ([5bcc53b](https://github.com/larueli/biblisann/commit/5bcc53b9e78010534b0aab14ae8739724d1f940e))
+* **web:** manage places on the shelves screen ([#39](https://github.com/larueli/biblisann/issues/39)) ([0eb35ea](https://github.com/larueli/biblisann/commit/0eb35ea2dab6c912a1c327c9b28694ca685f4cae))
+* **web:** new theme and navigation shell ([#36](https://github.com/larueli/biblisann/issues/36)) ([c55e878](https://github.com/larueli/biblisann/commit/c55e878acfb2dc6efdaffd56f1c81fd8b16b1db5))
+* **web:** reading screen and history on the book page ([#43](https://github.com/larueli/biblisann/issues/43)) ([b9696ea](https://github.com/larueli/biblisann/commit/b9696eaabd3d34a59493d5dcb50a80cf5a7be8cb))
+
+
+### Bug Fixes
+
+* **api:** bound imports and let slow ones answer ([#51](https://github.com/larueli/biblisann/issues/51)) ([cd95622](https://github.com/larueli/biblisann/commit/cd9562272c748dab49e5a7f4abbc5894c66967f0))
+* **api:** read an import archive as it arrives ([#60](https://github.com/larueli/biblisann/issues/60)) ([ef43a21](https://github.com/larueli/biblisann/commit/ef43a214f0ee9f8767e1ef5198cb0f013496b96b))
+* **auth:** offer sign-up only when registration is open ([#34](https://github.com/larueli/biblisann/issues/34)) ([9988455](https://github.com/larueli/biblisann/commit/9988455bbbfa64189848a111c2293151611cd72b))
+* **imaging:** bound the memory used to resize a wide image ([#59](https://github.com/larueli/biblisann/issues/59)) ([2903b1a](https://github.com/larueli/biblisann/commit/2903b1a3c2b744806a4c397ee771feb2ea185b62))
+* **mcp:** make OAuth sign-in follow the 2026-07-28 MCP spec ([#49](https://github.com/larueli/biblisann/issues/49)) ([10b361e](https://github.com/larueli/biblisann/commit/10b361e74a9bcf647b863c86e26ac1dd321022d6))
+* **web:** open and scan with no network, and offer new versions ([#63](https://github.com/larueli/biblisann/issues/63)) ([35ed511](https://github.com/larueli/biblisann/commit/35ed5118708333420ae9dd7900ae5ad6f3eb1dbd))
+
+
+### Documentation
+
+* add the UX review and redesign plan ([#35](https://github.com/larueli/biblisann/issues/35)) ([ab183bb](https://github.com/larueli/biblisann/commit/ab183bb69cf49759afa4eed61b4298cacbbe0e75))
+* design author and series records, and labels (ADR 0034) ([#44](https://github.com/larueli/biblisann/issues/44)) ([6fc6ebd](https://github.com/larueli/biblisann/commit/6fc6ebd2ea1c9ceea7f0b23d90a05d69c8cbaeb4))
+* design reading history (ADR 0033) ([#41](https://github.com/larueli/biblisann/issues/41)) ([38c6b13](https://github.com/larueli/biblisann/commit/38c6b1324cd12eb35fe0dc7cdb2008c404d2e1d9))
+* list every setting, with its _FILE form, and add a full example file ([#62](https://github.com/larueli/biblisann/issues/62)) ([58f07fe](https://github.com/larueli/biblisann/commit/58f07fe8cd109c10fea60e3889899d8125a11b01))
+* propose recommendations, language models and shelf photos (ADR 0036) ([#52](https://github.com/larueli/biblisann/issues/52)) ([84b64a6](https://github.com/larueli/biblisann/commit/84b64a6e69f659cce9bc3e9215dae33d73670f0e))
+
 ## [0.3.0](https://github.com/larueli/biblisann/compare/v0.2.0...v0.3.0) (2026-12-24)
 
 
