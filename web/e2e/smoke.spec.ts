@@ -78,6 +78,12 @@ test("scan to list: register, create a library, add a book by ISBN, find it", as
   await page.getByRole("link", { name: "Shelves" }).click();
   await page.getByLabel("Place name").fill("Living room shelf");
   await page.getByRole("button", { name: "Add place" }).click();
+  // Places are walked level by level, and the phone's back button goes up again.
+  await page.getByRole("button", { name: "Living room shelf" }).click();
+  await expect(page).toHaveURL(/\/shelves\?place=/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/shelves$/);
+  await page.getByRole("button", { name: "Living room shelf" }).click();
   const unplaced = page.getByRole("region", { name: "Books without a place" });
   await unplaced.getByRole("button", { name: "Le Petit Prince" }).click();
   await page.getByLabel("Move to").selectOption({ label: "Living room shelf" });
@@ -89,7 +95,7 @@ test("scan to list: register, create a library, add a book by ISBN, find it", as
   await expect(unplaced.getByRole("button", { name: "Le Petit Prince" })).toHaveCount(0);
 
   // A place label opens the app on scanning in that place.
-  const id = await page.getByRole("combobox", { name: "Shelf or room" }).inputValue();
+  const id = new URL(page.url()).searchParams.get("place") ?? "";
   await page.goto(`/p/${id}`);
   await expect(page).toHaveURL(new RegExp(`/scan/.+place=${id}`));
   await page.getByRole("link", { name: "Back to the library" }).click();

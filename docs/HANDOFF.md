@@ -73,8 +73,8 @@ The PWA opens offline as the last signed-in user (`web/src/offline/remember.ts`,
 
 Two web fixes followed (branch `fix/shelves-duplicate-button`): sign-out now loads `/login`
 (before, the page changed only at the next click), and the Shelves screen no longer keeps one more
-labels button each time the place is changed (two siblings shared a React key). Open with the owner:
-show the places on Shelves as levels rather than one flat list.
+labels button each time the place is changed (two siblings shared a React key). Then, on `feat/shelves-levels` and chosen by the owner: Shelves is walked level by level (cards,
+breadcrumb, `?place=` in the address) instead of one drop-down; menus indent places by level.
 
 ## Commands that matter right now
 

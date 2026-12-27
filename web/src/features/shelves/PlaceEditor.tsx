@@ -4,7 +4,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, problemMessage, type Schemas } from "../../api/client";
 import { field, muted, primary, secondary } from "../../app/ui";
-import { orderPlaces, subtreeIds } from "./placeTree";
+import { indented, orderPlaces, subtreeIds } from "./placeTree";
 
 type Place = Schemas["PlaceBody"];
 
@@ -147,7 +147,7 @@ function Inventory({ placeId }: { placeId: string }) {
   );
 }
 
-/** Everything about one place: its name, where it is, what is inside, its label and inventory. */
+/** Everything about one place: its name, where it is, its label and inventory. */
 export function PlaceEditor({
   libraryId,
   place,
@@ -157,7 +157,7 @@ export function PlaceEditor({
   libraryId: string;
   place: Place;
   places: Place[];
-  /** Show another place (a new one inside this one, or the parent once this one is gone). */
+  /** Show another place: the one around this one, once this one is gone. */
   onShow: (id: string) => void;
 }) {
   const { t } = useTranslation();
@@ -229,7 +229,7 @@ export function PlaceEditor({
               .filter((e) => !inside.has(e.place.id))
               .map((e) => (
                 <option key={e.place.id} value={e.place.id}>
-                  {e.path}
+                  {indented(e)}
                 </option>
               ))}
           </select>
@@ -243,12 +243,6 @@ export function PlaceEditor({
           </p>
         )}
       </form>
-      <AddPlace
-        libraryId={libraryId}
-        parentId={place.id}
-        label={t("places.addInside")}
-        onAdded={() => onShow(place.id)}
-      />
       <div className="flex flex-col gap-2">
         <QrLabel place={place} />
         <button type="button" className={`${secondary} self-start`} onClick={() => window.print()}>

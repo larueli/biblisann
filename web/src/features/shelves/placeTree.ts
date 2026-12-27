@@ -26,6 +26,25 @@ export function orderPlaces<P extends Node>(places: P[]) {
   return out;
 }
 
+/** The places around one, outermost first. */
+export function ancestors<P extends Node>(places: P[], id: string): P[] {
+  const byId = new Map(places.map((p) => [p.id, p]));
+  const above: P[] = [];
+  let parent = byId.get(id)?.parent_id;
+  while (parent) {
+    const place = byId.get(parent);
+    if (!place) break;
+    above.unshift(place);
+    parent = place.parent_id;
+  }
+  return above;
+}
+
+/** A place's name in a menu, set in by its level. Menus drop ordinary leading spaces. */
+export function indented(entry: { place: Node; depth: number }): string {
+  return "\u00a0\u00a0\u00a0".repeat(entry.depth) + entry.place.name;
+}
+
 /** A place and every place inside it: where it cannot be moved, and what deleting it removes. */
 export function subtreeIds(places: Node[], id: string): Set<string> {
   const ids = new Set([id]);

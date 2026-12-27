@@ -6,13 +6,35 @@ import { chooseLibrary } from "../library/currentLibrary";
 import { findPlaceLibrary } from "./PlaceRedirect";
 import { ShelvesPage } from "./ShelvesPage";
 
-vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children }: { children: React.ReactNode }) => <a href="/">{children}</a>,
-  Navigate: () => null,
-  useParams: () => ({}),
+// The address bar, as far as this screen uses it: which place is shown.
+const address = vi.hoisted(() => ({
+  search: {} as { place?: string },
+  listeners: new Set<() => void>(),
+  go(search: { place?: string }) {
+    this.search = search;
+    for (const listener of this.listeners) listener();
+  },
 }));
 
-const calls = vi.hoisted(() => ({ put: vi.fn(), del: vi.fn() }));
+vi.mock("@tanstack/react-router", async () => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    Link: ({ children }: { children: React.ReactNode }) => <a href="/">{children}</a>,
+    Navigate: () => null,
+    useParams: () => ({}),
+    useSearch: () =>
+      useSyncExternalStore(
+        (listener) => {
+          address.listeners.add(listener);
+          return () => address.listeners.delete(listener);
+        },
+        () => address.search,
+      ),
+    useNavigate: () => (to: { search: { place?: string } }) => address.go(to.search),
+  };
+});
+
+const calls = vi.hoisted(() => ({ put: vi.fn(), del: vi.fn(), post: vi.fn() }));
 
 vi.mock("../../api/client", () => {
   const places: Record<string, unknown[]> = {
@@ -42,7 +64,7 @@ vi.mock("../../api/client", () => {
       }),
       PUT: calls.put.mockResolvedValue({ response: { ok: true } }),
       DELETE: calls.del.mockResolvedValue({ response: { ok: true } }),
-      POST: vi.fn(async () => ({ response: { ok: true } })),
+      POST: calls.post.mockResolvedValue({ data: { id: "new" }, response: { ok: true } }),
     },
   };
 });
@@ -55,21 +77,44 @@ function show() {
   );
 }
 
-beforeEach(() => chooseLibrary("l2"));
+beforeEach(() => {
+  chooseLibrary("l2");
+  address.search = {};
+});
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
 
 describe("ShelvesPage", () => {
-  it("shows the places of the chosen library", async () => {
+  const open = async (...names: string[]) => {
+    for (const name of names) fireEvent.click(await screen.findByRole("button", { name }));
+  };
+  const path = () =>
+    within(screen.getByRole("navigation", { name: "You are here" }))
+      .getAllByRole("listitem")
+      .map((i) => i.textContent?.replace("›", ""));
+
+  it("starts with the top-level places of the chosen library", async () => {
     show();
-    expect(await screen.findByRole("option", { name: "Study › Oak case" })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "First shelf" })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Study" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Oak case" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "First shelf" })).toBeNull();
+  });
+
+  it("goes down level by level and back up by the path", async () => {
+    show();
+    await open("Study", "Oak case", "Shelf 2");
+    expect(path()).toEqual(["All places", "Study", "Oak case", "Shelf 2"]);
+    await open("Study");
+    expect(path()).toEqual(["All places", "Study"]);
+    await open("All places");
+    expect(screen.queryByRole("region", { name: "Oak case" })).toBeNull();
   });
 
   it("draws a bookcase in a room with its shelves as rows", async () => {
     show();
+    await open("Study");
     const bookcase = await screen.findByRole("region", { name: "Oak case" });
     expect(
       within(bookcase)
@@ -80,16 +125,50 @@ describe("ShelvesPage", () => {
 
   it("offers one labels button however often the place is changed", async () => {
     show();
-    const choose = await screen.findByRole("combobox", { name: "Shelf or room" });
-    for (const id of ["case", "s2", "s10", "room"])
-      fireEvent.change(choose, { target: { value: id } });
+    await open("Study", "Oak case", "Shelf 2", "Oak case", "Study");
     expect(screen.getAllByRole("button", { name: /^Labels of/ })).toHaveLength(1);
+  });
+
+  it("says what the labels control is for, and names a single shelf only once", async () => {
+    show();
+    await open("Study", "Oak case", "Shelf 2");
+    expect(screen.getByText("Labels")).toBeInTheDocument();
+    const board = screen.getByRole("region", { name: "Shelf 2" });
+    expect(within(board).getByRole("heading", { name: "Shelf 2" })).toHaveClass("sr-only");
+  });
+
+  it("adds a place inside the one on screen", async () => {
+    show();
+    await open("Study", "New place");
+    fireEvent.change(screen.getByRole("textbox", { name: "Name of a place inside" }), {
+      target: { value: "Desk" },
+    });
+    await open("Add place");
+    await waitFor(() =>
+      expect(calls.post).toHaveBeenCalledWith("/v1/libraries/{id}/places", {
+        params: { path: { id: "l2" } },
+        body: { name: "Desk", parent_id: "room" },
+      }),
+    );
+  });
+
+  it("indents the places in menus by their level", async () => {
+    show();
+    await open("Study", "Edit place");
+    const parents = within(screen.getByRole("combobox", { name: "Inside" })).getAllByRole("option");
+    // The room cannot go inside itself or what it holds.
+    expect(parents.map((o) => o.textContent)).toEqual(["Top level"]);
+    await open("Oak case", "Edit place");
+    expect(
+      within(screen.getByRole("combobox", { name: "Inside" }))
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Top level", "Study"]);
   });
 
   it("deletes a place only once confirmed", async () => {
     show();
-    fireEvent.click(await screen.findByRole("button", { name: "Edit place" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete place" }));
+    await open("Study", "Edit place", "Delete place");
     expect(calls.del).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
     await waitFor(() => expect(calls.del).toHaveBeenCalledTimes(1));
@@ -97,10 +176,7 @@ describe("ShelvesPage", () => {
 
   it("renames a place without moving it", async () => {
     show();
-    const select = await screen.findByLabelText("Shelf or room");
-    await screen.findByRole("option", { name: "Study › Oak case" });
-    fireEvent.change(select, { target: { value: "case" } });
-    fireEvent.click(screen.getByRole("button", { name: "Edit place" }));
+    await open("Study", "Oak case", "Edit place");
     fireEvent.change(screen.getByDisplayValue("Oak case"), { target: { value: "Pine case" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>

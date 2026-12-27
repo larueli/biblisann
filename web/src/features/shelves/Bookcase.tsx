@@ -111,6 +111,8 @@ export function Case({
         {...actions}
         placeId={place.id}
         label={inside.length > 0 ? t("shelves.onTop", { name: place.name }) : place.name}
+        // Alone in the case, the board would only repeat the name above it.
+        quiet={inside.length === 0}
       />
     </div>
   );
@@ -122,6 +124,7 @@ export function Board({
   placeId,
   label,
   onOpen,
+  quiet,
   selected,
   onSelect,
   onDropBook,
@@ -130,6 +133,8 @@ export function Board({
   label: string;
   /** Set on a layer, to look into it on its own. */
   onOpen?: (() => void) | undefined;
+  /** Keep the label for screen readers only. */
+  quiet?: boolean;
 }) {
   const { t } = useTranslation();
   const items = useQuery({
@@ -157,7 +162,7 @@ export function Board({
         if (id) onDropBook(id, placeId);
       }}
     >
-      <h2 className="px-2 pt-2 text-sm font-semibold">
+      <h2 className={quiet ? "sr-only" : "px-2 pt-2 text-sm font-semibold"}>
         {onOpen ? (
           <button type="button" className="underline-offset-4 hover:underline" onClick={onOpen}>
             {label}

@@ -376,7 +376,8 @@
   "shelves": {
     "title": "Étagères",
     "noPlaces": "Aucun emplacement. Un emplacement est une pièce, une bibliothèque ou une étagère ; ils peuvent s’emboîter.",
-    "choose": "Étagère ou pièce",
+    "all": "Tous les lieux",
+    "path": "Vous êtes ici",
     "hint": "Touchez un livre pour l’ouvrir ou le déplacer. À la souris, vous pouvez aussi le faire glisser sur une autre planche.",
     "onTop": "{{name}} (posés directement ici)",
     "unplaced": "Livres sans emplacement",

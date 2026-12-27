@@ -67,9 +67,9 @@ On a database created with the `C` locale (the CloudNativePG default), typos in 
 
 ![A place drawn as a bookcase](../assets/screenshots/shelves.png)
 
-The **Shelves** page is where you create places and see what stands on them, in the library you have chosen. A place is a room, a bookcase or a shelf, and places can sit inside one another. The chosen place is drawn as a bookcase: one board for each place inside it, then the books on the place itself. A place inside that holds places too, such as a bookcase in a room, is drawn as a bookcase of its own, with its shelves as rows. Rows follow the order of the names, numbers counted as numbers ("Shelf 2" before "Shelf 10"). Books stand as spines in the colour of their cover, thicker when they have more pages. Select a book to open it or move it; with a mouse you can also drag it to another board. Books without a place wait below the bookcase.
+The **Shelves** page is where you create places and see what stands on them, in the library you have chosen. A place is a room, a bookcase or a shelf, and places can sit inside one another. It starts on **All places**, with your top-level places as cards. Open one to go inside; the line at the top shows where you are and leads back up, as does your browser's or phone's back button. **New place** adds a place where you are: at the top level, or inside the place on screen. The place you opened is drawn as a bookcase: one board for each place inside it, then the books on the place itself. A place inside that holds places too, such as a bookcase in a room, is drawn as a bookcase of its own, with its shelves as rows. Rows follow the order of the names, numbers counted as numbers ("Shelf 2" before "Shelf 10"). Books stand as spines in the colour of their cover, thicker when they have more pages. Select a book to open it or move it; with a mouse you can also drag it to another board. Books without a place wait below the bookcase.
 
-**Edit place** renames or moves a place, adds one inside it, and deletes it. Deleting a place also deletes the places inside it; their books stay in the library, without a place.
+**Edit place** renames or moves a place, and deletes it. Deleting a place also deletes the places inside it; their books stay in the library, without a place.
 
 ## Fixing the shared catalog (administrators)
 
