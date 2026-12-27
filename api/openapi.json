@@ -76,6 +76,15 @@
             "minItems": 1,
             "type": "array"
           },
+          "checked": {
+            "description": "Typed from the book in hand: not marked to check.",
+            "type": "boolean"
+          },
+          "isbn": {
+            "description": "Kept with the book, so that a later scan finds it.",
+            "maxLength": 32,
+            "type": "string"
+          },
           "place_id": {
             "type": "string"
           },
@@ -9038,7 +9047,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Add a book known by its title and author, marked to check (safe to replay with the same Idempotency-Key)",
+        "summary": "Add a book by its title and author, marked to check unless said otherwise (safe to replay with the same Idempotency-Key)",
         "tags": [
           "catalog"
         ],

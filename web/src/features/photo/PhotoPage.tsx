@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, problemMessage } from "../../api/client";
 import { field, muted, primary } from "../../app/ui";
+import { authorNames as names } from "../../lib/authors";
 import { orderPlaces } from "../shelves/placeTree";
 import { shrink } from "./shrink";
 
@@ -15,12 +16,6 @@ interface Row {
   keep: boolean;
   result?: "added" | "already_owned" | "failed";
 }
-
-const names = (authors: string) =>
-  authors
-    .split(",")
-    .map((a) => a.trim())
-    .filter(Boolean);
 
 const addable = (r: Row) =>
   r.keep &&

@@ -12,7 +12,9 @@
 
 ## Adding a book by title and author
 
-When a book has no readable ISBN, or all you have is a photo of its spine, it can be added by title and author: `POST /v1/libraries/{id}/books`, or the `add_book_by_title` tool of the MCP server. An assistant that can see images can fill a library from photos of your shelves this way. Nothing is looked up, so the book has no cover or publisher, and it is marked **To check**. Open it and press **It is the right book** once you have looked; **Only books to check** above the library lists what is left. A book you already own under the same title and author is not added twice unless you ask for it.
+When a book has no barcode, or no source knows its ISBN, type it in: on the **Scan** screen, **Type a book in** (or **Type it in** next to an unknown scan) asks for the title, the authors and, if it has one, the ISBN. Keep the ISBN when the book has one: scanning it again then says you own it, and a refresh from the providers leaves your title and authors alone. The entry is shared by every library on the server, like all book data.
+
+A program or an assistant can also add a book by title and author, for instance from a photo of its spine: `POST /v1/libraries/{id}/books`, or the `add_book_by_title` tool of the MCP server. An assistant that can see images can fill a library from photos of your shelves this way. Nothing is looked up, so the book has no cover or publisher, and it is marked **To check**. Open it and press **It is the right book** once you have looked; **Only books to check** above the library lists what is left. A book you already own under the same title and author is not added twice unless you ask for it.
 
 ## Adding from a photo
 

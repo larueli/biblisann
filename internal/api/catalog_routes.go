@@ -421,7 +421,7 @@ func (s *Server) registerCatalog(a huma.API) {
 		})
 
 	Register(a, huma.Operation{OperationID: "add-book-by-title", Method: http.MethodPost, Path: "/v1/libraries/{id}/books",
-		Summary: "Add a book known by its title and author, marked to check (safe to replay with the same Idempotency-Key)",
+		Summary: "Add a book by its title and author, marked to check unless said otherwise (safe to replay with the same Idempotency-Key)",
 		Tags:    []string{"catalog"}, Errors: []int{409, 422}}, PermLibraryEdit,
 		func(ctx context.Context, in *struct {
 			ID             uuid.UUID `path:"id"`
@@ -429,12 +429,14 @@ func (s *Server) registerCatalog(a huma.API) {
 			Body           struct {
 				Title          string     `json:"title" minLength:"1" maxLength:"1000"`
 				Authors        []string   `json:"authors" minItems:"1" maxItems:"50" nullable:"false"`
+				ISBN           string     `json:"isbn,omitempty" maxLength:"32" doc:"Kept with the book, so that a later scan finds it."`
+				Checked        bool       `json:"checked,omitempty" doc:"Typed from the book in hand: not marked to check."`
 				AllowDuplicate bool       `json:"allow_duplicate,omitempty" doc:"Add the copy even if I already own this work."`
 				PlaceID        *uuid.UUID `json:"place_id,omitempty"`
 			}
 		}) (*struct{ Body scanResult }, error) {
 			res, err := s.Scan.AddByTitle(ctx, scan.TitleInput{LibraryID: in.ID, Title: in.Body.Title, Authors: in.Body.Authors,
-				AllowDuplicate: in.Body.AllowDuplicate, PlaceID: in.Body.PlaceID, IdempotencyKey: in.IdempotencyKey})
+				ISBN: in.Body.ISBN, Checked: in.Body.Checked, AllowDuplicate: in.Body.AllowDuplicate, PlaceID: in.Body.PlaceID, IdempotencyKey: in.IdempotencyKey})
 			if err != nil {
 				return nil, mapError(s.Log, err)
 			}

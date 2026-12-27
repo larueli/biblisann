@@ -154,6 +154,18 @@ test("scan to list: register, create a library, add a book by ISBN, find it", as
     { timeout: 30_000 },
   );
 
+  // A book no source knows is typed in, keeps its ISBN, and is recognised the next time.
+  await isbn.fill("9780131103627");
+  await add.click();
+  await page.getByRole("button", { name: "Type it in" }).click();
+  await page.getByLabel("Title").fill("A Book Typed By Hand");
+  await page.getByLabel("Authors, separated by commas").fill("Ada Invented");
+  await page.getByRole("button", { name: "Add the book" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Added “A Book" })).toBeVisible();
+  await isbn.fill("9780131103627");
+  await add.click();
+  await expect(page.getByText("You already own “A Book Typed By Hand”.")).toBeVisible();
+
   // Signing out leaves the page at once, with no further click.
   await page.getByRole("link", { name: "Back to the library" }).click();
   await page.getByRole("link", { name: "More" }).click();
