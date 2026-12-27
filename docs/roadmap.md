@@ -98,7 +98,7 @@ Decisions taken (to be written into an ADR with the first implementing PR):
 - [x] Loans visible and returnable by every member with `loan.write`; permission re-checked on return and listing after a member loses access.
 - [x] Step-up authentication (valid 5 minutes, also for OIDC users; single-use when the provider sends no `auth_time`) before: password change, TOTP enrollment, passkey add/change, token creation, account deletion, admin password set. SSO-only accounts cannot self-set a password; an administrator can.
 - [x] Quotas with standard rate-limit headers (`RateLimit` / `RateLimit-Policy`, `Retry-After`) for API and bulk imports; the web UI slows down and shows progress to respect them. New feature: bulk add from a list of ISBNs.
-- [ ] Stream account imports to disk: Huma still buffers import request bodies (64 MiB limit); only covers are spooled. True streaming needs a plain handler (spec impact).
+- [x] Stream account imports to disk: the archive is read as it arrives (no plain handler needed, the spec is unchanged) and covers are spooled to disk. NDJSON entries are still held in memory.
 - [x] Helm: mount the metrics token as a file, or reference an existing Secret and key (sops, sealed secrets); the binary accepts the env var and the `_FILE` variant.
 - [x] Sharing: library sharing requires library admin. Sharing with an unknown email does nothing for non-instance-administrators (same answer as a known one); instance administrators are asked to confirm before an invitation (7-day link, emailed when SMTP is set) is created; the link also lets the invitee register when registration is closed.
 - [x] CI: kube-linter and kubeconform on the Helm chart through prek.

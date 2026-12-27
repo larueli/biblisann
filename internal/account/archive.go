@@ -260,7 +260,10 @@ func readArchive(r io.Reader) (_ *archive, err error) {
 			limit = maxCover
 		}
 		data, err := io.ReadAll(io.LimitReader(tr, limit+1))
-		if err != nil || int64(len(data)) > limit {
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrArchive, err)
+		}
+		if int64(len(data)) > limit {
 			return nil, ErrArchive
 		}
 		if total += len(data); total > maxArchiveBytes {
@@ -286,6 +289,11 @@ func readArchive(r io.Reader) (_ *archive, err error) {
 		case strings.HasSuffix(h.Name, ".ndjson"):
 			a.entries[h.Name] = data
 		}
+	}
+	// A tar ends before its stream does. Reading the rest holds an upload to its size limit, and
+	// lets the server lift its read deadline before the import itself starts.
+	if _, err := io.Copy(io.Discard, r); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrArchive, err)
 	}
 	return a, nil
 }

@@ -62,7 +62,7 @@ Slices 0, 1, 2 and 3 are implemented on `main` (committed directly on `main` at 
 - Huma does not flatten embedded structs in schemas: inline fields in response types.
 - Migrations 00015 to 00019 (step-up, single-use step-up, invitations, edition sync flag, channel confirmation) are new since the last handoff and still editable until the first release.
 - Not verified against real services: OIDC step-up (`auth_time` handling) with a real provider, SMTP delivery of invitation and confirmation mails, the RateLimit header draft against real clients.
-- Request bodies of imports are still buffered by Huma (64 MiB); only covers are spooled to disk. True streaming needs a plain handler (spec impact); tracked in the roadmap.
+- Archive imports read the request as it arrives (`archiveUpload` in `internal/api`, bounded in `guardImports`); covers are spooled to disk, NDJSON entries are held in memory.
 - Decisions the owner did not spell out and that are my choices: catalog edits are administrators only; email confirmation uses a code, not a link; quotas are request-based only (no storage quota).
 
 ## Latest (2026-12-27)
