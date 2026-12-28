@@ -9,9 +9,9 @@ import { money } from "../../lib/money";
 import { useSession } from "../auth/session";
 import { Attachments } from "../files/Attachments";
 import { LabelPicker } from "../labels/LabelPicker";
-import { CatalogAdmin } from "../library/CatalogAdmin";
 import { Cover } from "../library/Cover";
-import { canRefresh, RefreshBookButton } from "../library/RefreshButtons";
+import { EditionEditor } from "../library/EditionEditor";
+import { canRefresh } from "../library/RefreshButtons";
 import { useLibraries } from "../library/useLibraries";
 import { BookReadings } from "../reading/BookReadings";
 import { useReadingChanged } from "../reading/queries";
@@ -210,8 +210,7 @@ function Book({ copy, onRemoved }: { copy: Schemas["InstanceBody"]; onRemoved: (
           >
             {t("book.edit")}
           </button>
-          {editing &&
-            (isAdmin ? <CatalogAdmin editionId={e.id} /> : <RefreshBookButton editionId={e.id} />)}
+          {editing && <EditionEditor editionId={e.id} isAdmin={isAdmin} />}
         </section>
       )}
     </main>

@@ -736,6 +736,17 @@ func (q *Queries) SetEditionSyncResult(ctx context.Context, arg SetEditionSyncRe
 	return i, err
 }
 
+const touchEditionCopies = `-- name: TouchEditionCopies :exec
+INSERT INTO changes (library_id, entity, entity_id, op)
+SELECT library_id, 'instance', id, 'upsert' FROM instances WHERE edition_id = $1 AND deleted_at IS NULL
+`
+
+// Offline clients fetch again the copies of an edition that changed.
+func (q *Queries) TouchEditionCopies(ctx context.Context, editionID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, touchEditionCopies, editionID)
+	return err
+}
+
 const updateEditionMetadata = `-- name: UpdateEditionMetadata :one
 UPDATE editions SET
     title = $2, subtitle = $3, authors = $4, publisher = $5, published_year = $6, language = $7,

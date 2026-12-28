@@ -7224,7 +7224,7 @@
         "x-permission": "authenticated"
       },
       "patch": {
-        "description": "Edited fields are locked: provider refreshes never overwrite them. Affects every library that holds this edition.",
+        "description": "Edited fields are locked: provider refreshes never overwrite them. Affects every library that holds this edition. Only a signed-in person can do it: API tokens cannot.",
         "operationId": "update-edition",
         "parameters": [
           {
@@ -7298,11 +7298,11 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Edit an edition by hand (administrators)",
+        "summary": "Edit an edition by hand (administrators, and editors of a library that holds it)",
         "tags": [
           "catalog"
         ],
-        "x-permission": "instance:admin"
+        "x-permission": "authenticated"
       }
     },
     "/v1/editions/{id}/refresh": {

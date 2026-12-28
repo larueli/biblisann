@@ -431,9 +431,9 @@
     "done": "Done: the library is now in your list."
   },
   "catalogAdmin": {
-    "title": "Shared catalog (administrator)",
+    "title": "Book details",
     "editTitle": "Title",
-    "save": "Save by hand",
+    "save": "Save",
     "refresh": "Refresh from providers",
     "exclude": "Exclude from provider refreshes",
     "status": {
@@ -444,7 +444,17 @@
     },
     "author": "Author {{n}}",
     "addAuthor": "Add an author",
-    "series": "Series"
+    "series": "Series",
+    "shared": "These details are shared: a change shows in every library that has this book.",
+    "fields": {
+      "position": "Number in the series",
+      "subtitle": "Subtitle",
+      "publisher": "Publisher",
+      "published_year": "Year",
+      "language": "Language",
+      "pages": "Pages",
+      "description": "Description"
+    }
   },
   "bulk": {
     "title": "Add a list of ISBNs",
