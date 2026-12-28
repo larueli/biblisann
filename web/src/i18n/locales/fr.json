@@ -398,6 +398,7 @@
     "confirmDelete": "Supprimer le groupe {{name}} ? Les bibliothèques partagées avec lui ne le sont plus avec ses membres."
   },
   "shelves": {
+    "photos": "Photos des tranches",
     "title": "Étagères",
     "noPlaces": "Aucun emplacement. Un emplacement est une pièce, une bibliothèque ou une étagère ; ils peuvent s’emboîter.",
     "all": "Tous les lieux",
@@ -727,6 +728,12 @@
     "formats": "Formats"
   },
   "files": {
+    "cropHelp": "Faites glisser les coins autour de la partie à garder.",
+    "corner_start": "Coin supérieur gauche",
+    "corner_end": "Coin inférieur droit",
+    "usePhoto": "Utiliser cette photo",
+    "turn": "Pivoter",
+    "cancel": "Annuler",
     "title": "Photos et fichiers",
     "back": "Quatrième de couverture",
     "spine": "Tranche",

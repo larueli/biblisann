@@ -398,6 +398,7 @@
     "confirmDelete": "Delete the group {{name}}? Libraries shared with it are no longer shared with its members."
   },
   "shelves": {
+    "photos": "Spine photos",
     "title": "Shelves",
     "noPlaces": "No places yet. A place is a room, a bookcase or a shelf; places can sit inside one another.",
     "all": "All places",
@@ -727,6 +728,12 @@
     "formats": "Formats"
   },
   "files": {
+    "cropHelp": "Drag the corners around the part to keep.",
+    "corner_start": "Top left corner",
+    "corner_end": "Bottom right corner",
+    "usePhoto": "Use this photo",
+    "turn": "Turn",
+    "cancel": "Cancel",
     "title": "Pictures and files",
     "back": "Back cover",
     "spine": "Spine",

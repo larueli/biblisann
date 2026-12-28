@@ -137,6 +137,21 @@ describe("ShelvesPage", () => {
     expect(within(board).getByRole("heading", { name: "Shelf 2" })).toHaveClass("sr-only");
   });
 
+  it("remembers whether to draw spine photos", async () => {
+    show();
+    const toggle = await screen.findByRole("button", { name: "Spine photos" });
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    cleanup();
+    show();
+    expect(await screen.findByRole("button", { name: "Spine photos" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    localStorage.clear();
+  });
+
   it("adds a place inside the one on screen", async () => {
     show();
     await open("Study", "New place");

@@ -213,8 +213,9 @@ func (q *Queries) ExportInstances(ctx context.Context, libraryID uuid.UUID) ([]E
 const findInstances = `-- name: FindInstances :many
 SELECT i.id, i.library_id, i.edition_id, i.place_id, i.kind, i.condition, i.notes, i.acquired_on,
        i.created_at, i.updated_at, i.to_check,
-       e.title, e.authors, e.isbn13, e.work_id, e.cover_id, e.pages
+       e.title, e.authors, e.isbn13, e.work_id, e.cover_id, e.pages, spine.id AS spine_id
 FROM instances i JOIN editions e ON e.id = i.edition_id
+LEFT JOIN attachments spine ON spine.instance_id = i.id AND spine.role = 'spine'
 WHERE i.library_id = $1 AND i.deleted_at IS NULL
   AND (i.created_at, i.id) < ($2::timestamptz, $3::uuid)
   AND ($4::text = ''
@@ -281,10 +282,12 @@ type FindInstancesRow struct {
 	WorkID     uuid.UUID
 	CoverID    *uuid.UUID
 	Pages      *int32
+	SpineID    *uuid.UUID
 }
 
 // The copies of one library, filtered and sorted. Every filter is optional. The default order
 // pages by (created_at, id); the other orders page by offset.
+// at most one: attachments_one_cover_idx
 func (q *Queries) FindInstances(ctx context.Context, arg FindInstancesParams) ([]FindInstancesRow, error) {
 	rows, err := q.db.Query(ctx, findInstances,
 		arg.LibraryID,
@@ -327,6 +330,7 @@ func (q *Queries) FindInstances(ctx context.Context, arg FindInstancesParams) ([
 			&i.WorkID,
 			&i.CoverID,
 			&i.Pages,
+			&i.SpineID,
 		); err != nil {
 			return nil, err
 		}

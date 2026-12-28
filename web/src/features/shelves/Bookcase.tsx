@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type Schemas } from "../../api/client";
 import { muted } from "../../app/ui";
@@ -12,15 +13,19 @@ const shelfLimit = 200;
 
 function Spine({
   item,
+  photos,
   selected,
   onSelect,
 }: {
   item: Item;
+  photos: boolean;
   selected: boolean;
   onSelect: () => void;
 }) {
   const s = spine(item.id, item.title, item.pages);
   const cover = useCoverColor(item.cover_id ? `/v1/covers/${item.cover_id}?thumb=1` : undefined);
+  const [broken, setBroken] = useState("");
+  const photo = photos && item.spine_id !== broken ? item.spine_id : undefined;
   return (
     <button
       type="button"
@@ -30,17 +35,33 @@ function Spine({
       aria-label={item.title}
       aria-pressed={selected}
       title={`${item.title}${item.authors.length ? ` — ${item.authors.join(", ")}` : ""}`}
-      style={{ width: s.width, height: s.height, background: cover ?? spineColor(s.hue) }}
+      style={{
+        // A photo keeps its own proportions, at the height the drawing would have.
+        width: photo ? undefined : s.width,
+        height: s.height,
+        background: cover ?? spineColor(s.hue),
+      }}
       className={`shrink-0 overflow-hidden rounded-t-sm border-x border-black/30 font-display text-[11px] leading-none text-white ${
         selected ? "-translate-y-2 outline-2 outline-offset-1 outline-accent" : ""
       }`}
     >
-      <span
-        className="block max-h-full overflow-hidden text-ellipsis whitespace-nowrap p-1"
-        style={{ writingMode: "vertical-rl" }}
-      >
-        {item.title}
-      </span>
+      {photo ? (
+        <img
+          src={`/v1/files/${photo}/content`}
+          alt=""
+          loading="lazy"
+          draggable={false}
+          onError={() => setBroken(photo)}
+          className="h-full w-auto min-w-3 max-w-20 object-cover"
+        />
+      ) : (
+        <span
+          className="block max-h-full overflow-hidden text-ellipsis whitespace-nowrap p-1"
+          style={{ writingMode: "vertical-rl" }}
+        >
+          {item.title}
+        </span>
+      )}
     </button>
   );
 }
@@ -49,6 +70,8 @@ type Place = Schemas["PlaceBody"];
 
 type BoardActions = {
   libraryId: string;
+  /** Draw the books that have one with the photo of their spine. */
+  photos: boolean;
   selected: string | null;
   onSelect: (i: Item) => void;
   onDropBook: (instanceId: string, placeId: string | null) => void;
@@ -125,6 +148,7 @@ export function Board({
   label,
   onOpen,
   quiet,
+  photos,
   selected,
   onSelect,
   onDropBook,
@@ -177,7 +201,13 @@ export function Board({
         }`}
       >
         {items.data?.map((i) => (
-          <Spine key={i.id} item={i} selected={selected === i.id} onSelect={() => onSelect(i)} />
+          <Spine
+            key={i.id}
+            item={i}
+            photos={photos}
+            selected={selected === i.id}
+            onSelect={() => onSelect(i)}
+          />
         ))}
         {items.data?.length === 0 && (
           <span className={`${muted} self-center p-2`}>{t("shelves.empty")}</span>
