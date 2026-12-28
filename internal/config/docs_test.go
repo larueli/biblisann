@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -78,5 +79,32 @@ func TestMinimalExampleStaysWithinTheCompleteOne(t *testing.T) {
 	// compose.example.yaml does not start without it.
 	if !regexp.MustCompile(`(?m)^BIBLISANN_VERSION=`).Match(data) {
 		t.Error("minimal.env.example does not set BIBLISANN_VERSION")
+	}
+}
+
+// A value shown in the complete example is the default: setting it changes nothing.
+func TestExampleValuesAreTheDefaults(t *testing.T) {
+	data, err := os.ReadFile("../../docs/user/biblisann.env.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	load := func(set map[string]string) Config {
+		t.Helper()
+		c, err := Load(env(set), Options{})
+		if err != nil {
+			t.Fatalf("%v: %v", set, err)
+		}
+		return c
+	}
+	// Not defaults: where a secret or the database is, the data directory of the image (the
+	// bare binary uses "data"), and the scopes, which single sign-on fills in itself.
+	examples := []string{"BIBLISANN_DATABASE_URL", "BIBLISANN_FILE_DATA_DIR", "BIBLISANN_OIDC_SCOPES"}
+	unset := load(nil)
+	for _, m := range regexp.MustCompile(`(?m)^#(BIBLISANN_[A-Z0-9_]+)=(.+)$`).FindAllStringSubmatch(string(data), -1) {
+		if name, value := m[1], m[2]; !strings.HasSuffix(name, "_FILE") && !slices.Contains(examples, name) {
+			if !reflect.DeepEqual(load(map[string]string{name: value}), unset) {
+				t.Errorf("%s=%s is shown, but is not the default", name, value)
+			}
+		}
 	}
 }
