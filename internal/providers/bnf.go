@@ -104,13 +104,18 @@ func parseBnF(body []byte) (*Record, error) {
 	if title == "" {
 		return nil, nil
 	}
+	// Recent records give the publication in 214, older ones in 210.
+	publication := "214"
+	if m.first(publication, "c") == "" && m.first(publication, "d") == "" {
+		publication = "210"
+	}
 	r := &Record{
 		Title:     title,
 		Subtitle:  m.first("200", "e"),
-		Publisher: m.first("210", "c"),
+		Publisher: m.first(publication, "c"),
 		Language:  iso2(m.first("101", "a")),
 	}
-	if y := yearRe.FindString(m.first("210", "d")); y != "" {
+	if y := yearRe.FindString(m.first(publication, "d")); y != "" {
 		r.Year, _ = strconv.Atoi(y)
 	}
 	if pm := pagesRe.FindStringSubmatch(m.first("215", "a")); pm != nil {
@@ -128,21 +133,27 @@ func parseBnF(body []byte) (*Record, error) {
 		if f.Tag != "700" && f.Tag != "701" && f.Tag != "702" {
 			continue
 		}
-		var last, first string
+		var last, first, role string
 		for _, s := range f.Sub {
 			switch s.Code {
+			case "4":
+				role = clean(s.Value)
 			case "a":
 				last = clean(s.Value)
 			case "b":
 				first = clean(s.Value)
 			}
 		}
-		if name := strings.TrimSpace(first + " " + last); name != "" {
+		if name := strings.TrimSpace(first + " " + last); name != "" && !notAnAuthor[role] {
 			r.Authors = append(r.Authors, name)
 		}
 	}
 	return r, nil
 }
+
+// notAnAuthor holds the UNIMARC relator codes of people who contributed to a book without being
+// one of its authors: 080 wrote a preface or introduction, 730 translated it.
+var notAnAuthor = map[string]bool{"080": true, "730": true}
 
 // iso2 maps the common ISO 639-2 codes used by UNIMARC to ISO 639-1.
 func iso2(code string) string {
