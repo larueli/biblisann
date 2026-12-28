@@ -6,8 +6,11 @@ import { api, problemMessage, type Schemas } from "../../api/client";
 import { field, muted, secondary } from "../../app/ui";
 import { EmptyState } from "../../components/EmptyState";
 import { ShelvesIcon } from "../../components/icons";
+import { Attachments } from "../files/Attachments";
 import { LabelPicker } from "../labels/LabelPicker";
 import { useCurrentLibrary } from "../library/currentLibrary";
+import { canRefresh } from "../library/RefreshButtons";
+import { useLibraries } from "../library/useLibraries";
 import { Board, Case, type Item } from "./Bookcase";
 import { Path, PlaceCards } from "./Levels";
 import { AddPlace, PlaceEditor } from "./PlaceEditor";
@@ -38,6 +41,7 @@ function NoLibrary() {
 function Shelves({ libraryId }: { libraryId: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const canEdit = canRefresh(useLibraries().data?.find((l) => l.id === libraryId)?.role);
   const places = useQuery({
     queryKey: ["places", libraryId],
     queryFn: async () => {
@@ -172,6 +176,7 @@ function Shelves({ libraryId }: { libraryId: string }) {
             onOpen={show}
           />
           <p className={muted}>{t("shelves.hint")}</p>
+          <Attachments key={`files:${current.id}`} kind="place" id={current.id} canEdit={canEdit} />
         </>
       )}
       <Board {...board} placeId={null} label={t("shelves.unplaced")} />

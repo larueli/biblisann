@@ -16,6 +16,7 @@ import (
 	"github.com/larueli/biblisann/internal/backup"
 	"github.com/larueli/biblisann/internal/catalog"
 	"github.com/larueli/biblisann/internal/dbtest"
+	"github.com/larueli/biblisann/internal/files"
 	"github.com/larueli/biblisann/internal/library"
 	"github.com/larueli/biblisann/internal/secretbox"
 	"github.com/larueli/biblisann/internal/storage"
@@ -47,6 +48,16 @@ func TestRoundTrip(t *testing.T) {
 		t.Fatal("cover not stored")
 	}
 
+	page1, err := lib.ListInstances(uctx, l.ID, "", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	attached, err := files.NewService(src, covers, lib, files.Limits{MaxBytes: 1 << 20}).
+		Add(uctx, files.Target{Instance: page1.Items[0].ID}, "file", "receipt.txt", []byte("receipt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	var buf bytes.Buffer
 	if err := backup.Export(ctx, src, covers, &buf, "test"); err != nil {
 		t.Fatal(err)
@@ -73,6 +84,14 @@ func TestRoundTrip(t *testing.T) {
 	if idx, _ := lib2.SyncIndex(uctx, l.ID, 0, 100); len(idx.Entries) != 1 {
 		t.Errorf("sync after restore: %+v", idx)
 	}
+	_, rc, err := files.NewService(dst, dstCovers, lib2, files.Limits{}).Open(uctx, attached.ID)
+	if err != nil {
+		t.Fatalf("file after restore: %v", err)
+	}
+	if data, _ := io.ReadAll(rc); string(data) != "receipt" {
+		t.Errorf("file content %q", data)
+	}
+	_ = rc.Close()
 	var n int
 	if err := dst.QueryRow(ctx, "SELECT count(*) FROM covers").Scan(&n); err != nil || n != 1 {
 		t.Errorf("covers rows: %d %v", n, err)

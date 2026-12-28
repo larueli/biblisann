@@ -33,6 +33,11 @@ func isShelfPhoto(path string) bool {
 	return strings.HasPrefix(path, "/v1/libraries/") && strings.HasSuffix(path, "/shelf-photo")
 }
 
+// isFileUpload matches /v1/instances/{id}/files and /v1/places/{id}/files.
+func isFileUpload(path string) bool {
+	return (strings.HasPrefix(path, "/v1/instances/") || strings.HasPrefix(path, "/v1/places/")) && strings.HasSuffix(path, "/files")
+}
+
 // longRequest gives an import, or a request that waits on a language model, longer than the
 // server's write timeout, so its answer can still be sent, and bounds the work itself.
 func longRequest(w http.ResponseWriter, r *http.Request, next http.Handler) {
@@ -48,7 +53,9 @@ func longRequest(w http.ResponseWriter, r *http.Request, next http.Handler) {
 func guardImports(next http.Handler) http.Handler {
 	active := make(chan struct{}, 2)
 	photos := make(chan struct{}, photoUploads)
-	var uploading sync.Map // user id -> struct{}: one photo each, so nobody takes every slot
+	uploads := make(chan struct{}, 2) // files are held in memory while they are stored
+	var sending sync.Map              // the same for files
+	var uploading sync.Map            // user id -> struct{}: one photo each, so nobody takes every slot
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost && isShelfPhoto(r.URL.Path) {
 			p, err := authz.From(r.Context())
@@ -70,6 +77,31 @@ func guardImports(next http.Handler) http.Handler {
 				defer func() { <-photos }()
 			default:
 				writeProblem(w, http.StatusServiceUnavailable, "too many photos at once")
+				return
+			}
+			longRequest(w, r, next)
+			return
+		}
+		if r.Method == http.MethodPost && isFileUpload(r.URL.Path) {
+			p, err := authz.From(r.Context())
+			if err != nil {
+				writeProblem(w, http.StatusUnauthorized, "authentication required")
+				return
+			}
+			if !p.HasScope("write") {
+				writeProblem(w, http.StatusForbidden, "forbidden")
+				return
+			}
+			if _, busy := sending.LoadOrStore(p.UserID, struct{}{}); busy {
+				writeProblem(w, http.StatusServiceUnavailable, "your previous file is still being received")
+				return
+			}
+			defer sending.Delete(p.UserID)
+			select {
+			case uploads <- struct{}{}:
+				defer func() { <-uploads }()
+			default:
+				writeProblem(w, http.StatusServiceUnavailable, "too many uploads at once; try again")
 				return
 			}
 			longRequest(w, r, next)

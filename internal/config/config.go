@@ -78,6 +78,9 @@ type Config struct {
 	S3SecretKey    Secret
 	S3UseSSL       bool
 	S3Prefix       string
+	FileMaxMB      int
+	FileLibraryMB  int
+	FileTypes      []string
 
 	// Language model (optional, ADR 0036): enabled when LLMProvider is "openai" (the chat
 	// completions format, also LiteLLM and Ollama) or "anthropic". Users opt in one by one.
@@ -152,6 +155,9 @@ func Load(src Sources, opts Options) (Config, error) {
 		S3AccessKey:          r.str("S3_ACCESS_KEY", ""),
 		S3UseSSL:             r.boolean("S3_USE_SSL", true),
 		S3Prefix:             r.str("S3_PREFIX", ""),
+		FileMaxMB:            r.integer("FILE_MAX_MB", 50),
+		FileLibraryMB:        r.integer("FILE_LIBRARY_MB", 2048),
+		FileTypes:            fileTypes(r.list("FILE_TYPES", nil)),
 		LLMProvider:          r.oneOf("LLM_PROVIDER", "", "", "openai", "anthropic"),
 		LLMModel:             r.str("LLM_MODEL", ""),
 		LLMVisionModel:       r.str("LLM_VISION_MODEL", ""),
@@ -165,6 +171,13 @@ func Load(src Sources, opts Options) (Config, error) {
 		SMTPMode:             r.oneOf("SMTP_MODE", "starttls", "starttls", "tls", "none"),
 		VAPIDPublicKey:       r.str("VAPID_PUBLIC_KEY", ""),
 		VAPIDSubject:         r.str("VAPID_SUBJECT", ""),
+	}
+	// A file is held in memory while it is received, hence the ceiling.
+	if c.FileMaxMB < 0 || c.FileMaxMB > 1024 {
+		r.fail("%sFILE_MAX_MB must be between 0 and 1024", prefix)
+	}
+	if c.FileLibraryMB < 0 {
+		r.fail("%sFILE_LIBRARY_MB must not be negative", prefix)
 	}
 	if _, ok := r.lookup("COVERS_DIR", false); ok {
 		r.fail("%sCOVERS_DIR was replaced by %sFILE_DATA_DIR; set it to the parent directory containing covers", prefix, prefix)
@@ -426,4 +439,15 @@ func (r *reader) shopURL(name string) string {
 		return ""
 	}
 	return v
+}
+
+// fileTypes writes extensions one way: "PDF" and ".pdf" are "pdf".
+func fileTypes(in []string) []string {
+	var out []string
+	for _, t := range in {
+		if t = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(t), ".")); t != "" {
+			out = append(out, t)
+		}
+	}
+	return out
 }

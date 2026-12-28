@@ -23,6 +23,19 @@ type AccessToken struct {
 	CreatedAt  time.Time
 }
 
+type Attachment struct {
+	ID         uuid.UUID
+	LibraryID  uuid.UUID
+	InstanceID *uuid.UUID
+	PlaceID    *uuid.UUID
+	Role       string
+	Name       string
+	Picture    bool
+	Sha256     []byte
+	CreatedBy  *uuid.UUID
+	CreatedAt  time.Time
+}
+
 type Author struct {
 	ID        uuid.UUID
 	Name      string
@@ -38,6 +51,12 @@ type AuthorName struct {
 	Key      string
 	AuthorID uuid.UUID
 	Name     string
+}
+
+type Blob struct {
+	Sha256    []byte
+	Size      int64
+	CreatedAt time.Time
 }
 
 type Change struct {

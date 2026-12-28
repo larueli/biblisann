@@ -59,6 +59,13 @@ test("scan to list: register, create a library, add a book by ISBN, find it", as
   await mine.getByRole("button", { name: "Save" }).click();
   await expect(mine.getByRole("status")).toHaveText("Saved.");
   await expect(page.getByText("€8.50")).toBeVisible();
+  // A file kept with the copy comes back as a download.
+  await page
+    .getByLabel("Add a file")
+    .setInputFiles({ name: "receipt.txt", mimeType: "text/plain", buffer: Buffer.from("paid") });
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "receipt.txt" }).click();
+  expect((await download).suggestedFilename()).toBe("receipt.txt");
   const book = page.url();
   await page.goto("/stats");
   await expect(page.getByRole("region", { name: "Formats" })).toContainText("Pocket");
