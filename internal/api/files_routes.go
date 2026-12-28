@@ -140,6 +140,13 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request) {
 		kind, disposition = "image/jpeg", "inline"
 	}
 	h := w.Header()
+	cache := "no-store"
+	// A shelf shows many spines again and again, and the content behind an ID never changes.
+	// Only the pictures of a book's sides: a receipt or a scan is not left on the device.
+	if f.Role == "back" || f.Role == "spine" {
+		cache = "private, max-age=86400"
+	}
+	h.Set("Cache-Control", cache)
 	h.Set("Content-Type", kind)
 	h.Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": f.Name}))
 	h.Set("Content-Length", strconv.FormatInt(f.Size, 10))

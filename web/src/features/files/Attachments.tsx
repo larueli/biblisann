@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { api, problemMessage, type Schemas } from "../../api/client";
 import { muted, primary, secondary } from "../../app/ui";
 import { shrink } from "../photo/shrink";
+import { CropPhoto } from "./CropPhoto";
+import type { Crop } from "./crop";
 
 type Item = Schemas["FileBody"];
 type Role = Item["role"];
@@ -12,10 +14,14 @@ const paths = { copy: "/v1/instances/{id}/files", place: "/v1/places/{id}/files"
 const sides = ["back", "spine"] as const;
 const content = (f: Item) => `/v1/files/${f.id}/content`;
 
+// Only photographs: a drawing such as SVG is kept as the file it is.
+const isPhoto = (chosen: File) => /^image\/(jpeg|png|gif|webp|heic|heif)$/.test(chosen.type);
+// A cover is drawn small, the spine of a whole shelf at once.
+const coverEdge = 1024;
+
 /** A photo made small enough to send; what the browser cannot read goes as it is. */
 async function prepare(chosen: File): Promise<Blob> {
-  // Only photographs: a drawing such as SVG is kept as the file it is.
-  if (!/^image\/(jpeg|png|gif|webp|heic|heif)$/.test(chosen.type)) return chosen;
+  if (!isPhoto(chosen)) return chosen;
   try {
     return await shrink(chosen);
   } catch {
@@ -36,6 +42,13 @@ export function Attachments({
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const [confirming, setConfirming] = useState("");
+  const [cropping, setCropping] = useState<{
+    chosen: File;
+    role: Role;
+    turns: number;
+    photo: Blob;
+  } | null>(null);
+  const [turning, setTurning] = useState(false);
   const key = ["files", kind, id];
   const list = useQuery({
     queryKey: key,
@@ -47,9 +60,9 @@ export function Attachments({
   });
   const refresh = () => qc.invalidateQueries({ queryKey: key });
   const add = useMutation({
-    mutationFn: async ({ chosen, role }: { chosen: File; role: Role }) => {
+    mutationFn: async ({ chosen, role, ready }: { chosen: File; role: Role; ready?: Blob }) => {
       // A photo shrinks before the limit applies to it.
-      const body = await prepare(chosen);
+      const body = ready ?? (await prepare(chosen));
       if (body.size > (list.data?.max_bytes ?? 0)) throw new Error(t("files.tooLarge"));
       const { data, error } = await api.POST(paths[kind], {
         params: { path: { id }, query: { name: chosen.name, role } },
@@ -75,6 +88,25 @@ export function Attachments({
     },
   });
 
+  // Shows the photo of a cover to crop; one the browser cannot read is sent as it is.
+  const frame = async (chosen: File, role: Role, turns: number) => {
+    setTurning(true);
+    try {
+      setCropping({ chosen, role, turns, photo: await shrink(chosen, { turns }) });
+    } catch {
+      setCropping(null);
+      add.mutate({ chosen, role, ready: chosen });
+    } finally {
+      setTurning(false);
+    }
+  };
+  const use = async (crop: Crop) => {
+    if (!cropping) return;
+    const { chosen, role, photo } = cropping;
+    setCropping(null);
+    add.mutate({ chosen, role, ready: await shrink(photo, { crop, edge: coverEdge }) });
+  };
+
   const data = list.data;
   if (!data) return null;
   const adding = canEdit && data.max_bytes > 0;
@@ -95,7 +127,9 @@ export function Attachments({
           const chosen = e.target.files?.[0];
           // The same file can be chosen again after a failure.
           e.target.value = "";
-          if (chosen) add.mutate({ chosen, role });
+          if (!chosen) return;
+          if (role !== "file" && isPhoto(chosen)) void frame(chosen, role, 0);
+          else add.mutate({ chosen, role });
         }}
       />
     </label>
@@ -147,6 +181,17 @@ export function Attachments({
             );
           })}
         </div>
+      )}
+      {cropping && (
+        <CropPhoto
+          // A turned picture starts with its whole frame again.
+          key={cropping.turns}
+          busy={turning}
+          photo={cropping.photo}
+          onTurn={() => void frame(cropping.chosen, cropping.role, (cropping.turns + 1) % 4)}
+          onUse={(crop) => void use(crop)}
+          onCancel={() => setCropping(null)}
+        />
       )}
       {files.length > 0 && (
         <ul className="flex flex-col gap-2">

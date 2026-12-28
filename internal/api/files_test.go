@@ -2,6 +2,9 @@ package api_test
 
 import (
 	"bytes"
+	"encoding/json"
+	"image"
+	"image/png"
 	"io"
 	"net/http"
 	"strings"
@@ -80,5 +83,40 @@ func TestFilesAreOnlyEverDownloaded(t *testing.T) {
 	}
 	if st, _ := c.w("DELETE", "/v1/files/"+id, nil); st != 204 {
 		t.Errorf("delete: %d", st)
+	}
+}
+
+// A shelf shows its spines again and again: the browser may keep those, and no other file.
+func TestOnlyCoverPhotosAreCached(t *testing.T) {
+	srv, _ := newServer(t)
+	c := &client{t: t, srv: srv}
+	c.do("POST", "/v1/auth/register", map[string]string{"email": "me@example.org", "password": "tulips in the garden", "name": "Me"}, nil)
+	c.login("me@example.org", "tulips in the garden")
+	_, lib := c.w("POST", "/v1/libraries", map[string]string{"name": "Home"})
+	_, inst, _ := c.do("POST", "/v1/libraries/"+lib["id"].(string)+"/books", map[string]any{"title": "Zine", "authors": []string{"Me"}},
+		map[string]string{"Idempotency-Key": "a-book-to-photograph", "X-CSRF-Token": c.csrf})
+	id, ok := inst["instance"].(map[string]any)
+	if !ok {
+		t.Fatalf("add: %v", inst)
+	}
+	path := "/v1/instances/" + id["id"].(string) + "/files"
+	var photo bytes.Buffer
+	_ = png.Encode(&photo, image.NewRGBA(image.Rect(0, 0, 2, 8)))
+	for role, want := range map[string]string{"spine": "private, max-age=86400", "file": "no-store"} {
+		st, body := c.upload(path+"?name=side.png&role="+role, photo.Bytes(), c.csrf)
+		var f struct{ ID string }
+		if st != 201 || json.Unmarshal([]byte(body), &f) != nil {
+			t.Fatalf("upload: %d %s", st, body)
+		}
+		req, _ := http.NewRequest(http.MethodGet, srv.URL+"/v1/files/"+f.ID+"/content", nil)
+		req.AddCookie(c.cookie)
+		res, err := srv.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		if got := res.Header.Get("Cache-Control"); got != want {
+			t.Errorf("%s: %q, want %q", role, got, want)
+		}
 	}
 }

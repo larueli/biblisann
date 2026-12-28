@@ -2062,6 +2062,10 @@
           "place_id": {
             "type": "string"
           },
+          "spine_id": {
+            "description": "The attached photo of this copy's spine.",
+            "type": "string"
+          },
           "title": {
             "type": "string"
           },

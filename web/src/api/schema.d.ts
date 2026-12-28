@@ -2929,6 +2929,8 @@ export interface components {
              */
             pages?: number;
             place_id?: string;
+            /** @description The attached photo of this copy's spine. */
+            spine_id?: string;
             title: string;
             /** @description Added by title and author, and not confirmed yet. */
             to_check: boolean;
