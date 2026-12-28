@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.5.0](https://github.com/larueli/biblisann/compare/v0.4.0...v0.5.0) (2026-12-28)
+
+
+### Features
+
+* carry attached files in library and account exports ([#78](https://github.com/larueli/biblisann/issues/78)) ([91beb19](https://github.com/larueli/biblisann/commit/91beb19917908bd4efe5ab8307b5d49ac3d25d28))
+* keep pictures and files with copies and places ([#73](https://github.com/larueli/biblisann/issues/73)) ([5785059](https://github.com/larueli/biblisann/commit/57850599851468d7a4afaa080684959c0182de86))
+* let library editors correct the details of a book ([#74](https://github.com/larueli/biblisann/issues/74)) ([f4fd18f](https://github.com/larueli/biblisann/commit/f4fd18fc9f54cf4ddf3d0ef65dc07bb6d5ac2e16))
+* record the format and price of a copy ([#70](https://github.com/larueli/biblisann/issues/70)) ([3afb2b0](https://github.com/larueli/biblisann/commit/3afb2b0200c84eadce032c533309fb2533d0394b))
+* record the month and day a book was released ([#75](https://github.com/larueli/biblisann/issues/75)) ([cb6923e](https://github.com/larueli/biblisann/commit/cb6923e94c86d681eaae1b41a7049d2aec82d131))
+* record the publisher's price of a book ([#77](https://github.com/larueli/biblisann/issues/77)) ([295e6a0](https://github.com/larueli/biblisann/commit/295e6a04c580c800481cfa87f32d376bd1615f84))
+* record translators, illustrators and other contributors ([#76](https://github.com/larueli/biblisann/issues/76)) ([5906e35](https://github.com/larueli/biblisann/commit/5906e35d6651660ff0eed35b0b076e0445e9a76e))
+* show spine photos on the shelves, with a crop step at upload ([#79](https://github.com/larueli/biblisann/issues/79)) ([98b6aa5](https://github.com/larueli/biblisann/commit/98b6aa5778628e23c8933576d8f2dedd83b031c0))
+* statistics of a library ([#71](https://github.com/larueli/biblisann/issues/71)) ([ecf99b8](https://github.com/larueli/biblisann/commit/ecf99b8868b8919ddb2c9a6ffde03d6f335d741c))
+* type a book in by hand and keep its ISBN ([#67](https://github.com/larueli/biblisann/issues/67)) ([d93fe82](https://github.com/larueli/biblisann/commit/d93fe82eddf705eb8ff2e628949371c7cac80da9))
+* **web:** edit and remove a copy of a book ([#69](https://github.com/larueli/biblisann/issues/69)) ([de70cdc](https://github.com/larueli/biblisann/commit/de70cdc30cd82de065b12a81c1e36ab0e98cf379))
+* **web:** read a book's title and authors from a picture of its cover ([#68](https://github.com/larueli/biblisann/issues/68)) ([9e50a9d](https://github.com/larueli/biblisann/commit/9e50a9d84a2d32b1f3c14e54a15b144cb9ade185))
+* **web:** walk the shelves level by level ([#65](https://github.com/larueli/biblisann/issues/65)) ([b85bf6a](https://github.com/larueli/biblisann/commit/b85bf6a43ae284c8e32e3f588a45123183b6d374))
+
+
+### Bug Fixes
+
+* **providers:** keep translators out of the authors ([#72](https://github.com/larueli/biblisann/issues/72)) ([76d639d](https://github.com/larueli/biblisann/commit/76d639d6e922ece4eb990415fd23152c4b0111c2))
+* **web:** sign out at once and keep one labels button on shelves ([#64](https://github.com/larueli/biblisann/issues/64)) ([a05d9f2](https://github.com/larueli/biblisann/commit/a05d9f27b28fd73a513d2513a70c5ddfb3feddbd))
+
+
+### Documentation
+
+* keep a minimal and a complete settings example ([#80](https://github.com/larueli/biblisann/issues/80)) ([193beb2](https://github.com/larueli/biblisann/commit/193beb2a430187d6d0a3c3a2aeb3e45490559c57))
+* say what each setting does and defaults to in the examples ([#81](https://github.com/larueli/biblisann/issues/81)) ([fe01176](https://github.com/larueli/biblisann/commit/fe0117670564f5291cef1911353c46174dd97f14))
+
 ## [0.4.0](https://github.com/larueli/biblisann/compare/v0.3.0...v0.4.0) (2026-12-27)
 
 
