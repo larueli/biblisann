@@ -37,6 +37,39 @@ type unimarc struct {
 	} `xml:"datafield"`
 }
 
+// price reads 010$d. A record can carry several 010, one per binding: only the one of the ISBN
+// asked for counts, or a lone one that names no ISBN.
+func (u unimarc) price(isbn13 string) Price {
+	var lone []string
+	fields := 0
+	for _, f := range u.Data {
+		if f.Tag != "010" {
+			continue
+		}
+		fields++
+		var isbn, price string
+		for _, s := range f.Sub {
+			switch s.Code {
+			case "a":
+				isbn = strings.ReplaceAll(clean(s.Value), "-", "")
+			case "d":
+				price = clean(s.Value)
+			}
+		}
+		// The ISBN-10 of a 978 book is its middle digits and another check digit.
+		if isbn == isbn13 || (len(isbn) == 10 && isbn13 == "978"+isbn[:9]+isbn13[len(isbn13)-1:]) {
+			return ParsePrice(price)
+		}
+		if isbn == "" {
+			lone = append(lone, price)
+		}
+	}
+	if fields == 1 && len(lone) == 1 {
+		return ParsePrice(lone[0])
+	}
+	return Price{}
+}
+
 func (u unimarc) sub(tag, code string) []string {
 	var out []string
 	for _, f := range u.Data {
@@ -85,10 +118,10 @@ func (b BnF) Lookup(ctx context.Context, isbn13 string) (*Record, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: bnf: %w", ErrUpstream, err)
 	}
-	return parseBnF(body)
+	return parseBnF(body, isbn13)
 }
 
-func parseBnF(body []byte) (*Record, error) {
+func parseBnF(body []byte, isbn13 string) (*Record, error) {
 	var sru sruResponse
 	dec := xml.NewDecoder(strings.NewReader(string(body)))
 	dec.Strict = false
@@ -121,6 +154,7 @@ func parseBnF(body []byte) (*Record, error) {
 	if pm := pagesRe.FindStringSubmatch(m.first("215", "a")); pm != nil {
 		r.Pages, _ = strconv.Atoi(pm[1])
 	}
+	r.ListPrice = m.price(isbn13)
 	r.Description = m.first("330", "a")
 	r.Series = m.first("225", "a")
 	if v := m.first("225", "v"); v != "" {

@@ -94,34 +94,36 @@ type Discovery struct {
 }
 
 type Edition struct {
-	ID             uuid.UUID
-	WorkID         uuid.UUID
-	Isbn13         *string
-	Isbn10         *string
-	Ean            *string
-	Title          string
-	Subtitle       string
-	Authors        []string
-	Publisher      string
-	PublishedYear  *int32
-	Language       string
-	Pages          *int32
-	Description    string
-	SeriesName     string
-	SeriesPosition *float64
-	CoverID        *uuid.UUID
-	Provenance     []byte
-	LockedFields   []string
-	SearchText     string
-	CreatedBy      *uuid.UUID
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-	SyncExcluded   bool
-	SyncStatus     string
-	SyncedAt       *time.Time
-	SeriesID       *uuid.UUID
-	PublishedMonth *int16
-	PublishedDay   *int16
+	ID                uuid.UUID
+	WorkID            uuid.UUID
+	Isbn13            *string
+	Isbn10            *string
+	Ean               *string
+	Title             string
+	Subtitle          string
+	Authors           []string
+	Publisher         string
+	PublishedYear     *int32
+	Language          string
+	Pages             *int32
+	Description       string
+	SeriesName        string
+	SeriesPosition    *float64
+	CoverID           *uuid.UUID
+	Provenance        []byte
+	LockedFields      []string
+	SearchText        string
+	CreatedBy         *uuid.UUID
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	SyncExcluded      bool
+	SyncStatus        string
+	SyncedAt          *time.Time
+	SeriesID          *uuid.UUID
+	PublishedMonth    *int16
+	PublishedDay      *int16
+	ListPriceCents    *int64
+	ListPriceCurrency *string
 }
 
 type EditionAuthor struct {

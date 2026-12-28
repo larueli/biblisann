@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/larueli/biblisann/internal/library"
+	"github.com/larueli/biblisann/internal/providers"
 )
 
 // priceBody carries an amount as a decimal string, so that no client rounds it through a float.
@@ -35,4 +36,13 @@ func toPrice(cents *int64, currency *string) *priceBody {
 		return nil
 	}
 	return &priceBody{Amount: fmt.Sprintf("%d.%02d", *cents/100, *cents%100), Currency: *currency}
+}
+
+// toListPrice is the same for the publisher's price of an edition.
+func (p *priceBody) toListPrice() providers.Price {
+	m := p.toMoney()
+	if m == nil {
+		return providers.Price{}
+	}
+	return providers.Price{Cents: m.Cents, Currency: m.Currency}
 }

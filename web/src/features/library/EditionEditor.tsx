@@ -34,12 +34,14 @@ export function EditionEditor({ editionId, isAdmin }: { editionId: string; isAdm
   const [authors, setAuthors] = useState<string[] | null>(null);
   const [series, setSeries] = useState<string | null>(null);
   const [contributors, setContributors] = useState<Contributor[] | null>(null);
+  const [price, setPrice] = useState<{ amount?: string; currency?: string }>({});
   const shownAuthors = authors ?? (edition.data?.authors.length ? edition.data.authors : [""]);
   const shownSeries = series ?? edition.data?.series_name ?? "";
   const stored = (name: Field) =>
     String((name === "position" ? edition.data?.series_position : edition.data?.[name]) ?? "");
   const shown = (name: Field) => changes[name] ?? stored(name);
   const change = (name: Field, value: string) => setChanges((c) => ({ ...c, [name]: value }));
+  const shownCurrency = price.currency ?? edition.data?.list_price?.currency ?? "EUR";
   const refresh = async () => {
     await qc.invalidateQueries({ queryKey: ["edition", editionId] });
     await qc.invalidateQueries({ queryKey: ["instances"] });
@@ -50,6 +52,10 @@ export function EditionEditor({ editionId, isAdmin }: { editionId: string; isAdm
       const body: Schemas["Update-editionRequest"] = {};
       if (title !== null) body.title = title.trim();
       if (authors) body.authors = authors.map((a) => a.trim()).filter(Boolean);
+      if (price.amount !== undefined || price.currency !== undefined) {
+        const amount = (price.amount ?? edition.data?.list_price?.amount ?? "").replace(",", ".");
+        body.list_price = amount ? { amount, currency: shownCurrency } : { amount: "" };
+      }
       if (contributors)
         body.contributors = contributors
           .filter((c) => c.name.trim())
@@ -82,6 +88,7 @@ export function EditionEditor({ editionId, isAdmin }: { editionId: string; isAdm
       setAuthors(null);
       setSeries(null);
       setContributors(null);
+      setPrice({});
       await refresh();
     },
   });
@@ -178,6 +185,28 @@ export function EditionEditor({ editionId, isAdmin }: { editionId: string; isAdm
           ))}
         </datalist>
         {input("pages", { type: "number", min: 0, max: 100000 })}
+        <div className="grid grid-cols-[1fr_auto] gap-2">
+          <label className="flex flex-col gap-1">
+            {t("catalogAdmin.fields.list_price")}
+            <input
+              className={field}
+              inputMode="decimal"
+              pattern="[0-9]{1,9}([.,][0-9]{1,2})?"
+              value={price.amount ?? edition.data?.list_price?.amount ?? ""}
+              onChange={(e) => setPrice((p) => ({ ...p, amount: e.target.value }))}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            {t("copy.currency")}
+            <input
+              className={`${field} w-20`}
+              pattern="[A-Z]{3}"
+              maxLength={3}
+              value={shownCurrency}
+              onChange={(e) => setPrice((p) => ({ ...p, currency: e.target.value.toUpperCase() }))}
+            />
+          </label>
+        </div>
         <label className="flex flex-col gap-1">
           {t("catalogAdmin.fields.description")}
           <textarea

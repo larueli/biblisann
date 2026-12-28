@@ -127,6 +127,9 @@ func (s *Service) libraryEntry(ctx context.Context, userID, libraryID uuid.UUID)
 				row.Day = int(*e.PublishedDay)
 			}
 		}
+		if e.ListPriceCents != nil && e.ListPriceCurrency != nil {
+			row.ListPrice = providers.Price{Cents: *e.ListPriceCents, Currency: *e.ListPriceCurrency}
+		}
 		if e.Pages != nil {
 			row.Pages = int(*e.Pages)
 		}
@@ -474,7 +477,7 @@ func (s *Service) importLibrary(ctx context.Context, a *archive, data []byte, re
 			}
 			e, created, err := s.catalog.Create(ctx, p.UserID, catalog.EditionInput{ISBN: r.ISBN13, Title: r.Title, Subtitle: r.Subtitle,
 				Authors: r.Authors, Publisher: r.Publisher, Year: r.Year, Month: r.Month, Day: r.Day, Language: r.Language, Pages: r.Pages, Description: r.Description,
-				Series: r.SeriesName, SeriesPos: r.SeriesPosition, Contributors: r.Contributors}, "", map[string]catalog.Provenance{"title": {Provider: "import"}})
+				Series: r.SeriesName, SeriesPos: r.SeriesPosition, Contributors: r.Contributors, ListPrice: r.ListPrice}, "", map[string]catalog.Provenance{"title": {Provider: "import"}})
 			if err != nil {
 				return fmt.Errorf("%w: edition %q: %w", ErrArchive, r.Title, err)
 			}

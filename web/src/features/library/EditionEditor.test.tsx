@@ -127,4 +127,12 @@ describe("EditionEditor", () => {
     save();
     await sent({ contributors: [] });
   });
+
+  it("sends the publisher's price with its currency", async () => {
+    show(false);
+    await screen.findByDisplayValue("Quay Press");
+    type("Publisher's price", "8,70");
+    save();
+    await sent({ list_price: { amount: "8.70", currency: "EUR" } });
+  });
 });

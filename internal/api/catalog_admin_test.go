@@ -62,6 +62,18 @@ func TestCatalogAdministration(t *testing.T) {
 		t.Errorf("create with a month: %d %v", st, dated)
 	}
 
+	// the publisher's price belongs to the edition, and can be cleared
+	st, out = admin.w("PATCH", path, map[string]any{"list_price": map[string]any{"amount": "8.70", "currency": "EUR"}})
+	if price, _ := out["list_price"].(map[string]any); st != 200 || price["amount"] != "8.70" || price["currency"] != "EUR" {
+		t.Fatalf("list price: %d %v", st, out)
+	}
+	if st, _ = admin.w("PATCH", path, map[string]any{"list_price": map[string]any{"amount": "3"}}); st != 422 {
+		t.Errorf("price without currency: %d", st)
+	}
+	if st, out = admin.w("PATCH", path, map[string]any{"list_price": map[string]any{"amount": ""}}); st != 200 || out["list_price"] != nil {
+		t.Errorf("clearing the price: %d %v", st, out)
+	}
+
 	// a book no provider knows is a normal outcome, and the exclusion still applies to it
 	_, unknown := admin.w("POST", "/v1/editions", map[string]any{"isbn": "9780306406157", "title": "Obscure pamphlet", "authors": []string{"Nobody"}})
 	unknownPath := "/v1/editions/" + unknown["id"].(string)

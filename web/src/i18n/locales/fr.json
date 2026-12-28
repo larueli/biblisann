@@ -256,7 +256,8 @@
     "saved": "Enregistré.",
     "toCheck": "Ce livre a été ajouté à partir de son titre et de son auteur. Vérifiez que c’est le bon.",
     "confirm": "C’est le bon livre",
-    "released": "Date de parution"
+    "released": "Date de parution",
+    "listPrice": "Prix éditeur"
   },
   "security": {
     "title": "Authentification à deux facteurs",
@@ -456,7 +457,8 @@
       "pages": "Pages",
       "description": "Description",
       "published_month": "Mois",
-      "published_day": "Jour"
+      "published_day": "Jour",
+      "list_price": "Prix éditeur"
     }
   },
   "bulk": {

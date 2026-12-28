@@ -671,6 +671,9 @@
             "maxLength": 10,
             "type": "string"
           },
+          "list_price": {
+            "$ref": "#/components/schemas/PriceBody"
+          },
           "pages": {
             "format": "int64",
             "maximum": 100000,
@@ -1064,6 +1067,9 @@
           "language": {
             "type": "string"
           },
+          "list_price": {
+            "$ref": "#/components/schemas/PriceBody"
+          },
           "pages": {
             "format": "int64",
             "type": "integer"
@@ -1170,6 +1176,10 @@
           },
           "language": {
             "type": "string"
+          },
+          "list_price": {
+            "$ref": "#/components/schemas/PriceBody",
+            "description": "The publisher's price, not what was paid for a copy."
           },
           "locked_fields": {
             "description": "Fields edited by hand: provider refreshes never overwrite them.",
@@ -4093,6 +4103,9 @@
           "language": {
             "maxLength": 35,
             "type": "string"
+          },
+          "list_price": {
+            "$ref": "#/components/schemas/PriceBody"
           },
           "pages": {
             "format": "int64",

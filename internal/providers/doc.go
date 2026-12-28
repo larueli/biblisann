@@ -29,6 +29,7 @@ type Record struct {
 	CoverURL    string   `json:"cover_url,omitempty"`
 
 	Contributors []Contributor `json:"contributors,omitempty"`
+	ListPrice    Price         `json:"list_price,omitzero"` // the publisher's price
 }
 
 // Provider looks a book up by ISBN-13.

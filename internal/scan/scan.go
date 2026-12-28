@@ -100,7 +100,7 @@ func (s *Service) Scan(ctx context.Context, in Input) (Result, error) {
 		}
 		d := res.Draft
 		ed, _, err = s.cat.Create(ctx, p.UserID, catalog.EditionInput{ISBN: d.ISBN13, Title: d.Title, Subtitle: d.Subtitle,
-			Authors: d.Authors, Publisher: d.Publisher, Contributors: d.Contributors, Year: d.Year, Month: d.Month, Day: d.Day, Language: d.Language, Pages: d.Pages,
+			Authors: d.Authors, Publisher: d.Publisher, Contributors: d.Contributors, ListPrice: d.ListPrice, Year: d.Year, Month: d.Month, Day: d.Day, Language: d.Language, Pages: d.Pages,
 			Description: d.Description, Series: d.Series, SeriesPos: d.SeriesPos}, d.CoverURL, d.Provenance)
 		if err != nil {
 			return out, err

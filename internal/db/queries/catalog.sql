@@ -15,10 +15,11 @@ ORDER BY created_at LIMIT 1;
 -- name: CreateEdition :one
 INSERT INTO editions (work_id, isbn13, isbn10, ean, title, subtitle, authors, publisher, published_year,
                       language, pages, description, series_name, series_position, cover_id, provenance,
-                      search_text, created_by, published_month, published_day)
+                      search_text, created_by, published_month, published_day,
+                      list_price_cents, list_price_currency)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
         lower(immutable_unaccent(concat_ws(' ', $5::text, $6::text, array_to_string($7::text[], ' '), $8::text, $2::text, $10::text))),
-        $17, $18, $19)
+        $17, $18, $19, $20, $21)
 RETURNING *;
 
 -- name: UpdateEditionMetadata :one
@@ -26,6 +27,7 @@ UPDATE editions SET
     title = $2, subtitle = $3, authors = $4, publisher = $5, published_year = $6, language = $7,
     pages = $8, description = $9, series_name = $10, series_position = $11, cover_id = $12,
     provenance = $13, locked_fields = $14, published_month = $15, published_day = $16,
+    list_price_cents = $17, list_price_currency = $18,
     search_text = lower(immutable_unaccent(concat_ws(' ', $2::text, $3::text, array_to_string($4::text[], ' '), $5::text, isbn13, $7::text))),
     updated_at = now()
 WHERE id = $1 RETURNING *;

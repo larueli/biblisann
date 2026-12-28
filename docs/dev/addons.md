@@ -16,7 +16,7 @@ GET <url>?isbn=<isbn13>            Authorization: Bearer <token>   (only when a 
 200 application/json
 {"title": "Dune", "subtitle": "", "authors": ["Frank Herbert"], "publisher": "Ace", "year": 1990, "month": 9, "day": 1,
  "language": "en", "pages": 412, "description": "...", "series": "Dune", "series_position": 1,
- "contributors": [{"name": "Ada Invented", "role": "translator"}], "cover_url": "https://.../cover.jpg"}
+ "contributors": [{"name": "Ada Invented", "role": "translator"}], "list_price": {"cents": 870, "currency": "EUR"}, "cover_url": "https://.../cover.jpg"}
 
 404   the book is unknown
 ```

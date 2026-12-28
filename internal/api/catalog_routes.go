@@ -36,6 +36,13 @@ func toContributors(in []contributorBody) []providers.Contributor {
 	return out
 }
 
+func draftPrice(p providers.Price) *priceBody {
+	if p.Currency == "" {
+		return nil
+	}
+	return toPrice(&p.Cents, &p.Currency)
+}
+
 type editionBody struct {
 	ID            uuid.UUID                     `json:"id"`
 	WorkID        uuid.UUID                     `json:"work_id"`
@@ -61,6 +68,7 @@ type editionBody struct {
 	SyncedAt      *time.Time                    `json:"synced_at,omitempty"`
 	AuthorRecords []editionAuthorBody           `json:"author_records,omitempty" doc:"The author records of the edition, in order. Only when one edition is read."`
 	Contributors  []contributorBody             `json:"contributors,omitempty" doc:"Translators, illustrators and others. Only when one edition is read."`
+	ListPrice     *priceBody                    `json:"list_price,omitempty" doc:"The publisher's price, not what was paid for a copy."`
 	SeriesID      *uuid.UUID                    `json:"series_id,omitempty" doc:"Only when one edition is read."`
 }
 
@@ -71,7 +79,7 @@ type editionAuthorBody struct {
 
 func toEditionBody(e dbsqlc.Edition) editionBody {
 	b := editionBody{ID: e.ID, WorkID: e.WorkID, ISBN13: e.Isbn13, ISBN10: e.Isbn10, Title: e.Title, Subtitle: e.Subtitle,
-		Authors: nonNil(e.Authors), Publisher: e.Publisher, PublishedYear: e.PublishedYear, Month: e.PublishedMonth, Day: e.PublishedDay, Language: e.Language, Pages: e.Pages,
+		Authors: nonNil(e.Authors), Publisher: e.Publisher, PublishedYear: e.PublishedYear, ListPrice: toPrice(e.ListPriceCents, e.ListPriceCurrency), Month: e.PublishedMonth, Day: e.PublishedDay, Language: e.Language, Pages: e.Pages,
 		Description: e.Description, SeriesName: e.SeriesName, SeriesPos: e.SeriesPosition, Provenance: map[string]catalog.Provenance{},
 		LockedFields: nonNil(e.LockedFields), SyncExcluded: e.SyncExcluded, SyncStatus: e.SyncStatus, SyncedAt: e.SyncedAt}
 	if e.CoverID != nil {
@@ -115,6 +123,7 @@ type draftBody struct {
 	Provenance  map[string]catalog.Provenance `json:"provenance"`
 
 	Contributors []providers.Contributor `json:"contributors,omitempty"`
+	ListPrice    *priceBody              `json:"list_price,omitempty"`
 }
 
 func toDraftBody(d *catalog.Draft) *draftBody {
@@ -122,7 +131,7 @@ func toDraftBody(d *catalog.Draft) *draftBody {
 		return nil
 	}
 	return &draftBody{d.ISBN13, d.ISBN10, d.Title, d.Subtitle, nonNil(d.Authors), d.Publisher, d.Year, d.Month, d.Day, d.Language, d.Pages,
-		d.Description, d.Series, d.Provenance, d.Contributors}
+		d.Description, d.Series, d.Provenance, d.Contributors, draftPrice(d.ListPrice)}
 }
 
 type lookupBody struct {
@@ -218,6 +227,7 @@ func (s *Server) registerCatalog(a huma.API) {
 				Series      string   `json:"series_name,omitempty" maxLength:"300"`
 
 				Contributors []contributorBody `json:"contributors,omitempty" maxItems:"50"`
+				ListPrice    *priceBody        `json:"list_price,omitempty"`
 			}
 		}) (*struct{ Body editionBody }, error) {
 			p, err := authz.From(ctx)
@@ -230,7 +240,7 @@ func (s *Server) registerCatalog(a huma.API) {
 			b := in.Body
 			e, _, err := s.Catalog.Create(ctx, p.UserID, catalog.EditionInput{ISBN: b.ISBN, Title: b.Title, Subtitle: b.Subtitle,
 				Authors: b.Authors, Publisher: b.Publisher, Year: b.Year, Month: b.Month, Day: b.Day, Language: b.Language, Pages: b.Pages,
-				Description: b.Description, Series: b.Series, Contributors: toContributors(b.Contributors)}, "", map[string]catalog.Provenance{"title": {Provider: "manual", FetchedAt: time.Now()}})
+				Description: b.Description, Series: b.Series, Contributors: toContributors(b.Contributors), ListPrice: b.ListPrice.toListPrice()}, "", map[string]catalog.Provenance{"title": {Provider: "manual", FetchedAt: time.Now()}})
 			if err != nil {
 				return nil, mapError(s.Log, err)
 			}
@@ -287,6 +297,7 @@ func (s *Server) registerCatalog(a huma.API) {
 				SeriesPos   *float64  `json:"series_position,omitempty"`
 
 				Contributors *[]contributorBody `json:"contributors,omitempty" maxItems:"50" doc:"The whole list: it replaces the stored one."`
+				ListPrice    *priceBody         `json:"list_price,omitempty"`
 			}
 		}) (*struct{ Body editionBody }, error) {
 			b := in.Body
@@ -295,7 +306,12 @@ func (s *Server) registerCatalog(a huma.API) {
 				list := toContributors(*b.Contributors)
 				contributors = &list
 			}
-			e, err := s.Catalog.Update(ctx, in.ID, catalog.EditionPatch{Contributors: contributors, Title: b.Title, Subtitle: b.Subtitle, Authors: b.Authors,
+			var listPrice *providers.Price
+			if b.ListPrice != nil {
+				price := b.ListPrice.toListPrice()
+				listPrice = &price
+			}
+			e, err := s.Catalog.Update(ctx, in.ID, catalog.EditionPatch{Contributors: contributors, ListPrice: listPrice, Title: b.Title, Subtitle: b.Subtitle, Authors: b.Authors,
 				Publisher: b.Publisher, Year: b.Year, Month: b.Month, Day: b.Day, Language: b.Language, Pages: b.Pages, Description: b.Description,
 				Series: b.Series, SeriesPos: b.SeriesPos})
 			if err != nil {
