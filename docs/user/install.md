@@ -88,7 +88,7 @@ Mail (invitations, email confirmation codes, password reset) needs SMTP settings
 
 ## From source
 
-Requires Go and Node (see `go.mod` and `web/.nvmrc`) and pnpm.
+Requires Go and Node (see `go.mod` and `web/.nvmrc`) and pnpm. The build also downloads the two models that read book covers, from PaddleOCR's model host, and checks them; the running server needs no internet for this.
 
 ```bash
 make build

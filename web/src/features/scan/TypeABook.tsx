@@ -6,6 +6,7 @@ import { field, primary, secondary } from "../../app/ui";
 import { authorNames } from "../../lib/authors";
 import { normalizeIsbn } from "../../lib/isbn";
 import { indented, orderPlaces } from "../shelves/placeTree";
+import { CoverLines } from "./cover/CoverLines";
 
 /** A book typed by hand, for one without a barcode or that no source knows. */
 export function TypeABook({
@@ -72,6 +73,20 @@ export function TypeABook({
     add.reset();
   };
   const label = "flex flex-col gap-1 text-sm";
+  const titleLine = (line: string) => {
+    setTitle((now) => (now.trim() ? `${now.trim()} ${line}` : line));
+    add.reset();
+  };
+  // A name is often printed over two lines: only a full name starts the next one.
+  const authorLine = (line: string) => {
+    setAuthors((now) => {
+      const before = now.trim();
+      const last = authorNames(before).at(-1) ?? "";
+      if (!before) return line;
+      return `${before}${last.includes(" ") ? ", " : " "}${line}`;
+    });
+    add.reset();
+  };
 
   return (
     <form
@@ -81,6 +96,7 @@ export function TypeABook({
         submit(false);
       }}
     >
+      <CoverLines onTitle={titleLine} onAuthor={authorLine} />
       <label className={label}>
         {t("scan.bookTitle")}
         <input className={field} required value={title} onChange={changed(setTitle)} />
