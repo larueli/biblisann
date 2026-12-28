@@ -29,6 +29,7 @@ export const SettingsIcon = () => <Icon d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4
 export const DiscoverIcon = () => (
   <Icon d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z" />
 );
+export const StatsIcon = () => <Icon d="M4 20h16M7 20v-8M12 20V5M17 20v-11" />;
 export const MoreIcon = () => <Icon d="M5 12h.01M12 12h.01M19 12h.01" />;
 export const HomeIcon = () => <Icon d="M4 11l8-7 8 7M6 10v10h12V10M10 20v-5h4v5" />;
 export const ReadingIcon = () => (

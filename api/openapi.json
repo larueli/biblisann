@@ -2065,6 +2065,67 @@
         ],
         "type": "object"
       },
+      "LibraryStatsBody": {
+        "additionalProperties": false,
+        "properties": {
+          "authors": {
+            "items": {
+              "$ref": "#/components/schemas/StatCount"
+            },
+            "type": "array"
+          },
+          "copies": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "formats": {
+            "items": {
+              "$ref": "#/components/schemas/StatCount"
+            },
+            "type": "array"
+          },
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/StatCount"
+            },
+            "type": "array"
+          },
+          "publishers": {
+            "items": {
+              "$ref": "#/components/schemas/StatCount"
+            },
+            "type": "array"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/StatCount"
+            },
+            "type": "array"
+          },
+          "unpriced": {
+            "description": "Copies without a price.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/StatValue"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "copies",
+          "unpriced",
+          "values",
+          "authors",
+          "series",
+          "publishers",
+          "formats",
+          "labels"
+        ],
+        "type": "object"
+      },
       "List-channelsResponse": {
         "additionalProperties": false,
         "properties": {
@@ -3551,6 +3612,45 @@
         "required": [
           "title",
           "authors"
+        ],
+        "type": "object"
+      },
+      "StatCount": {
+        "additionalProperties": false,
+        "properties": {
+          "copies": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "description": "Absent for a publisher or a format.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "copies"
+        ],
+        "type": "object"
+      },
+      "StatValue": {
+        "additionalProperties": false,
+        "properties": {
+          "copies": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "price": {
+            "$ref": "#/components/schemas/PriceBody",
+            "description": "Total paid for the copies priced in this currency."
+          }
+        },
+        "required": [
+          "price",
+          "copies"
         ],
         "type": "object"
       },
@@ -10700,6 +10800,68 @@
           "catalog"
         ],
         "x-permission": "library:edit"
+      }
+    },
+    "/v1/libraries/{id}/stats": {
+      "get": {
+        "operationId": "library-stats",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryStatsBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Figures about a library: top authors, series, publishers and labels, formats and value",
+        "tags": [
+          "libraries"
+        ],
+        "x-permission": "library:read"
       }
     },
     "/v1/libraries/{id}/sync": {

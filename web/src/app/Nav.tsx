@@ -12,6 +12,7 @@ import {
   ScanIcon,
   SettingsIcon,
   ShelvesIcon,
+  StatsIcon,
 } from "../components/icons";
 import { isOffline, useAuthActions, useSession } from "../features/auth/session";
 import { LanguageSwitcher } from "../features/home/LanguageSwitcher";
@@ -108,6 +109,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <LoansIcon />
             {t("nav.loans")}
           </Link>
+          <Link to="/stats" className={side}>
+            <StatsIcon />
+            {t("nav.stats")}
+          </Link>
           <Link to="/settings" className={side}>
             <SettingsIcon />
             {t("nav.settings")}
@@ -179,6 +184,10 @@ export function MorePage() {
       <Link to="/labels" className={card}>
         <LabelsIcon />
         {t("nav.labels")}
+      </Link>
+      <Link to="/stats" className={card}>
+        <StatsIcon />
+        {t("nav.stats")}
       </Link>
       <Link to="/settings" className={card}>
         <SettingsIcon />

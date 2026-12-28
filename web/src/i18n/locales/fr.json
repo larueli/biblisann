@@ -133,7 +133,8 @@
     "home": "Accueil",
     "reading": "Lectures",
     "labels": "Étiquettes",
-    "discover": "Découvrir"
+    "discover": "Découvrir",
+    "stats": "Statistiques"
   },
   "lists": {
     "wishlist": "Liste d'envies",
@@ -691,5 +692,19 @@
       "album": "Album BD",
       "other": "Autre"
     }
+  },
+  "stats": {
+    "title": "Statistiques",
+    "failed": "Impossible de charger les statistiques.",
+    "books": "Livres",
+    "paid_one": "Payé pour {{count}} livre",
+    "paid_other": "Payé pour {{count}} livres",
+    "unpriced_one": "{{count}} livre sans prix",
+    "unpriced_other": "{{count}} livres sans prix",
+    "authors": "Auteurs",
+    "series": "Séries",
+    "publishers": "Éditeurs",
+    "labels": "Étiquettes",
+    "formats": "Formats"
   }
 }

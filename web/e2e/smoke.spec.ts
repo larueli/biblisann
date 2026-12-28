@@ -59,6 +59,11 @@ test("scan to list: register, create a library, add a book by ISBN, find it", as
   await mine.getByRole("button", { name: "Save" }).click();
   await expect(mine.getByRole("status")).toHaveText("Saved.");
   await expect(page.getByText("€8.50")).toBeVisible();
+  const book = page.url();
+  await page.goto("/stats");
+  await expect(page.getByRole("region", { name: "Formats" })).toContainText("Pocket");
+  await page.goto(book);
+  await page.getByRole("button", { name: "Edit or remove" }).click();
   await mine.getByRole("button", { name: "Remove this book" }).click();
   await mine.getByRole("button", { name: "Yes, remove it" }).click();
   await page.getByRole("button", { name: "Undo" }).click();

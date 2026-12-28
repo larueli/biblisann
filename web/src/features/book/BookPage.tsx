@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { api, problemMessage, type Schemas } from "../../api/client";
 import { field, muted, primary, secondary } from "../../app/ui";
 import { Section } from "../../components/Section";
+import { money } from "../../lib/money";
 import { useSession } from "../auth/session";
 import { LabelPicker } from "../labels/LabelPicker";
 import { CatalogAdmin } from "../library/CatalogAdmin";
@@ -94,15 +95,7 @@ function Book({ copy, onRemoved }: { copy: Schemas["InstanceBody"]; onRemoved: (
     ],
     [t("copy.kind"), copy.kind === "ebook" ? t("copy.kinds.ebook") : ""],
     [t("copy.format"), copy.format ? t(`copy.formats.${copy.format}`) : ""],
-    [
-      t("copy.price"),
-      copy.price?.currency
-        ? new Intl.NumberFormat(i18n.language, {
-            style: "currency",
-            currency: copy.price.currency,
-          }).format(Number(copy.price.amount))
-        : "",
-    ],
+    [t("copy.price"), copy.price ? money(copy.price, i18n.language) : ""],
     [t("book.notes"), copy.notes],
   ].filter(([, value]) => Boolean(value));
 

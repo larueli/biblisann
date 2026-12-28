@@ -133,7 +133,8 @@
     "home": "Home",
     "reading": "Reading",
     "labels": "Labels",
-    "discover": "Discover"
+    "discover": "Discover",
+    "stats": "Statistics"
   },
   "lists": {
     "wishlist": "Wishlist",
@@ -691,5 +692,19 @@
       "album": "Comic album",
       "other": "Other"
     }
+  },
+  "stats": {
+    "title": "Statistics",
+    "failed": "The statistics could not be loaded.",
+    "books": "Books",
+    "paid_one": "Paid for {{count}} book",
+    "paid_other": "Paid for {{count}} books",
+    "unpriced_one": "{{count}} book without a price",
+    "unpriced_other": "{{count}} books without a price",
+    "authors": "Authors",
+    "series": "Series",
+    "publishers": "Publishers",
+    "labels": "Labels",
+    "formats": "Formats"
   }
 }
