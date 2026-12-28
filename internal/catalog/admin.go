@@ -72,8 +72,7 @@ type Access interface {
 func (s *Service) SetAccess(a Access) { s.access = a }
 
 // mayRefresh allows administrators, and anyone who may edit a library holding a copy of the
-// edition: a refresh only fills fields from providers (never hand-edited ones), so an editor can
-// ask for it, but changing data by hand stays an administrator's job.
+// edition.
 func (s *Service) mayRefresh(ctx context.Context, editionID uuid.UUID) error {
 	p, err := authz.From(ctx)
 	if err != nil {
@@ -97,9 +96,23 @@ func (s *Service) mayRefresh(ctx context.Context, editionID uuid.UUID) error {
 	return authz.ErrNotFound
 }
 
-// Update applies a manual edit to a shared edition. The caller must be an administrator.
+// mayEdit allows changing a shared edition by hand: whoever may refresh it, signed in themselves.
+// A token is refused, so a script or a language model cannot rewrite what every library sees
+// (ADR 0039).
+func (s *Service) mayEdit(ctx context.Context, editionID uuid.UUID) error {
+	p, err := authz.From(ctx)
+	if err != nil {
+		return err
+	}
+	if p.Via != "session" {
+		return authz.ErrNotFound
+	}
+	return s.mayRefresh(ctx, editionID)
+}
+
+// Update applies a manual edit to a shared edition: see mayEdit for who may.
 func (s *Service) Update(ctx context.Context, id uuid.UUID, p EditionPatch) (dbsqlc.Edition, error) {
-	if err := adminOnly(ctx); err != nil {
+	if err := s.mayEdit(ctx, id); err != nil {
 		return dbsqlc.Edition{}, err
 	}
 	e, err := s.Get(ctx, id)
@@ -162,10 +175,16 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, p EditionPatch) (dbs
 		mark("series_name")
 	}
 	if e.Title == "" || len(e.Title) > 1000 || len(e.Authors) > 50 ||
-		tooLong(EditionInput{Subtitle: e.Subtitle, Authors: e.Authors, Publisher: e.Publisher, Language: e.Language, Description: e.Description, Series: e.SeriesName}) {
+		tooLong(EditionInput{Subtitle: e.Subtitle, Authors: e.Authors, Publisher: e.Publisher, Language: e.Language, Description: e.Description, Series: e.SeriesName}) ||
+		!validTexts(append([]string{e.Title, e.Subtitle, e.Publisher, e.Language, e.Description, e.SeriesName}, e.Authors...)) {
 		return dbsqlc.Edition{}, ErrInvalidEdition
 	}
-	return s.store(ctx, e, prov, locked)
+	stored, err := s.store(ctx, e, prov, locked)
+	if err == nil {
+		who, _ := authz.From(ctx) // mayEdit has checked it
+		s.log.InfoContext(ctx, "catalog: edition edited by hand", "user_id", who.UserID, "edition_id", id)
+	}
+	return stored, err
 }
 
 func (s *Service) store(ctx context.Context, e dbsqlc.Edition, prov map[string]Provenance, locked []string) (dbsqlc.Edition, error) {
@@ -180,6 +199,10 @@ func (s *Service) store(ctx context.Context, e dbsqlc.Edition, prov map[string]P
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := s.q.WithTx(tx)
+	before, err := q.GetEdition(ctx, e.ID)
+	if err != nil {
+		return none, fmt.Errorf("catalog: read edition: %w", err)
+	}
 	if _, err := q.UpdateEditionMetadata(ctx, dbsqlc.UpdateEditionMetadataParams{ID: e.ID, Title: e.Title, Subtitle: e.Subtitle,
 		Authors: e.Authors, Publisher: e.Publisher, PublishedYear: e.PublishedYear, Language: e.Language, Pages: e.Pages,
 		Description: e.Description, SeriesName: e.SeriesName, SeriesPosition: e.SeriesPosition, CoverID: e.CoverID,
@@ -192,6 +215,11 @@ func (s *Service) store(ctx context.Context, e dbsqlc.Edition, prov map[string]P
 	stored, err := q.GetEdition(ctx, e.ID)
 	if err != nil {
 		return none, fmt.Errorf("catalog: read edition: %w", err)
+	}
+	if shownOffline(before) != shownOffline(stored) {
+		if err := q.TouchEditionCopies(ctx, e.ID); err != nil {
+			return none, fmt.Errorf("catalog: tell offline copies: %w", err)
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return none, fmt.Errorf("catalog: commit: %w", err)
@@ -423,4 +451,14 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	return nil
+}
+
+// shownOffline is what the offline index keeps of an edition, to compare two versions of it.
+func shownOffline(e dbsqlc.Edition) string {
+	raw, _ := json.Marshal([]any{e.Title, e.Subtitle, e.Authors, e.Publisher, e.PublishedYear, e.Language, e.SeriesName, e.SeriesPosition, e.CoverID})
+	return string(raw)
+}
+
+func validTexts(texts []string) bool {
+	return !slices.ContainsFunc(texts, func(s string) bool { return !validText(s, len(s)) })
 }

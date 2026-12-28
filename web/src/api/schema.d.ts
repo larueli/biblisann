@@ -716,8 +716,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Edit an edition by hand (administrators)
-         * @description Edited fields are locked: provider refreshes never overwrite them. Affects every library that holds this edition.
+         * Edit an edition by hand (administrators, and editors of a library that holds it)
+         * @description Edited fields are locked: provider refreshes never overwrite them. Affects every library that holds this edition. Only a signed-in person can do it: API tokens cannot.
          */
         patch: operations["update-edition"];
         trace?: never;

@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"strconv"
 	"testing"
 
 	dbsqlc "github.com/larueli/biblisann/internal/db/sqlc"
@@ -110,6 +111,16 @@ func TestManualJobsRequireAdministrator(t *testing.T) {
 	}
 }
 
+// syncCursor reads the offline index from a cursor and returns where it ends.
+func syncCursor(t *testing.T, c *client, libID string, from int64) int64 {
+	t.Helper()
+	st, out, _ := c.do("GET", "/v1/libraries/"+libID+"/sync?cursor="+strconv.FormatInt(from, 10), nil, nil)
+	if st != 200 {
+		t.Fatalf("sync: %d %v", st, out)
+	}
+	return int64(out["cursor"].(float64))
+}
+
 func TestMembersCanRefreshWhatTheirLibraryHolds(t *testing.T) {
 	srv, authSvc, pool := newServerWithPool(t)
 	owner := &client{t: t, srv: srv}
@@ -152,6 +163,38 @@ func TestMembersCanRefreshWhatTheirLibraryHolds(t *testing.T) {
 	}
 	if st, _ := stranger.w("POST", edition+"/refresh", nil); st != 404 {
 		t.Errorf("stranger refreshes one book: %d", st)
+	}
+
+	// correcting a book by hand: the same people, from a browser session only
+	for name, want := range map[string]int{"editor": 200, "libadmin": 200, "reader": 404} {
+		if st, out := people[name].w("PATCH", edition, map[string]any{"publisher": "Corrected by " + name}); st != want {
+			t.Errorf("%s edits one book: %d %v", name, st, out)
+		}
+	}
+	if st, _ := stranger.w("PATCH", edition, map[string]any{"publisher": "x"}); st != 404 {
+		t.Errorf("stranger edits one book: %d", st)
+	}
+	people["editor"].stepUp()
+	st, token := people["editor"].w("POST", "/v1/me/tokens", map[string]any{"name": "script", "scopes": []string{"read", "write"}})
+	if st != 201 {
+		t.Fatalf("token: %d %v", st, token)
+	}
+	if st, _, _ := (&client{t: t, srv: srv}).do("PATCH", edition, map[string]any{"publisher": "x"},
+		map[string]string{"Authorization": "Bearer " + token["token"].(string)}); st != 404 {
+		t.Errorf("token edits one book: %d", st)
+	}
+
+	// a change reaches the offline copy of every library that holds the book
+	cursor := syncCursor(t, people["editor"], libID, 0)
+	if st, _ := people["editor"].w("PATCH", edition, map[string]any{"title": "A corrected title"}); st != 200 {
+		t.Fatalf("edit title: %d", st)
+	}
+	if next := syncCursor(t, people["editor"], libID, cursor); next <= cursor {
+		t.Errorf("the title change is not synced: cursor %d, then %d", cursor, next)
+	}
+	// text PostgreSQL cannot take is refused, not a server error
+	if st, _ := people["editor"].w("PATCH", edition, map[string]any{"title": "a\x00b"}); st != 422 {
+		t.Errorf("NUL in a title: %d", st)
 	}
 
 	// a whole library (the test server runs no queue: 503 means the permission check passed)

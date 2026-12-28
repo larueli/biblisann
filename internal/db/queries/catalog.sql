@@ -115,6 +115,11 @@ SELECT cover_id, id, isbn13, provenance FROM (
 WHERE candidate_rank <= 5
 ORDER BY cover_id, id;
 
+-- name: TouchEditionCopies :exec
+-- Offline clients fetch again the copies of an edition that changed.
+INSERT INTO changes (library_id, entity, entity_id, op)
+SELECT library_id, 'instance', id, 'upsert' FROM instances WHERE edition_id = $1 AND deleted_at IS NULL;
+
 -- name: ResolveAuthors :one
 SELECT resolve_authors(sqlc.arg('names')::text[])::text[] AS names;
 

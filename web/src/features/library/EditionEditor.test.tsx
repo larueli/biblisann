@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "../../i18n";
-import { CatalogAdmin } from "./CatalogAdmin";
+import { EditionEditor } from "./EditionEditor";
 
 const api = vi.hoisted(() => ({
   GET: vi.fn(async (path: string) =>
@@ -13,6 +13,9 @@ const api = vi.hoisted(() => ({
             authors: ["Jane Doe"],
             series_name: "Tides",
             series_position: 2,
+            publisher: "Quay Press",
+            published_year: 1999,
+            language: "fr",
           },
         }
       : { data: [{ id: "a1", name: "Imogen Vasquez" }] },
@@ -28,16 +31,16 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const show = () =>
+const show = (isAdmin = true) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <CatalogAdmin editionId="e1" />
+      <EditionEditor editionId="e1" isAdmin={isAdmin} />
     </QueryClientProvider>,
   );
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
-const save = () => press("Save by hand");
+const save = () => press("Save");
 const sent = (body: unknown) =>
   waitFor(() =>
     expect(api.PATCH).toHaveBeenCalledWith("/v1/editions/{id}", {
@@ -46,7 +49,7 @@ const sent = (body: unknown) =>
     }),
   );
 
-describe("CatalogAdmin", () => {
+describe("EditionEditor", () => {
   it("edits one field per author, so a comma stays part of a name", async () => {
     show();
     await screen.findByDisplayValue("Jane Doe");
@@ -72,5 +75,22 @@ describe("CatalogAdmin", () => {
     type("Series", "Estuaries");
     save();
     await sent({ series_name: "Estuaries", series_position: 2 });
+  });
+
+  it("sends only the fields that changed", async () => {
+    show(false);
+    await screen.findByDisplayValue("Quay Press");
+    type("Publisher", "Harbour Editions ");
+    type("Year", "");
+    type("Language", "en");
+    save();
+    await sent({ publisher: "Harbour Editions", published_year: 0, language: "en" });
+  });
+
+  it("leaves excluding from refreshes to administrators", async () => {
+    show(false);
+    await screen.findByDisplayValue("Jane Doe");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.getByRole("button", { name: "Refresh from providers" })).toBeDefined();
   });
 });

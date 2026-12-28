@@ -53,7 +53,7 @@ The invitee opens `/invite?token=...`: `GET /v1/invitations/{token}` describes i
 
 ## Catalog administration and metadata refresh
 
-The catalog is shared by all libraries, so changing data by hand is for instance administrators (`PATCH /v1/editions/{id}`, locked against refreshes; `PUT /v1/editions/{id}/sync-excluded`; `DELETE /v1/editions/{id}`).
+The catalog is shared by all libraries, so a change shows in all of them. `PATCH /v1/editions/{id}` (fields are locked against refreshes) is for instance administrators and for members who may edit a library holding the book, from a browser session only; `PUT /v1/editions/{id}/sync-excluded` and `DELETE /v1/editions/{id}` are for instance administrators.
 
 Refreshing asks the providers again and replaces only fields that were not edited by hand:
 

@@ -232,11 +232,11 @@ func (s *Server) registerCatalog(a huma.API) {
 			return &struct{ Body editionBody }{body}, nil
 		})
 
-	// ---- administration of the shared catalog (instance administrators only)
+	// ---- changes to the shared catalog
 	Register(a, huma.Operation{OperationID: "update-edition", Method: http.MethodPatch, Path: "/v1/editions/{id}",
-		Summary:     "Edit an edition by hand (administrators)",
-		Description: "Edited fields are locked: provider refreshes never overwrite them. Affects every library that holds this edition.",
-		Tags:        []string{"catalog"}, Errors: []int{404, 422}}, PermInstanceAdmin,
+		Summary:     "Edit an edition by hand (administrators, and editors of a library that holds it)",
+		Description: "Edited fields are locked: provider refreshes never overwrite them. Affects every library that holds this edition. Only a signed-in person can do it: API tokens cannot.",
+		Tags:        []string{"catalog"}, Errors: []int{404, 422}}, PermAuthenticated,
 		func(ctx context.Context, in *struct {
 			ID   uuid.UUID `path:"id"`
 			Body struct {
@@ -252,9 +252,6 @@ func (s *Server) registerCatalog(a huma.API) {
 				SeriesPos   *float64  `json:"series_position,omitempty"`
 			}
 		}) (*struct{ Body editionBody }, error) {
-			if _, err := requireAdmin(ctx); err != nil {
-				return nil, err
-			}
 			b := in.Body
 			e, err := s.Catalog.Update(ctx, in.ID, catalog.EditionPatch{Title: b.Title, Subtitle: b.Subtitle, Authors: b.Authors,
 				Publisher: b.Publisher, Year: b.Year, Language: b.Language, Pages: b.Pages, Description: b.Description,

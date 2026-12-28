@@ -431,9 +431,9 @@
     "done": "C'est fait : la bibliothèque est maintenant dans votre liste."
   },
   "catalogAdmin": {
-    "title": "Catalogue partagé (administrateur)",
+    "title": "Informations du livre",
     "editTitle": "Titre",
-    "save": "Enregistrer à la main",
+    "save": "Enregistrer",
     "refresh": "Actualiser depuis les fournisseurs",
     "exclude": "Exclure des actualisations des fournisseurs",
     "status": {
@@ -444,7 +444,17 @@
     },
     "author": "Auteur {{n}}",
     "addAuthor": "Ajouter un auteur",
-    "series": "Série"
+    "series": "Série",
+    "shared": "Ces informations sont partagées : une modification apparaît dans toutes les bibliothèques qui possèdent ce livre.",
+    "fields": {
+      "position": "Numéro dans la série",
+      "subtitle": "Sous-titre",
+      "publisher": "Éditeur",
+      "published_year": "Année",
+      "language": "Langue",
+      "pages": "Pages",
+      "description": "Description"
+    }
   },
   "bulk": {
     "title": "Ajouter une liste d'ISBN",

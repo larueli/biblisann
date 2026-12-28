@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, problemMessage } from "../../api/client";
 import { muted, secondary } from "../../app/ui";
@@ -30,34 +30,6 @@ export function RefreshLibraryButton({ libraryId }: { libraryId: string }) {
         </p>
       )}
       {start.isError && <p role="alert">{start.error.message}</p>}
-    </div>
-  );
-}
-
-export function RefreshBookButton({ editionId }: { editionId: string }) {
-  const { t } = useTranslation();
-  const qc = useQueryClient();
-  const refresh = useMutation({
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["edition", editionId] }),
-    mutationFn: async () => {
-      const { data, error } = await api.POST("/v1/editions/{id}/refresh", {
-        params: { path: { id: editionId } },
-      });
-      if (!data) throw new Error(problemMessage(error));
-      return data;
-    },
-  });
-  return (
-    <div className="flex flex-col gap-1">
-      <button type="button" className={`${secondary} self-start`} onClick={() => refresh.mutate()}>
-        {t("refresh.book")}
-      </button>
-      {refresh.data?.sync_status && (
-        <p role="status" className={muted}>
-          {t(`catalogAdmin.status.${refresh.data.sync_status}`)}
-        </p>
-      )}
-      {refresh.isError && <p role="alert">{refresh.error.message}</p>}
     </div>
   );
 }
