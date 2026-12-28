@@ -93,6 +93,13 @@ func parseMarc(body []byte) (*Record, error) {
 		if f.Tag != "100" && f.Tag != "700" {
 			continue
 		}
+		excluded := false
+		for _, s := range f.Sub {
+			excluded = excluded || (s.Code == "4" && marcNotAnAuthor[trim(s.Value)])
+		}
+		if excluded {
+			continue
+		}
 		for _, s := range f.Sub {
 			if s.Code == "a" {
 				if name := personName(trim(s.Value)); name != "" {
@@ -104,6 +111,10 @@ func parseMarc(body []byte) (*Record, error) {
 	}
 	return r, nil
 }
+
+// marcNotAnAuthor is the same list in MARC 21 relator codes: translator, and writers of a preface,
+// introduction or afterword.
+var marcNotAnAuthor = map[string]bool{"trl": true, "wpr": true, "aui": true, "aft": true}
 
 // personName turns "Herbert, Frank" into "Frank Herbert".
 func personName(s string) string {
