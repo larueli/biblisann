@@ -2,6 +2,8 @@
 minimumReleaseAge: 1440
 # Install scripts are denied unless listed here. @scarf/scarf (a dependency of swagger-ui-dist) only
 # sends install analytics, and vue-demi's script is not needed for the prebuilt bundles we copy.
+# protobufjs (under onnxruntime-web) only checks version ranges.
 allowBuilds:
   "@scarf/scarf": false
   vue-demi: false
+  protobufjs: false

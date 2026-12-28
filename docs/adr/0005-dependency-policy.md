@@ -63,6 +63,8 @@ Supply-chain attacks (typosquatting, hallucinated package names, abandoned packa
 | `kubeconform` v0.8.0 and `kube-linter` v0.8.3 (CI tools, run with `go run`, not part of the product) | Validate the Helm chart manifests and its Pod Security posture | Apache-2.0 | `kubectl --dry-run` (needs a cluster), `kubescape` (heavier) | Follow-ups |
 | `@radix-ui/react-dialog`, `@radix-ui/react-slot` | Accessible primitives under the shadcn/ui Dialog and Button (focus trap, Escape, aria) | MIT | hand-written dialog (accessibility bugs), `react-aria` (larger) | Follow-ups |
 | `class-variance-authority`, `clsx`, `tailwind-merge` | Class composition used by shadcn/ui components (`cn`, variants) | Apache-2.0 / MIT / MIT | template strings (no conflict resolution) | Follow-ups |
+| `onnxruntime-web` | Run the cover-reading models in the browser (ADR 0037) | MIT | `@paddleocr/paddleocr-js` (needs `unsafe-eval` through OpenCV.js), `transformers.js` (larger, built on the same runtime) | Follow-ups |
+| PP-OCRv6 tiny models (not a package: files fetched at build time, checksum pinned) | Text detection and recognition on covers (ADR 0037) | Apache-2.0 | Tesseract (poor on covers) | Follow-ups |
 
 ## Consequences
 
