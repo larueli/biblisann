@@ -82,6 +82,16 @@ Each lookup sends an ISBN to the providers in use: disable those you do not want
 | `BIBLISANN_S3_PREFIX` | none | Object key prefix. Covers go under `covers/` below it. |
 | `BIBLISANN_S3_USE_SSL` | `true` | Use HTTPS (`false`: HTTP). |
 
+### Files of copies and places
+
+Members of a library can see them; adding and removing needs the right to edit. Pictures are encoded again by the server; every other file is only ever downloaded. They are stored beside the covers and included in `biblisann backup`.
+
+| Variable | Default | Description |
+|---|---|---|
+| `BIBLISANN_FILE_MAX_MB` | `50` | Largest file accepted, in MB, up to 1024. A file is held in memory while it is received. `0` turns adding files off. |
+| `BIBLISANN_FILE_LIBRARY_MB` | `2048` | Total per library, in MB. `0`: no limit. |
+| `BIBLISANN_FILE_TYPES` | none | Extensions allowed, separated by commas, such as `jpg,pdf,txt`. Pictures are named `.jpg`. None: any file. |
+
 ### Email
 
 Off unless the host is set.

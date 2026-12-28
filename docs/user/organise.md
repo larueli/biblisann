@@ -69,6 +69,10 @@ On a database created with the `C` locale (the CloudNativePG default), typos in 
 
 On a book page, **Edit or remove** changes where the copy is, when you got it, its condition, whether it is on paper or an e-book, its format (hardcover, pocket, comic album and so on), what you paid for it and in which currency, and your notes. Everyone who can see the library sees the price. **Remove this book** takes the copy out of the library; **Undo** on the next screen brings it back. Both need the right to edit the library.
 
+## Pictures and files
+
+On a book page you can keep a photo of the back cover and of the spine, and any file: a receipt, a list, a scan. A place (on **Shelves**, once you open it) takes files too. Everyone who can see the library sees them; adding and removing needs the right to edit. Photos are reduced to 2048 pixels and saved again without their location or other hidden data. Every other file is kept exactly as it is, hidden data included, and is only ever downloaded; so is a picture the server cannot read, such as a very large one. Only share a library with people whose files you would open. Your administrator sets how large they can be. Library and account exports do not include them yet; the administrator's backup does.
+
 ## Statistics
 
 The **Statistics** page counts the books of the library you have chosen: the authors, series, publishers, labels and formats that come up most, and what was paid, with one total per currency. Labels are the library's and your own. A publisher written two ways counts as two.

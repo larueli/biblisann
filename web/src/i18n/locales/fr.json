@@ -706,5 +706,17 @@
     "publishers": "Éditeurs",
     "labels": "Étiquettes",
     "formats": "Formats"
+  },
+  "files": {
+    "title": "Photos et fichiers",
+    "back": "Quatrième de couverture",
+    "spine": "Tranche",
+    "add_back": "Photo de la quatrième de couverture",
+    "add_spine": "Photo de la tranche",
+    "add": "Ajouter un fichier",
+    "remove": "Retirer {{name}}",
+    "removeShort": "Retirer",
+    "sending": "Envoi…",
+    "tooLarge": "Ce fichier est trop gros pour ce serveur."
   }
 }

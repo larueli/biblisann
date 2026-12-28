@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	dbsqlc "github.com/larueli/biblisann/internal/db/sqlc"
+	"github.com/larueli/biblisann/internal/files"
 	"github.com/larueli/biblisann/internal/storage"
 )
 
@@ -35,13 +36,14 @@ func Defaults() Options {
 // Report counts what a run removed.
 type Report struct {
 	Instances, Editions, Works, Covers, CoverFiles, Superseded, Tombstones, Expired int64
+	Files                                                                           int64
 	Relinked, Authors, Series                                                       int64
 }
 
 func (r Report) String() string {
-	return fmt.Sprintf("instances=%d editions=%d works=%d covers=%d cover_files=%d changes_compacted=%d tombstones=%d expired=%d relinked=%d authors=%d series=%d",
+	return fmt.Sprintf("instances=%d editions=%d works=%d covers=%d cover_files=%d changes_compacted=%d tombstones=%d expired=%d relinked=%d authors=%d series=%d files=%d",
 		r.Instances, r.Editions, r.Works, r.Covers, r.CoverFiles, r.Superseded, r.Tombstones, r.Expired,
-		r.Relinked, r.Authors, r.Series)
+		r.Relinked, r.Authors, r.Series, r.Files)
 }
 
 // Run executes every step. Storage failures are logged and skipped (the next run retries them:
@@ -89,6 +91,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, covers storage.Store, o Option
 		}
 		return nil
 	})
+	step("files", func() (err error) { r.Files, err = files.Sweep(ctx, pool, covers, o.CoverGraceHours); return })
 	step("changes", func() (err error) {
 		r.Superseded, err = q.GCCompactSupersededChanges(ctx, int32(o.SupersededDays))
 		return

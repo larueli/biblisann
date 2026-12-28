@@ -706,5 +706,17 @@
     "publishers": "Publishers",
     "labels": "Labels",
     "formats": "Formats"
+  },
+  "files": {
+    "title": "Pictures and files",
+    "back": "Back cover",
+    "spine": "Spine",
+    "add_back": "Photo of the back cover",
+    "add_spine": "Photo of the spine",
+    "add": "Add a file",
+    "remove": "Remove {{name}}",
+    "removeShort": "Remove",
+    "sending": "Sending…",
+    "tooLarge": "This file is too large for this server."
   }
 }

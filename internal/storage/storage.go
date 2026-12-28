@@ -1,5 +1,5 @@
 // Package storage stores application file data behind an interface so a local directory can be
-// replaced by an S3-compatible bucket without touching callers. The only supported files are covers.
+// replaced by an S3-compatible bucket without touching callers. It holds covers and the files of copies and places.
 package storage
 
 import (
@@ -26,7 +26,7 @@ type Store interface {
 
 // keyRe is the only key shape allowed: a SHA-256 hex digest with an optional variant suffix.
 // Callers never pass user-controlled paths, and Local still refuses anything else.
-var keyRe = regexp.MustCompile(`^[0-9a-f]{64}(\.thumb)?$`)
+var keyRe = regexp.MustCompile(`^[0-9a-f]{64}(\.thumb|\.file)?$`)
 
 // Local stores blobs as files in a directory.
 type Local struct{ dir string }

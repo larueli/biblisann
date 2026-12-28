@@ -7,6 +7,7 @@ import { field, muted, primary, secondary } from "../../app/ui";
 import { Section } from "../../components/Section";
 import { money } from "../../lib/money";
 import { useSession } from "../auth/session";
+import { Attachments } from "../files/Attachments";
 import { LabelPicker } from "../labels/LabelPicker";
 import { CatalogAdmin } from "../library/CatalogAdmin";
 import { Cover } from "../library/Cover";
@@ -194,6 +195,7 @@ function Book({ copy, onRemoved }: { copy: Schemas["InstanceBody"]; onRemoved: (
           {editingCopy && <CopyEditor copy={copy} onRemoved={onRemoved} />}
         </>
       )}
+      <Attachments kind="copy" id={copy.id} canEdit={canRefresh(role)} />
       {e.description && <p className="max-w-prose whitespace-pre-line">{e.description}</p>}
 
       <Lend instanceId={copy.id} />

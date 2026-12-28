@@ -30,6 +30,7 @@ import (
 	"github.com/larueli/biblisann/internal/covercheck"
 	"github.com/larueli/biblisann/internal/db"
 	dbsqlc "github.com/larueli/biblisann/internal/db/sqlc"
+	"github.com/larueli/biblisann/internal/files"
 	"github.com/larueli/biblisann/internal/gc"
 	"github.com/larueli/biblisann/internal/hardcover"
 	"github.com/larueli/biblisann/internal/hcsync"
@@ -305,6 +306,8 @@ func Build(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) (http.Handle
 		Recommend: recommend.NewService(pool, libSvc),
 		Discover:  discoverSvc,
 		Photo:     photoSvc,
+		Files: files.NewService(pool, covers, libSvc, files.Limits{MaxBytes: int64(cfg.FileMaxMB) << 20,
+			LibraryBytes: int64(cfg.FileLibraryMB) << 20, Types: cfg.FileTypes}),
 		MCP: mcpserver.Handler(mcpserver.Deps{Version: version.Version(), ResourceMetadataURL: oauthSvc.ResourceMetadataURL(), Library: libSvc, Scan: scanSvc, Reading: readingSvc, Lists: listsSvc, Loans: loansSvc,
 			Recommend: recommend.NewService(pool, libSvc),
 			Charge: func(p *authz.Principal, cost int) (time.Duration, bool) {

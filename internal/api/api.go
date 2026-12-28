@@ -18,6 +18,7 @@ import (
 	"github.com/larueli/biblisann/internal/auth"
 	"github.com/larueli/biblisann/internal/catalog"
 	"github.com/larueli/biblisann/internal/discover"
+	"github.com/larueli/biblisann/internal/files"
 	"github.com/larueli/biblisann/internal/hcsync"
 	"github.com/larueli/biblisann/internal/importer"
 	"github.com/larueli/biblisann/internal/jobs"
@@ -65,6 +66,7 @@ type Deps struct {
 	Recommend *recommend.Service
 	Discover  *discover.Service
 	Photo     *photo.Service
+	Files     *files.Service
 	TokenSvc  *tokens.Service
 	Notify    *notify.Dispatcher
 	Channels  *notify.Channels
@@ -169,6 +171,7 @@ func New(d Deps) (http.Handler, huma.API) {
 	srv.registerAuth(a)
 	srv.registerLibraries(a)
 	srv.registerStats(a)
+	srv.registerFiles(a)
 	srv.registerCatalog(a)
 	srv.registerNames(a)
 	srv.registerLabels(a)
@@ -219,6 +222,7 @@ func New(d Deps) (http.Handler, huma.API) {
 		d.Extra(a, srv)
 	}
 	mux.HandleFunc("GET /v1/covers/{id}", srv.serveCover)
+	mux.HandleFunc("GET /v1/files/{id}/content", srv.serveFile)
 	if d.OPDS != nil {
 		d.OPDS.Routes(mux)
 	}

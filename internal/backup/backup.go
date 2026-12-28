@@ -14,6 +14,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -25,6 +26,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/larueli/biblisann/internal/files"
 	"github.com/larueli/biblisann/internal/secretbox"
 	"github.com/larueli/biblisann/internal/storage"
 )
@@ -36,7 +38,9 @@ const (
 
 	dataFile    = "data.ndjson"
 	coverPrefix = "covers/"
-	maxLine     = 16 << 20
+	// maxStored is the largest stored file: the ceiling of BIBLISANN_FILE_MAX_MB.
+	maxStored = 1024 << 20
+	maxLine   = 16 << 20
 )
 
 // tables lists what is backed up, in foreign-key order. Derived or ephemeral tables (sessions,
@@ -50,6 +54,7 @@ var tables = []struct{ name, order string }{
 	{"works", "id"}, {"covers", "id"}, {"authors", "id"}, {"author_names", "key"}, {"series", "id"}, {"series_names", "key"},
 	{"author_dismissals", "low, high"}, {"series_dismissals", "low, high"},
 	{"editions", "id"}, {"edition_authors", "edition_id, position"}, {"places", "created_at, id"}, {"instances", "id"},
+	{"blobs", "sha256"}, {"attachments", "id"},
 	{"reading_states", "user_id, work_id"}, {"readings", "id"}, {"grades", "user_id, work_id"}, {"external_grades", "work_id, source"},
 	{"lists", "id"}, {"list_items", "id"}, {"labels", "id"}, {"label_links", "id"}, {"contacts", "id"}, {"loans", "id"},
 	{"notification_channels", "id"}, {"access_tokens", "id"}, {"instance_settings", "key"},
@@ -82,6 +87,7 @@ func Export(ctx context.Context, pool *pgxpool.Pool, covers storage.Store, w io.
 		return err
 	}
 	var coverHashes []string
+	var fileKeys []string
 	for _, t := range tables {
 		rows, err := tx.Query(ctx, fmt.Sprintf("SELECT to_jsonb(t) FROM %s t ORDER BY %s", t.name, t.order)) //nolint:gosec // table names come from the fixed list above
 		if err != nil {
@@ -105,6 +111,14 @@ func Export(ctx context.Context, pool *pgxpool.Pool, covers storage.Store, w io.
 					coverHashes = append(coverHashes, strings.TrimPrefix(c.Sha, `\x`))
 				}
 			}
+			if t.name == "blobs" {
+				var b struct {
+					Sha string `json:"sha256"`
+				}
+				if json.Unmarshal(raw, &b) == nil {
+					fileKeys = append(fileKeys, strings.TrimPrefix(b.Sha, `\x`)+files.KeySuffix)
+				}
+			}
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
@@ -121,6 +135,11 @@ func Export(ctx context.Context, pool *pgxpool.Pool, covers storage.Store, w io.
 			if err := copyCover(ctx, covers, tw, h+suffix); err != nil {
 				return err
 			}
+		}
+	}
+	for _, key := range fileKeys {
+		if err := copyCover(ctx, covers, tw, key); err != nil {
+			return err
 		}
 	}
 	return tw.Close()
@@ -143,7 +162,10 @@ func copyCover(ctx context.Context, covers storage.Store, tw *tar.Writer, key st
 		return fmt.Errorf("backup: cover %s: %w", key, err)
 	}
 	defer func() { _ = rc.Close() }()
-	data, err := io.ReadAll(io.LimitReader(rc, 16<<20))
+	data, err := io.ReadAll(io.LimitReader(rc, maxStored+1))
+	if err == nil && len(data) > maxStored {
+		return fmt.Errorf("backup: %s is larger than a backup can carry", key)
+	}
 	if err != nil {
 		return err
 	}
@@ -176,11 +198,16 @@ func Restore(ctx context.Context, pool *pgxpool.Pool, covers storage.Store, r io
 			}
 		case strings.HasPrefix(h.Name, coverPrefix):
 			key := strings.TrimPrefix(h.Name, coverPrefix)
-			buf, err := io.ReadAll(io.LimitReader(tr, 16<<20))
+			buf, err := io.ReadAll(io.LimitReader(tr, maxStored))
 			if err != nil {
 				return fmt.Errorf("%w: %w", ErrFormat, err)
 			}
-			if _, err := hex.DecodeString(strings.TrimSuffix(key, ".thumb")); err != nil {
+			if sum, ok := strings.CutSuffix(key, files.KeySuffix); ok {
+				// A truncated or altered file must not come back under its old name.
+				if got := sha256.Sum256(buf); hex.EncodeToString(got[:]) != sum {
+					return fmt.Errorf("%w: file content does not match its name", ErrFormat)
+				}
+			} else if _, err := hex.DecodeString(strings.TrimSuffix(key, ".thumb")); err != nil {
 				return fmt.Errorf("%w: bad cover name", ErrFormat)
 			}
 			if err := covers.Put(ctx, key, buf); err != nil {
