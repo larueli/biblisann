@@ -136,6 +136,10 @@ func (s *Service) libraryEntry(ctx context.Context, userID, libraryID uuid.UUID)
 		if i.PlaceID != nil {
 			row.Place = i.PlaceID.String()
 		}
+		row.Format, row.PriceCents = i.Format, i.PriceCents
+		if i.Currency != nil {
+			row.Currency = *i.Currency
+		}
 		_ = w.add("instance", row)
 	}
 	// library lists
@@ -498,6 +502,10 @@ func (s *Service) importLibrary(ctx context.Context, a *archive, data []byte, re
 				return fmt.Errorf("%w: instance edition", ErrArchive)
 			}
 			in := library.InstanceInput{EditionID: e.ID, Kind: r.Kind, Condition: r.Condition, Notes: r.Notes, AcquiredOn: parseDay(r.AcquiredOn), ToCheck: &r.ToCheck}
+			in.Format = &r.Format
+			if r.PriceCents != nil {
+				in.Price = &library.Money{Cents: *r.PriceCents, Currency: r.Currency}
+			}
 			if r.Place != "" {
 				if pid, ok := places[r.Place]; ok {
 					in.PlaceID = &pid

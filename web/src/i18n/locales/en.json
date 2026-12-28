@@ -670,6 +670,18 @@
     "removeWarning": "Take this copy out of the library? You can undo it on the next screen.",
     "confirmRemove": "Yes, remove it",
     "removed": "The book was removed.",
-    "undo": "Undo"
+    "undo": "Undo",
+    "format": "Format",
+    "price": "Price paid",
+    "currency": "Currency",
+    "formats": {
+      "unknown": "Not set",
+      "hardcover": "Hardcover",
+      "paperback": "Paperback",
+      "pocket": "Pocket",
+      "large": "Large format",
+      "album": "Comic album",
+      "other": "Other"
+    }
   }
 }

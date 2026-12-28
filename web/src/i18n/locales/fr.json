@@ -670,6 +670,18 @@
     "removeWarning": "Retirer cet exemplaire de la bibliothèque ? Vous pourrez annuler à l’écran suivant.",
     "confirmRemove": "Oui, le retirer",
     "removed": "Le livre a été retiré.",
-    "undo": "Annuler"
+    "undo": "Annuler",
+    "format": "Format",
+    "price": "Prix payé",
+    "currency": "Devise",
+    "formats": {
+      "unknown": "Non précisé",
+      "hardcover": "Relié",
+      "paperback": "Broché",
+      "pocket": "Poche",
+      "large": "Grand format",
+      "album": "Album BD",
+      "other": "Autre"
+    }
   }
 }

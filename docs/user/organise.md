@@ -67,7 +67,7 @@ On a database created with the `C` locale (the CloudNativePG default), typos in 
 
 ## Your copies
 
-On a book page, **Edit or remove** changes where the copy is, when you got it, its condition, whether it is on paper or an e-book, and your notes. **Remove this book** takes the copy out of the library; **Undo** on the next screen brings it back. Both need the right to edit the library.
+On a book page, **Edit or remove** changes where the copy is, when you got it, its condition, whether it is on paper or an e-book, its format (hardcover, pocket, comic album and so on), what you paid for it and in which currency, and your notes. Everyone who can see the library sees the price. **Remove this book** takes the copy out of the library; **Undo** on the next screen brings it back. Both need the right to edit the library.
 
 ## Shelves and places
 
