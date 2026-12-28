@@ -71,7 +71,7 @@ On a book page, **Edit or remove** changes where the copy is, when you got it, i
 
 ## Pictures and files
 
-On a book page you can keep a photo of the back cover and of the spine, and any file: a receipt, a list, a scan. A place (on **Shelves**, once you open it) takes files too. Everyone who can see the library sees them; adding and removing needs the right to edit. Photos are reduced to 2048 pixels and saved again without their location or other hidden data. Every other file is kept exactly as it is, hidden data included, and is only ever downloaded; so is a picture the server cannot read, such as a very large one. Only share a library with people whose files you would open. Your administrator sets how large they can be. Library and account exports do not include them yet; the administrator's backup does.
+On a book page you can keep a photo of the back cover and of the spine, and any file: a receipt, a list, a scan. A place (on **Shelves**, once you open it) takes files too. Everyone who can see the library sees them; adding and removing needs the right to edit. Photos are reduced to 2048 pixels and saved again without their location or other hidden data. Every other file is kept exactly as it is, hidden data included, and is only ever downloaded; so is a picture the server cannot read, such as a very large one. Only share a library with people whose files you would open. Your administrator sets how large they can be. Library and account exports include them.
 
 ## Statistics
 
@@ -163,8 +163,9 @@ Covers currently make up the file data. Locally, they live under `BIBLISANN_FILE
 
 ## Take your data with you, and leave
 
-- **Export**: *Settings > Data > Download all my data* gives one `.tar` with your profile, contacts, lists, reading status, grades, private labels and every library you administer (copies, places, loans, covers). A single library: `GET /v1/libraries/{id}/export`. Libraries shared with you belong to their owners and are not included. The file contains no passwords or tokens.
+- **Export**: *Settings > Data > Download all my data* gives one `.tar` with your profile, contacts, lists, reading status, grades, private labels and every library you administer (copies, places, loans, covers, attached files). A single library: `GET /v1/libraries/{id}/export`. Libraries shared with you belong to their owners and are not included. The file contains no passwords or tokens.
 - **Import**: *Restore from an account export* or *Import a library export* creates new libraries and lists; it never overwrites anything, never changes your email or sign-in, and works on another server.
+- **Attached files in archives**: an archive can be large. An import reads at most 64 MiB plus one library's allowance of files (`BIBLISANN_FILE_LIBRARY_MB`, 2 GiB by default or when unbounded), for an account export too: if yours holds more, import its libraries one by one. Files this server does not accept (too large, a type it does not allow, or files turned off) are left out and counted in the result. A reverse proxy in front of Biblisann must allow request bodies that large.
 - **Sign-in sessions**: *Where I am signed in* lists your browsers; revoke one, or sign out everywhere else. *Authorized applications* lists the MCP clients you approved; revoke any of them.
 - **Delete my account**: removes the account and the libraries only you use. If you alone administer a library that others use, choose a successor first (or tick the option to promote another member). Administrators can disable, sign out or delete accounts in *Settings > Administration > Accounts*.
 

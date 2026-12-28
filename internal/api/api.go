@@ -243,7 +243,11 @@ func New(d Deps) (http.Handler, huma.API) {
 	if d.Metrics != nil {
 		h = d.Metrics.Wrap(mux) // innermost: the route pattern is known after the mux matched
 	}
-	h = guardImports(h)
+	maxArchive := int64(maxImportBytes)
+	if d.Account != nil {
+		maxArchive = d.Account.MaxImportBytes()
+	}
+	h = guardImports(h, maxArchive)
 	if d.Quota != nil {
 		h = quotaMiddleware(d.Quota, h)
 	}

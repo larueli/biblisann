@@ -28,6 +28,13 @@ FROM attachments a JOIN blobs b ON b.sha256 = a.sha256
 WHERE a.instance_id = sqlc.narg('instance_id') OR a.place_id = sqlc.narg('place_id')
 ORDER BY a.created_at, a.id;
 
+-- name: ListLibraryAttachments :many
+SELECT a.instance_id, a.place_id, a.role, a.name, a.sha256, b.size
+FROM attachments a JOIN blobs b ON b.sha256 = a.sha256
+LEFT JOIN instances i ON i.id = a.instance_id
+WHERE a.library_id = $1 AND i.deleted_at IS NULL
+ORDER BY a.created_at, a.id;
+
 -- name: GetAttachment :one
 -- A file of a removed copy does not exist until the copy is restored.
 SELECT a.id, a.library_id, a.instance_id, a.role, a.name, a.picture, a.sha256, b.size, a.created_at

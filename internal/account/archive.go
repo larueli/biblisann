@@ -1,8 +1,8 @@
 // Package account moves a person's data in and out of Biblisann: portable exports of a library
 // or of a whole account, imports of those exports, and account deletion.
 //
-// Archives are tar files holding NDJSON (one {"t": type, "r": row} object per line) and the
-// cover images. They do not reference database IDs: rows point at each other through local keys
+// Archives are tar files holding NDJSON (one {"t": type, "r": row} object per line), the cover
+// images and the files attached to copies and places. They do not reference database IDs: rows point at each other through local keys
 // and at books through ISBN and title, so an export from one instance imports into another.
 // An export contains personal data (notes, grades, loans) but no credentials or secrets.
 package account
@@ -11,6 +11,8 @@ import (
 	"archive/tar"
 	"bufio"
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,6 +23,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/larueli/biblisann/internal/files"
 	"github.com/larueli/biblisann/internal/providers"
 )
 
@@ -52,6 +55,13 @@ type line struct {
 
 // Row types. Keys are local to the archive.
 type (
+	attachmentRow struct {
+		Instance string `json:"instance,omitempty"`
+		Place    string `json:"place,omitempty"`
+		Role     string `json:"role"`
+		Name     string `json:"name"`
+		File     string `json:"file"` // the entry files/<SHA-256>
+	}
 	libraryRow struct {
 		Name     string          `json:"name"`
 		Settings json.RawMessage `json:"settings,omitempty"`
@@ -225,10 +235,20 @@ func putEntry(tw *tar.Writer, name string, data []byte) error {
 // archive is a parsed archive: NDJSON entries by name (held in memory, they are metadata) and
 // covers by SHA (spooled to a temporary directory on disk: they are the bulk of an archive, and
 // two imports may run at once). Close removes the directory.
+//
+// Attached files are not spooled: each goes to the file store as it is read, and what the import
+// then does not claim is collected later.
 type archive struct {
 	entries map[string][]byte
-	covers  map[string]string // SHA -> temporary file
+	covers  map[string]string       // SHA -> temporary file
+	files   map[string]files.Staged // SHA in the archive -> stored content
 	dir     string
+}
+
+// fileSink bounds the attached files an archive may carry, and stores each one.
+type fileSink struct {
+	maxFile, total int64
+	stage          func(data []byte) (files.Staged, error)
 }
 
 // Close deletes the spooled covers.
@@ -248,15 +268,16 @@ func (a *archive) cover(sha string) ([]byte, bool) {
 	return data, err == nil
 }
 
-func readArchive(r io.Reader) (_ *archive, err error) {
-	a := &archive{entries: map[string][]byte{}, covers: map[string]string{}}
+func readArchive(r io.Reader, sink fileSink) (_ *archive, err error) {
+	a := &archive{entries: map[string][]byte{}, covers: map[string]string{}, files: map[string]files.Staged{}}
 	defer func() {
 		if err != nil {
 			a.Close()
 		}
 	}()
-	tr := tar.NewReader(io.LimitReader(r, maxArchiveBytes+1))
+	tr := tar.NewReader(io.LimitReader(r, maxArchiveBytes+sink.total+1))
 	total := 0
+	var fileBytes int64
 	for {
 		h, err := tr.Next()
 		if errors.Is(err, io.EOF) {
@@ -264,6 +285,15 @@ func readArchive(r io.Reader) (_ *archive, err error) {
 		}
 		if err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrArchive, err)
+		}
+		if sha, ok := strings.CutPrefix(h.Name, "files/"); ok {
+			if fileBytes += h.Size; fileBytes > sink.total {
+				return nil, fmt.Errorf("%w: too many attached files", ErrArchive)
+			}
+			if err := a.stageFile(tr, h.Size, sha, sink); err != nil {
+				return nil, err
+			}
+			continue
 		}
 		limit := int64(maxArchiveBytes)
 		if strings.HasPrefix(h.Name, "covers/") {
@@ -306,6 +336,30 @@ func readArchive(r io.Reader) (_ *archive, err error) {
 		return nil, fmt.Errorf("%w: %w", ErrArchive, err)
 	}
 	return a, nil
+}
+
+// stageFile stores one attached file. One this server does not accept is left out, to be
+// reported; a damaged one refuses the archive.
+func (a *archive) stageFile(r io.Reader, size int64, sha string, sink fileSink) error {
+	if _, done := a.files[sha]; done || sink.stage == nil || size > sink.maxFile {
+		return nil // the reader skips what is not read
+	}
+	data, err := io.ReadAll(io.LimitReader(r, size))
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrArchive, err)
+	}
+	if sum := sha256.Sum256(data); hex.EncodeToString(sum[:]) != sha {
+		return fmt.Errorf("%w: a file does not match its checksum", ErrArchive)
+	}
+	staged, err := sink.stage(data)
+	switch {
+	case errors.Is(err, files.ErrInvalid), errors.Is(err, files.ErrTooLarge):
+		return nil
+	case err != nil:
+		return err
+	}
+	a.files[sha] = staged
+	return nil
 }
 
 // each decodes the rows of an entry after checking its header format.

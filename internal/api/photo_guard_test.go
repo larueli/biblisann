@@ -21,7 +21,7 @@ func TestShelfPhotoGuard(t *testing.T) {
 		entered <- struct{}{}
 		<-release
 		w.WriteHeader(http.StatusNoContent)
-	}))
+	}), maxImportBytes)
 	send := func(ctx context.Context) int {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequestWithContext(ctx, http.MethodPost, "/v1/libraries/x/shelf-photo", nil))

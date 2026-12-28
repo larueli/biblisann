@@ -17,5 +17,5 @@ The owner wants the back cover and spine of their copies, and any file (receipt,
 ## Consequences
 
 - A member can still upload something harmful that another member downloads and opens. There is no virus scanning.
-- Library and account exports do not carry files yet.
+- Library and account exports carry files (added later): tar entries `files/<SHA-256>`, each stored as it is read during an import, so nothing large goes to `/tmp`. Pictures are encoded again on import, and every bound of an upload applies; a refused file is counted, not fatal. An archive holds at most 64 MiB plus one library's allowance of files (this replaces the 64 MiB bound of ADR 0022 for servers that keep files), and the time to send it grows with its size.
 - The same storage directory and `migrate-file-data` command cover both, so deployments need no new volume.
