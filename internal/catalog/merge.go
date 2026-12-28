@@ -34,6 +34,7 @@ type Draft struct {
 	Provenance  map[string]Provenance `json:"provenance"`
 
 	Contributors []providers.Contributor `json:"contributors,omitempty"`
+	ListPrice    providers.Price         `json:"list_price,omitzero"`
 }
 
 // Result is one provider's answer.
@@ -75,6 +76,9 @@ func Merge(results []Result, preferred []string) *Draft {
 		}
 		if len(rec.Contributors) > 0 && validContributors(rec.Contributors) {
 			set("contributors", r, func() { d.Contributors = slices.Clone(rec.Contributors) })
+		}
+		if rec.ListPrice.Currency != "" && rec.ListPrice.Valid() {
+			set("list_price", r, func() { d.ListPrice = rec.ListPrice })
 		}
 		if rec.Publisher != "" {
 			set("publisher", r, func() { d.Publisher = rec.Publisher })

@@ -179,7 +179,8 @@ func TestLibraryRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	ed2, _, _ := e.cat.Create(a, aid, catalog.EditionInput{Title: "Zine", Authors: []string{"Me"}, Series: "Zines", SeriesPos: ptr(2),
-		Contributors: []providers.Contributor{{Name: "Tess Turner", Role: "translator"}}}, "", nil)
+		Contributors: []providers.Contributor{{Name: "Tess Turner", Role: "translator"}},
+		ListPrice:    providers.Price{Cents: 870, Currency: "EUR"}}, "", nil)
 	i1, _ := e.lib.AddInstance(a, lib.ID, library.InstanceInput{EditionID: ed1.ID, PlaceID: &shelf.ID, Notes: "signed, <b>first</b> print"}, "")
 	_, _ = e.lib.AddInstance(a, lib.ID, library.InstanceInput{EditionID: ed2.ID}, "")
 	ll, _ := e.lists.Create(a, "To lend", &lib.ID)
@@ -246,6 +247,9 @@ func TestLibraryRoundTrip(t *testing.T) {
 		list, err := other.cat.Contributors(o, it.EditionID)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if e, err := other.cat.Get(o, it.EditionID); err == nil && e.Title == "Zine" && (e.ListPriceCents == nil || *e.ListPriceCents != 870) {
+			t.Errorf("list price lost: %v", e.ListPriceCents)
 		}
 		for _, c := range list {
 			translators = append(translators, c.Role+" "+c.Name)

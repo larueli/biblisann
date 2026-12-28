@@ -2461,6 +2461,7 @@ export interface components {
             description?: string;
             isbn?: string;
             language?: string;
+            list_price?: components["schemas"]["PriceBody"];
             /** Format: int64 */
             pages?: number;
             /** Format: int64 */
@@ -2566,6 +2567,7 @@ export interface components {
             isbn10?: string;
             isbn13: string;
             language?: string;
+            list_price?: components["schemas"]["PriceBody"];
             /** Format: int64 */
             pages?: number;
             provenance: {
@@ -2599,6 +2601,8 @@ export interface components {
             isbn10?: string;
             isbn13?: string;
             language?: string;
+            /** @description The publisher's price, not what was paid for a copy. */
+            list_price?: components["schemas"]["PriceBody"];
             /** @description Fields edited by hand: provider refreshes never overwrite them. */
             locked_fields: string[];
             /** Format: int32 */
@@ -3542,6 +3546,7 @@ export interface components {
             contributors?: components["schemas"]["ContributorBody"][];
             description?: string;
             language?: string;
+            list_price?: components["schemas"]["PriceBody"];
             /** Format: int64 */
             pages?: number;
             /** Format: int64 */

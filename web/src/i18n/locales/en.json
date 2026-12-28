@@ -256,7 +256,8 @@
     "saved": "Saved.",
     "toCheck": "This book was added from its title and author. Check that it is the right one.",
     "confirm": "It is the right book",
-    "released": "Release date"
+    "released": "Release date",
+    "listPrice": "Publisher's price"
   },
   "security": {
     "title": "Two-factor authentication",
@@ -456,7 +457,8 @@
       "pages": "Pages",
       "description": "Description",
       "published_month": "Month",
-      "published_day": "Day"
+      "published_day": "Day",
+      "list_price": "Publisher's price"
     }
   },
   "bulk": {

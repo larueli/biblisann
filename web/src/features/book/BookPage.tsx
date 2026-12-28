@@ -95,6 +95,7 @@ function Book({ copy, onRemoved }: { copy: Schemas["InstanceBody"]; onRemoved: (
       releaseDate(i18n.language, e.published_year, e.published_month, e.published_day),
     ],
     [t("book.pages"), e.pages],
+    [t("book.listPrice"), e.list_price ? money(e.list_price, i18n.language) : ""],
     [t("book.language"), e.language],
     [t("book.isbn"), e.isbn13],
     [t("book.place"), place],

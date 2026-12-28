@@ -52,6 +52,7 @@ type EditionPatch struct {
 	SeriesPos   *float64
 
 	Contributors *[]providers.Contributor // the whole list, replacing the stored one
+	ListPrice    *providers.Price         // the zero value removes it
 }
 
 // adminOnly denies by default: only an administrator's browser session may change the shared
@@ -174,6 +175,13 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, p EditionPatch) (dbs
 		month, day = 0, 0
 	}
 	e.PublishedMonth, e.PublishedDay = optionalPart(month), optionalPart(day)
+	if p.ListPrice != nil {
+		if !p.ListPrice.Valid() {
+			return dbsqlc.Edition{}, ErrInvalidEdition
+		}
+		e.ListPriceCents, e.ListPriceCurrency = priceColumns(*p.ListPrice)
+		mark("list_price")
+	}
 	if p.Language != nil {
 		e.Language = strings.TrimSpace(*p.Language)
 		mark("language")
@@ -232,7 +240,7 @@ func (s *Service) store(ctx context.Context, e dbsqlc.Edition, prov map[string]P
 		return none, fmt.Errorf("catalog: read edition: %w", err)
 	}
 	if _, err := q.UpdateEditionMetadata(ctx, dbsqlc.UpdateEditionMetadataParams{ID: e.ID, Title: e.Title, Subtitle: e.Subtitle,
-		Authors: e.Authors, Publisher: e.Publisher, PublishedYear: e.PublishedYear, PublishedMonth: e.PublishedMonth, PublishedDay: e.PublishedDay, Language: e.Language, Pages: e.Pages,
+		Authors: e.Authors, Publisher: e.Publisher, PublishedYear: e.PublishedYear, PublishedMonth: e.PublishedMonth, PublishedDay: e.PublishedDay, ListPriceCents: e.ListPriceCents, ListPriceCurrency: e.ListPriceCurrency, Language: e.Language, Pages: e.Pages,
 		Description: e.Description, SeriesName: e.SeriesName, SeriesPosition: e.SeriesPosition, CoverID: e.CoverID,
 		Provenance: raw, LockedFields: locked}); err != nil {
 		return none, err
@@ -421,6 +429,10 @@ func (s *Service) refresh(ctx context.Context, id uuid.UUID, layers ...*LookupSe
 	if _, ok := draft.Provenance["series_name"]; ok && open("series_name") {
 		e.SeriesName, e.SeriesPosition = draft.Series, draft.SeriesPos
 		take("series_name")
+	}
+	if _, ok := draft.Provenance["list_price"]; ok && open("list_price") && draft.ListPrice.Valid() {
+		e.ListPriceCents, e.ListPriceCurrency = priceColumns(draft.ListPrice)
+		take("list_price")
 	}
 	var contributors *[]providers.Contributor
 	if _, ok := draft.Provenance["contributors"]; ok && open("contributors") && validContributors(draft.Contributors) {

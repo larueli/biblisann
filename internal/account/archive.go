@@ -74,6 +74,7 @@ type (
 		CoverSHA       string   `json:"cover,omitempty"`
 
 		Contributors []providers.Contributor `json:"contributors,omitempty"`
+		ListPrice    providers.Price         `json:"list_price,omitzero"`
 	}
 	placeRow struct {
 		Key      string `json:"key"`
