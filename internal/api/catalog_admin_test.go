@@ -39,6 +39,29 @@ func TestCatalogAdministration(t *testing.T) {
 		t.Errorf("refresh of an excluded edition: %d", st)
 	}
 
+	// the release date can be a year, a month or a day, never an impossible one
+	st, out = admin.w("PATCH", path, map[string]any{"published_year": 2004, "published_month": 5, "published_day": 12})
+	if st != 200 || out["published_year"].(float64) != 2004 || out["published_month"].(float64) != 5 || out["published_day"].(float64) != 12 {
+		t.Fatalf("full date: %d %v", st, out)
+	}
+	for name, bad := range map[string]map[string]any{
+		"31 February": {"published_month": 2, "published_day": 31},
+		"day alone":   {"published_month": 0, "published_day": 3},
+		"month 13":    {"published_month": 13},
+	} {
+		if st, _ := admin.w("PATCH", path, bad); st != 422 {
+			t.Errorf("%s: %d", name, st)
+		}
+	}
+	st, out = admin.w("PATCH", path, map[string]any{"published_year": 0})
+	if st != 200 || out["published_year"] != nil || out["published_month"] != nil || out["published_day"] != nil {
+		t.Errorf("clearing the year clears the date: %d %v", st, out)
+	}
+	st, dated := admin.w("POST", "/v1/editions", map[string]any{"title": "Dated", "published_year": 1999, "published_month": 7})
+	if st >= 300 || dated["published_month"].(float64) != 7 {
+		t.Errorf("create with a month: %d %v", st, dated)
+	}
+
 	// a book no provider knows is a normal outcome, and the exclusion still applies to it
 	_, unknown := admin.w("POST", "/v1/editions", map[string]any{"isbn": "9780306406157", "title": "Obscure pamphlet", "authors": []string{"Nobody"}})
 	unknownPath := "/v1/editions/" + unknown["id"].(string)

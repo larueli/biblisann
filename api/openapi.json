@@ -616,6 +616,18 @@
             "minimum": 0,
             "type": "integer"
           },
+          "published_day": {
+            "format": "int64",
+            "maximum": 31,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "published_month": {
+            "format": "int64",
+            "maximum": 12,
+            "minimum": 0,
+            "type": "integer"
+          },
           "published_year": {
             "format": "int64",
             "maximum": 3000,
@@ -992,6 +1004,14 @@
             },
             "type": "object"
           },
+          "published_day": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "published_month": {
+            "format": "int64",
+            "type": "integer"
+          },
           "published_year": {
             "format": "int64",
             "type": "integer"
@@ -1087,6 +1107,18 @@
               "$ref": "#/components/schemas/Provenance"
             },
             "type": "object"
+          },
+          "published_day": {
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": "integer"
+          },
+          "published_month": {
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": "integer"
           },
           "published_year": {
             "format": "int32",
@@ -3977,6 +4009,18 @@
           "pages": {
             "format": "int64",
             "maximum": 100000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "published_day": {
+            "format": "int64",
+            "maximum": 31,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "published_month": {
+            "format": "int64",
+            "maximum": 12,
             "minimum": 0,
             "type": "integer"
           },

@@ -31,6 +31,8 @@ type editionBody struct {
 	Authors       []string                      `json:"authors" nullable:"false"`
 	Publisher     string                        `json:"publisher,omitempty"`
 	PublishedYear *int32                        `json:"published_year,omitempty"`
+	Month         *int16                        `json:"published_month,omitempty"`
+	Day           *int16                        `json:"published_day,omitempty"`
 	Language      string                        `json:"language,omitempty"`
 	Pages         *int32                        `json:"pages,omitempty"`
 	Description   string                        `json:"description,omitempty" doc:"Provider text: untrusted."`
@@ -53,7 +55,7 @@ type editionAuthorBody struct {
 
 func toEditionBody(e dbsqlc.Edition) editionBody {
 	b := editionBody{ID: e.ID, WorkID: e.WorkID, ISBN13: e.Isbn13, ISBN10: e.Isbn10, Title: e.Title, Subtitle: e.Subtitle,
-		Authors: nonNil(e.Authors), Publisher: e.Publisher, PublishedYear: e.PublishedYear, Language: e.Language, Pages: e.Pages,
+		Authors: nonNil(e.Authors), Publisher: e.Publisher, PublishedYear: e.PublishedYear, Month: e.PublishedMonth, Day: e.PublishedDay, Language: e.Language, Pages: e.Pages,
 		Description: e.Description, SeriesName: e.SeriesName, SeriesPos: e.SeriesPosition, Provenance: map[string]catalog.Provenance{},
 		LockedFields: nonNil(e.LockedFields), SyncExcluded: e.SyncExcluded, SyncStatus: e.SyncStatus, SyncedAt: e.SyncedAt}
 	if e.CoverID != nil {
@@ -88,6 +90,8 @@ type draftBody struct {
 	Authors     []string                      `json:"authors" nullable:"false"`
 	Publisher   string                        `json:"publisher,omitempty"`
 	Year        int                           `json:"published_year,omitempty"`
+	Month       int                           `json:"published_month,omitempty"`
+	Day         int                           `json:"published_day,omitempty"`
 	Language    string                        `json:"language,omitempty"`
 	Pages       int                           `json:"pages,omitempty"`
 	Description string                        `json:"description,omitempty" doc:"Provider text: untrusted."`
@@ -99,7 +103,7 @@ func toDraftBody(d *catalog.Draft) *draftBody {
 	if d == nil {
 		return nil
 	}
-	return &draftBody{d.ISBN13, d.ISBN10, d.Title, d.Subtitle, nonNil(d.Authors), d.Publisher, d.Year, d.Language, d.Pages,
+	return &draftBody{d.ISBN13, d.ISBN10, d.Title, d.Subtitle, nonNil(d.Authors), d.Publisher, d.Year, d.Month, d.Day, d.Language, d.Pages,
 		d.Description, d.Series, d.Provenance}
 }
 
@@ -188,6 +192,8 @@ func (s *Server) registerCatalog(a huma.API) {
 				Authors     []string `json:"authors,omitempty" maxItems:"50"`
 				Publisher   string   `json:"publisher,omitempty" maxLength:"300"`
 				Year        int      `json:"published_year,omitempty" minimum:"0" maximum:"3000"`
+				Month       int      `json:"published_month,omitempty" minimum:"0" maximum:"12"`
+				Day         int      `json:"published_day,omitempty" minimum:"0" maximum:"31"`
 				Language    string   `json:"language,omitempty" maxLength:"10"`
 				Pages       int      `json:"pages,omitempty" minimum:"0" maximum:"100000"`
 				Description string   `json:"description,omitempty" maxLength:"20000"`
@@ -203,7 +209,7 @@ func (s *Server) registerCatalog(a huma.API) {
 			}
 			b := in.Body
 			e, _, err := s.Catalog.Create(ctx, p.UserID, catalog.EditionInput{ISBN: b.ISBN, Title: b.Title, Subtitle: b.Subtitle,
-				Authors: b.Authors, Publisher: b.Publisher, Year: b.Year, Language: b.Language, Pages: b.Pages,
+				Authors: b.Authors, Publisher: b.Publisher, Year: b.Year, Month: b.Month, Day: b.Day, Language: b.Language, Pages: b.Pages,
 				Description: b.Description, Series: b.Series}, "", map[string]catalog.Provenance{"title": {Provider: "manual", FetchedAt: time.Now()}})
 			if err != nil {
 				return nil, mapError(s.Log, err)
@@ -245,6 +251,8 @@ func (s *Server) registerCatalog(a huma.API) {
 				Authors     *[]string `json:"authors,omitempty" maxItems:"50"`
 				Publisher   *string   `json:"publisher,omitempty" maxLength:"300"`
 				Year        *int      `json:"published_year,omitempty" minimum:"0" maximum:"9999"`
+				Month       *int      `json:"published_month,omitempty" minimum:"0" maximum:"12"`
+				Day         *int      `json:"published_day,omitempty" minimum:"0" maximum:"31"`
 				Language    *string   `json:"language,omitempty" maxLength:"35"`
 				Pages       *int      `json:"pages,omitempty" minimum:"0" maximum:"100000"`
 				Description *string   `json:"description,omitempty" maxLength:"20000"`
@@ -254,7 +262,7 @@ func (s *Server) registerCatalog(a huma.API) {
 		}) (*struct{ Body editionBody }, error) {
 			b := in.Body
 			e, err := s.Catalog.Update(ctx, in.ID, catalog.EditionPatch{Title: b.Title, Subtitle: b.Subtitle, Authors: b.Authors,
-				Publisher: b.Publisher, Year: b.Year, Language: b.Language, Pages: b.Pages, Description: b.Description,
+				Publisher: b.Publisher, Year: b.Year, Month: b.Month, Day: b.Day, Language: b.Language, Pages: b.Pages, Description: b.Description,
 				Series: b.Series, SeriesPos: b.SeriesPos})
 			if err != nil {
 				return nil, mapError(s.Log, err)

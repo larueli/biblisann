@@ -62,6 +62,8 @@ type (
 		Authors        []string `json:"authors"`
 		Publisher      string   `json:"publisher,omitempty"`
 		Year           int      `json:"year,omitempty"`
+		Month          int      `json:"month,omitempty"`
+		Day            int      `json:"day,omitempty"`
 		Language       string   `json:"language,omitempty"`
 		Pages          int      `json:"pages,omitempty"`
 		Description    string   `json:"description,omitempty"`

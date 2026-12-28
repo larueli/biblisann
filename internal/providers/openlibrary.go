@@ -68,9 +68,7 @@ func (o OpenLibrary) Lookup(ctx context.Context, isbn13 string) (*Record, error)
 	if len(b.Publishers) > 0 {
 		r.Publisher = clean(b.Publishers[0].Name)
 	}
-	if y := yearRe.FindString(b.PublishDate); y != "" {
-		r.Year, _ = strconv.Atoi(y)
-	}
+	r.Year, r.Month, r.Day = ParseDate(b.PublishDate)
 	// Covers are fetched by ISBN; the URL in the response is just as good but less predictable.
 	r.CoverURL = base2cover(isbn13)
 	return r, nil

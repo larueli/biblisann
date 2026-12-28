@@ -14,7 +14,7 @@ Add `mylibrary` to `BIBLISANN_PROVIDERS` (or to a library's lookup settings) to 
 GET <url>?isbn=<isbn13>            Authorization: Bearer <token>   (only when a token is set)
 
 200 application/json
-{"title": "Dune", "subtitle": "", "authors": ["Frank Herbert"], "publisher": "Ace", "year": 1990,
+{"title": "Dune", "subtitle": "", "authors": ["Frank Herbert"], "publisher": "Ace", "year": 1990, "month": 9, "day": 1,
  "language": "en", "pages": 412, "description": "...", "series": "Dune", "series_position": 1,
  "cover_url": "https://.../cover.jpg"}
 

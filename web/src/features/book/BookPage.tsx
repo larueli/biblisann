@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { api, problemMessage, type Schemas } from "../../api/client";
 import { field, muted, primary, secondary } from "../../app/ui";
 import { Section } from "../../components/Section";
+import { releaseDate } from "../../lib/date";
 import { money } from "../../lib/money";
 import { useSession } from "../auth/session";
 import { Attachments } from "../files/Attachments";
@@ -82,7 +83,10 @@ function Book({ copy, onRemoved }: { copy: Schemas["InstanceBody"]; onRemoved: (
   const place = places.data?.find((p) => p.id === copy.place_id)?.name;
   const details = [
     [t("book.publisher"), e.publisher],
-    [t("book.year"), e.published_year],
+    [
+      t(e.published_month ? "book.released" : "book.year"),
+      releaseDate(i18n.language, e.published_year, e.published_month, e.published_day),
+    ],
     [t("book.pages"), e.pages],
     [t("book.language"), e.language],
     [t("book.isbn"), e.isbn13],

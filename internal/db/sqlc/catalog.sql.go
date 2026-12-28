@@ -106,11 +106,11 @@ func (q *Queries) CoversForFileCheck(ctx context.Context, dollar_1 int32) ([]Cov
 const createEdition = `-- name: CreateEdition :one
 INSERT INTO editions (work_id, isbn13, isbn10, ean, title, subtitle, authors, publisher, published_year,
                       language, pages, description, series_name, series_position, cover_id, provenance,
-                      search_text, created_by)
+                      search_text, created_by, published_month, published_day)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
         lower(immutable_unaccent(concat_ws(' ', $5::text, $6::text, array_to_string($7::text[], ' '), $8::text, $2::text, $10::text))),
-        $17)
-RETURNING id, work_id, isbn13, isbn10, ean, title, subtitle, authors, publisher, published_year, language, pages, description, series_name, series_position, cover_id, provenance, locked_fields, search_text, created_by, created_at, updated_at, sync_excluded, sync_status, synced_at, series_id
+        $17, $18, $19)
+RETURNING id, work_id, isbn13, isbn10, ean, title, subtitle, authors, publisher, published_year, language, pages, description, series_name, series_position, cover_id, provenance, locked_fields, search_text, created_by, created_at, updated_at, sync_excluded, sync_status, synced_at, series_id, published_month, published_day
 `
 
 type CreateEditionParams struct {
@@ -131,6 +131,8 @@ type CreateEditionParams struct {
 	CoverID        *uuid.UUID
 	Provenance     []byte
 	CreatedBy      *uuid.UUID
+	PublishedMonth *int16
+	PublishedDay   *int16
 }
 
 func (q *Queries) CreateEdition(ctx context.Context, arg CreateEditionParams) (Edition, error) {
@@ -152,6 +154,8 @@ func (q *Queries) CreateEdition(ctx context.Context, arg CreateEditionParams) (E
 		arg.CoverID,
 		arg.Provenance,
 		arg.CreatedBy,
+		arg.PublishedMonth,
+		arg.PublishedDay,
 	)
 	var i Edition
 	err := row.Scan(
@@ -181,6 +185,8 @@ func (q *Queries) CreateEdition(ctx context.Context, arg CreateEditionParams) (E
 		&i.SyncStatus,
 		&i.SyncedAt,
 		&i.SeriesID,
+		&i.PublishedMonth,
+		&i.PublishedDay,
 	)
 	return i, err
 }
@@ -228,7 +234,7 @@ func (q *Queries) DeleteProviderCacheForKey(ctx context.Context, key string) err
 }
 
 const findIsbnlessEdition = `-- name: FindIsbnlessEdition :one
-SELECT id, work_id, isbn13, isbn10, ean, title, subtitle, authors, publisher, published_year, language, pages, description, series_name, series_position, cover_id, provenance, locked_fields, search_text, created_by, created_at, updated_at, sync_excluded, sync_status, synced_at, series_id FROM editions
+SELECT id, work_id, isbn13, isbn10, ean, title, subtitle, authors, publisher, published_year, language, pages, description, series_name, series_position, cover_id, provenance, locked_fields, search_text, created_by, created_at, updated_at, sync_excluded, sync_status, synced_at, series_id, published_month, published_day FROM editions
 WHERE work_id = $1 AND isbn13 IS NULL AND publisher = $2 AND language = $3
   AND published_year IS NOT DISTINCT FROM $4::int
 ORDER BY created_at LIMIT 1
@@ -276,6 +282,8 @@ func (q *Queries) FindIsbnlessEdition(ctx context.Context, arg FindIsbnlessEditi
 		&i.SyncStatus,
 		&i.SyncedAt,
 		&i.SeriesID,
+		&i.PublishedMonth,
+		&i.PublishedDay,
 	)
 	return i, err
 }
@@ -332,7 +340,7 @@ func (q *Queries) GetCoverSHA(ctx context.Context, id uuid.UUID) ([]byte, error)
 }
 
 const getEdition = `-- name: GetEdition :one
-SELECT id, work_id, isbn13, isbn10, ean, title, subtitle, authors, publisher, published_year, language, pages, description, series_name, series_position, cover_id, provenance, locked_fields, search_text, created_by, created_at, updated_at, sync_excluded, sync_status, synced_at, series_id FROM editions WHERE id = $1
+SELECT id, work_id, isbn13, isbn10, ean, title, subtitle, authors, publisher, published_year, language, pages, description, series_name, series_position, cover_id, provenance, locked_fields, search_text, created_by, created_at, updated_at, sync_excluded, sync_status, synced_at, series_id, published_month, published_day FROM editions WHERE id = $1
 `
 
 func (q *Queries) GetEdition(ctx context.Context, id uuid.UUID) (Edition, error) {
@@ -365,12 +373,14 @@ func (q *Queries) GetEdition(ctx context.Context, id uuid.UUID) (Edition, error)
 		&i.SyncStatus,
 		&i.SyncedAt,
 		&i.SeriesID,
+		&i.PublishedMonth,
+		&i.PublishedDay,
 	)
 	return i, err
 }
 
 const getEditionByISBN13 = `-- name: GetEditionByISBN13 :one
-SELECT id, work_id, isbn13, isbn10, ean, title, subtitle, authors, publisher, published_year, language, pages, description, series_name, series_position, cover_id, provenance, locked_fields, search_text, created_by, created_at, updated_at, sync_excluded, sync_status, synced_at, series_id FROM editions WHERE isbn13 = $1
+SELECT id, work_id, isbn13, isbn10, ean, title, subtitle, authors, publisher, published_year, language, pages, description, series_name, series_position, cover_id, provenance, locked_fields, search_text, created_by, created_at, updated_at, sync_excluded, sync_status, synced_at, series_id, published_month, published_day FROM editions WHERE isbn13 = $1
 `
 
 func (q *Queries) GetEditionByISBN13(ctx context.Context, isbn13 *string) (Edition, error) {
@@ -403,6 +413,8 @@ func (q *Queries) GetEditionByISBN13(ctx context.Context, isbn13 *string) (Editi
 		&i.SyncStatus,
 		&i.SyncedAt,
 		&i.SeriesID,
+		&i.PublishedMonth,
+		&i.PublishedDay,
 	)
 	return i, err
 }
@@ -576,7 +588,7 @@ func (q *Queries) ResolveSeries(ctx context.Context, name string) (string, error
 }
 
 const searchEditions = `-- name: SearchEditions :many
-SELECT e.id, e.work_id, e.isbn13, e.isbn10, e.ean, e.title, e.subtitle, e.authors, e.publisher, e.published_year, e.language, e.pages, e.description, e.series_name, e.series_position, e.cover_id, e.provenance, e.locked_fields, e.search_text, e.created_by, e.created_at, e.updated_at, e.sync_excluded, e.sync_status, e.synced_at, e.series_id FROM editions e
+SELECT e.id, e.work_id, e.isbn13, e.isbn10, e.ean, e.title, e.subtitle, e.authors, e.publisher, e.published_year, e.language, e.pages, e.description, e.series_name, e.series_position, e.cover_id, e.provenance, e.locked_fields, e.search_text, e.created_by, e.created_at, e.updated_at, e.sync_excluded, e.sync_status, e.synced_at, e.series_id, e.published_month, e.published_day FROM editions e
 WHERE to_tsvector('simple', e.search_text) @@ websearch_to_tsquery('simple', lower(immutable_unaccent($1::text)))
    OR e.search_text ILIKE '%' || lower(immutable_unaccent($1::text)) || '%'
    OR word_similarity(lower(immutable_unaccent($1::text)), e.search_text) >= 0.4
@@ -625,6 +637,8 @@ func (q *Queries) SearchEditions(ctx context.Context, arg SearchEditionsParams) 
 			&i.SyncStatus,
 			&i.SyncedAt,
 			&i.SeriesID,
+			&i.PublishedMonth,
+			&i.PublishedDay,
 		); err != nil {
 			return nil, err
 		}
@@ -651,7 +665,7 @@ func (q *Queries) SetEditionCoverIfMissing(ctx context.Context, arg SetEditionCo
 }
 
 const setEditionSyncExcluded = `-- name: SetEditionSyncExcluded :one
-UPDATE editions SET sync_excluded = $2, updated_at = now() WHERE id = $1 RETURNING id, work_id, isbn13, isbn10, ean, title, subtitle, authors, publisher, published_year, language, pages, description, series_name, series_position, cover_id, provenance, locked_fields, search_text, created_by, created_at, updated_at, sync_excluded, sync_status, synced_at, series_id
+UPDATE editions SET sync_excluded = $2, updated_at = now() WHERE id = $1 RETURNING id, work_id, isbn13, isbn10, ean, title, subtitle, authors, publisher, published_year, language, pages, description, series_name, series_position, cover_id, provenance, locked_fields, search_text, created_by, created_at, updated_at, sync_excluded, sync_status, synced_at, series_id, published_month, published_day
 `
 
 type SetEditionSyncExcludedParams struct {
@@ -689,12 +703,14 @@ func (q *Queries) SetEditionSyncExcluded(ctx context.Context, arg SetEditionSync
 		&i.SyncStatus,
 		&i.SyncedAt,
 		&i.SeriesID,
+		&i.PublishedMonth,
+		&i.PublishedDay,
 	)
 	return i, err
 }
 
 const setEditionSyncResult = `-- name: SetEditionSyncResult :one
-UPDATE editions SET sync_status = $2, synced_at = now() WHERE id = $1 RETURNING id, work_id, isbn13, isbn10, ean, title, subtitle, authors, publisher, published_year, language, pages, description, series_name, series_position, cover_id, provenance, locked_fields, search_text, created_by, created_at, updated_at, sync_excluded, sync_status, synced_at, series_id
+UPDATE editions SET sync_status = $2, synced_at = now() WHERE id = $1 RETURNING id, work_id, isbn13, isbn10, ean, title, subtitle, authors, publisher, published_year, language, pages, description, series_name, series_position, cover_id, provenance, locked_fields, search_text, created_by, created_at, updated_at, sync_excluded, sync_status, synced_at, series_id, published_month, published_day
 `
 
 type SetEditionSyncResultParams struct {
@@ -732,6 +748,8 @@ func (q *Queries) SetEditionSyncResult(ctx context.Context, arg SetEditionSyncRe
 		&i.SyncStatus,
 		&i.SyncedAt,
 		&i.SeriesID,
+		&i.PublishedMonth,
+		&i.PublishedDay,
 	)
 	return i, err
 }
@@ -751,10 +769,10 @@ const updateEditionMetadata = `-- name: UpdateEditionMetadata :one
 UPDATE editions SET
     title = $2, subtitle = $3, authors = $4, publisher = $5, published_year = $6, language = $7,
     pages = $8, description = $9, series_name = $10, series_position = $11, cover_id = $12,
-    provenance = $13, locked_fields = $14,
+    provenance = $13, locked_fields = $14, published_month = $15, published_day = $16,
     search_text = lower(immutable_unaccent(concat_ws(' ', $2::text, $3::text, array_to_string($4::text[], ' '), $5::text, isbn13, $7::text))),
     updated_at = now()
-WHERE id = $1 RETURNING id, work_id, isbn13, isbn10, ean, title, subtitle, authors, publisher, published_year, language, pages, description, series_name, series_position, cover_id, provenance, locked_fields, search_text, created_by, created_at, updated_at, sync_excluded, sync_status, synced_at, series_id
+WHERE id = $1 RETURNING id, work_id, isbn13, isbn10, ean, title, subtitle, authors, publisher, published_year, language, pages, description, series_name, series_position, cover_id, provenance, locked_fields, search_text, created_by, created_at, updated_at, sync_excluded, sync_status, synced_at, series_id, published_month, published_day
 `
 
 type UpdateEditionMetadataParams struct {
@@ -772,6 +790,8 @@ type UpdateEditionMetadataParams struct {
 	CoverID        *uuid.UUID
 	Provenance     []byte
 	LockedFields   []string
+	PublishedMonth *int16
+	PublishedDay   *int16
 }
 
 func (q *Queries) UpdateEditionMetadata(ctx context.Context, arg UpdateEditionMetadataParams) (Edition, error) {
@@ -790,6 +810,8 @@ func (q *Queries) UpdateEditionMetadata(ctx context.Context, arg UpdateEditionMe
 		arg.CoverID,
 		arg.Provenance,
 		arg.LockedFields,
+		arg.PublishedMonth,
+		arg.PublishedDay,
 	)
 	var i Edition
 	err := row.Scan(
@@ -819,6 +841,8 @@ func (q *Queries) UpdateEditionMetadata(ctx context.Context, arg UpdateEditionMe
 		&i.SyncStatus,
 		&i.SyncedAt,
 		&i.SeriesID,
+		&i.PublishedMonth,
+		&i.PublishedDay,
 	)
 	return i, err
 }

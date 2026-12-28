@@ -19,6 +19,8 @@ type Record struct {
 	Authors     []string `json:"authors,omitempty"`
 	Publisher   string   `json:"publisher,omitempty"`
 	Year        int      `json:"year,omitempty"`
+	Month       int      `json:"month,omitempty"`    // 1-12, with Year
+	Day         int      `json:"day,omitempty"`      // with Month
 	Language    string   `json:"language,omitempty"` // ISO 639-1 when known
 	Pages       int      `json:"pages,omitempty"`
 	Description string   `json:"description,omitempty"`

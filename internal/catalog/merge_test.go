@@ -66,3 +66,18 @@ func TestResolveSettings(t *testing.T) {
 		t.Errorf("nothing set: %+v", got)
 	}
 }
+
+func TestMergeTakesTheFinestDateOfTheSameYear(t *testing.T) {
+	now := time.Now()
+	d := Merge([]Result{
+		{"a", &providers.Record{Title: "T", Year: 2004}, now},
+		{"b", &providers.Record{Title: "T", Year: 1998, Month: 3}, now}, // another year: ignored
+		{"c", &providers.Record{Title: "T", Year: 2004, Month: 5, Day: 12}, now},
+	}, nil)
+	if d.Year != 2004 || d.Month != 5 || d.Day != 12 {
+		t.Errorf("date: %d-%d-%d", d.Year, d.Month, d.Day)
+	}
+	if d := Merge([]Result{{"a", &providers.Record{Title: "T", Year: 2004, Month: 2, Day: 31}, now}}, nil); d.Month != 0 || d.Day != 0 {
+		t.Errorf("an impossible day is kept: %d-%d", d.Month, d.Day)
+	}
+}

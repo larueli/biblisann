@@ -255,7 +255,8 @@
     "edit": "Modifier la fiche",
     "saved": "Enregistré.",
     "toCheck": "Ce livre a été ajouté à partir de son titre et de son auteur. Vérifiez que c’est le bon.",
-    "confirm": "C’est le bon livre"
+    "confirm": "C’est le bon livre",
+    "released": "Date de parution"
   },
   "security": {
     "title": "Authentification à deux facteurs",
@@ -453,7 +454,9 @@
       "published_year": "Année",
       "language": "Langue",
       "pages": "Pages",
-      "description": "Description"
+      "description": "Description",
+      "published_month": "Mois",
+      "published_day": "Jour"
     }
   },
   "bulk": {

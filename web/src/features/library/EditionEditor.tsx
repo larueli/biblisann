@@ -8,7 +8,7 @@ import { NameInput } from "../names/NameInput";
 // Offered as suggestions: any language code can be typed.
 const languages = ["ar", "de", "en", "es", "fr", "it", "ja", "la", "nl", "pl", "pt", "ru", "zh"];
 const texts = ["subtitle", "publisher", "language"] as const;
-const numbers = ["published_year", "pages"] as const;
+const numbers = ["published_year", "published_month", "published_day", "pages"] as const;
 type Field = (typeof texts)[number] | (typeof numbers)[number] | "description" | "position";
 
 /**
@@ -152,6 +152,8 @@ export function EditionEditor({ editionId, isAdmin }: { editionId: string; isAdm
         {input("subtitle", {})}
         {input("publisher", {})}
         {input("published_year", { type: "number", min: 0, max: 9999 })}
+        {input("published_month", { type: "number", min: 0, max: 12 })}
+        {input("published_day", { type: "number", min: 0, max: 31 })}
         {input("language", { list: "languages", maxLength: 35 })}
         <datalist id="languages">
           {languages.map((code) => (

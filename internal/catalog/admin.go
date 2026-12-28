@@ -14,6 +14,7 @@ import (
 
 	"github.com/larueli/biblisann/internal/authz"
 	dbsqlc "github.com/larueli/biblisann/internal/db/sqlc"
+	"github.com/larueli/biblisann/internal/providers"
 )
 
 // Errors of the administrator operations.
@@ -41,7 +42,9 @@ type EditionPatch struct {
 	Subtitle    *string
 	Authors     *[]string
 	Publisher   *string
-	Year        *int
+	Year        *int // 0 clears the whole date
+	Month       *int // 0 clears the month and the day
+	Day         *int
 	Language    *string
 	Pages       *int
 	Description *string
@@ -153,6 +156,22 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, p EditionPatch) (dbs
 		}
 		mark("published_year")
 	}
+	year, month, day := dateOf(e)
+	if p.Month != nil {
+		month = *p.Month
+		if month == 0 {
+			day = 0
+		}
+		mark("published_year")
+	}
+	if p.Day != nil {
+		day = *p.Day
+		mark("published_year")
+	}
+	if year == 0 && p.Month == nil && p.Day == nil {
+		month, day = 0, 0
+	}
+	e.PublishedMonth, e.PublishedDay = optionalPart(month), optionalPart(day)
 	if p.Language != nil {
 		e.Language = strings.TrimSpace(*p.Language)
 		mark("language")
@@ -176,6 +195,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, p EditionPatch) (dbs
 	}
 	if e.Title == "" || len(e.Title) > 1000 || len(e.Authors) > 50 ||
 		tooLong(EditionInput{Subtitle: e.Subtitle, Authors: e.Authors, Publisher: e.Publisher, Language: e.Language, Description: e.Description, Series: e.SeriesName}) ||
+		!providers.ValidDate(year, month, day) ||
 		!validTexts(append([]string{e.Title, e.Subtitle, e.Publisher, e.Language, e.Description, e.SeriesName}, e.Authors...)) {
 		return dbsqlc.Edition{}, ErrInvalidEdition
 	}
@@ -204,7 +224,7 @@ func (s *Service) store(ctx context.Context, e dbsqlc.Edition, prov map[string]P
 		return none, fmt.Errorf("catalog: read edition: %w", err)
 	}
 	if _, err := q.UpdateEditionMetadata(ctx, dbsqlc.UpdateEditionMetadataParams{ID: e.ID, Title: e.Title, Subtitle: e.Subtitle,
-		Authors: e.Authors, Publisher: e.Publisher, PublishedYear: e.PublishedYear, Language: e.Language, Pages: e.Pages,
+		Authors: e.Authors, Publisher: e.Publisher, PublishedYear: e.PublishedYear, PublishedMonth: e.PublishedMonth, PublishedDay: e.PublishedDay, Language: e.Language, Pages: e.Pages,
 		Description: e.Description, SeriesName: e.SeriesName, SeriesPosition: e.SeriesPosition, CoverID: e.CoverID,
 		Provenance: raw, LockedFields: locked}); err != nil {
 		return none, err
@@ -360,8 +380,16 @@ func (s *Service) refresh(ctx context.Context, id uuid.UUID, layers ...*LookupSe
 		take("publisher")
 	}
 	if _, ok := draft.Provenance["published_year"]; ok && open("published_year") && draft.Year > 0 {
-		v := int32(draft.Year)
-		e.PublishedYear = &v
+		year, month, day := dateOf(e)
+		// A provider that only gives the year must not lose a month already known for it.
+		if draft.Year != year || draft.Month != 0 {
+			month, day = draft.Month, draft.Day
+		}
+		if !providers.ValidDate(draft.Year, month, day) {
+			month, day = 0, 0
+		}
+		v := int32(draft.Year) //nolint:gosec // a four-digit year
+		e.PublishedYear, e.PublishedMonth, e.PublishedDay = &v, optionalPart(month), optionalPart(day)
 		take("published_year")
 	}
 	if _, ok := draft.Provenance["language"]; ok && open("language") {
@@ -461,4 +489,17 @@ func shownOffline(e dbsqlc.Edition) string {
 
 func validTexts(texts []string) bool {
 	return !slices.ContainsFunc(texts, func(s string) bool { return !validText(s, len(s)) })
+}
+
+// dateOf is the publication date of an edition, zero where unknown.
+func dateOf(e dbsqlc.Edition) (year, month, day int) {
+	if e.PublishedYear == nil {
+		return 0, 0, 0
+	}
+	if year = int(*e.PublishedYear); e.PublishedMonth != nil {
+		if month = int(*e.PublishedMonth); e.PublishedDay != nil {
+			day = int(*e.PublishedDay)
+		}
+	}
+	return year, month, day
 }
