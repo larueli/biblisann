@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"strconv"
 	"strings"
 )
 
@@ -77,9 +76,7 @@ func (g GoogleBooks) Lookup(ctx context.Context, isbn13 string) (*Record, error)
 			r.Authors = append(r.Authors, a)
 		}
 	}
-	if y := yearRe.FindString(i.PublishedDate); y != "" {
-		r.Year, _ = strconv.Atoi(y)
-	}
+	r.Year, r.Month, r.Day = ParseDate(i.PublishedDate)
 	if t := i.ImageLinks.Thumbnail; t != "" {
 		r.CoverURL = strings.Replace(t, "http://", "https://", 1)
 	}

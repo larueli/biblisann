@@ -120,6 +120,8 @@ type Edition struct {
 	SyncStatus     string
 	SyncedAt       *time.Time
 	SeriesID       *uuid.UUID
+	PublishedMonth *int16
+	PublishedDay   *int16
 }
 
 type EditionAuthor struct {

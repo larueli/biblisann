@@ -93,4 +93,13 @@ describe("EditionEditor", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.getByRole("button", { name: "Refresh from providers" })).toBeDefined();
   });
+
+  it("sends the month and day of the release", async () => {
+    show(false);
+    await screen.findByDisplayValue("1999");
+    type("Month", "5");
+    type("Day", "12");
+    save();
+    await sent({ published_month: 5, published_day: 12 });
+  });
 });

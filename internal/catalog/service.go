@@ -235,6 +235,8 @@ type EditionInput struct {
 	Authors     []string
 	Publisher   string
 	Year        int
+	Month       int // optional, with Year
+	Day         int // optional, with Month
 	Language    string
 	Pages       int
 	Description string
@@ -282,7 +284,7 @@ func (s *Service) RegisterNames(ctx context.Context, authors, series []string) e
 func (s *Service) Create(ctx context.Context, userID uuid.UUID, in EditionInput, coverURL string, prov map[string]Provenance) (dbsqlc.Edition, bool, error) {
 	title := strings.TrimSpace(in.Title)
 	badAuthor := func(a string) bool { return !validText(a, 300) }
-	if title == "" || !validText(title, 1000) || len(in.Authors) > 50 || slices.ContainsFunc(in.Authors, badAuthor) || tooLong(in) {
+	if title == "" || !validText(title, 1000) || len(in.Authors) > 50 || slices.ContainsFunc(in.Authors, badAuthor) || tooLong(in) || !providers.ValidDate(in.Year, in.Month, in.Day) {
 		return dbsqlc.Edition{}, false, ErrInvalidEdition
 	}
 	var isbn13, isbn10 *string
@@ -355,6 +357,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, in EditionInput,
 		Authors: authors, Publisher: strings.TrimSpace(in.Publisher), PublishedYear: year,
 		Language: strings.TrimSpace(in.Language), Pages: pages, Description: in.Description,
 		SeriesName: series, SeriesPosition: in.SeriesPos, CoverID: coverID,
+		PublishedMonth: optionalPart(in.Month), PublishedDay: optionalPart(in.Day),
 		Provenance: provJSON, CreatedBy: &userID,
 	})
 	var pgErr *pgconn.PgError
@@ -477,4 +480,13 @@ func (s *Service) AttachCover(ctx context.Context, editionID, coverID uuid.UUID)
 func (s *Service) CoverHash(ctx context.Context, id uuid.UUID) (string, error) {
 	b, err := s.q.GetCoverSHA(ctx, id)
 	return hex.EncodeToString(b), err
+}
+
+// optionalPart stores an unknown month or day as NULL.
+func optionalPart(v int) *int16 {
+	if v <= 0 {
+		return nil
+	}
+	n := int16(v) //nolint:gosec // validated as a date
+	return &n
 }

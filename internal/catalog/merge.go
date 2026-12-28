@@ -23,6 +23,8 @@ type Draft struct {
 	Authors     []string              `json:"authors"`
 	Publisher   string                `json:"publisher,omitempty"`
 	Year        int                   `json:"published_year,omitempty"`
+	Month       int                   `json:"published_month,omitempty"`
+	Day         int                   `json:"published_day,omitempty"`
 	Language    string                `json:"language,omitempty"`
 	Pages       int                   `json:"pages,omitempty"`
 	Description string                `json:"description,omitempty"`
@@ -74,6 +76,11 @@ func Merge(results []Result, preferred []string) *Draft {
 		}
 		if rec.Year != 0 {
 			set("published_year", r, func() { d.Year = rec.Year })
+			// Another provider may know the same date more precisely.
+			finer := rec.Month != 0 && (d.Month == 0 || (d.Month == rec.Month && d.Day == 0))
+			if rec.Year == d.Year && finer && providers.ValidDate(rec.Year, rec.Month, rec.Day) {
+				d.Month, d.Day = rec.Month, rec.Day
+			}
 		}
 		if rec.Language != "" {
 			set("language", r, func() { d.Language = rec.Language })

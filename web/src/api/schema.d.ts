@@ -2451,6 +2451,10 @@ export interface components {
             /** Format: int64 */
             pages?: number;
             /** Format: int64 */
+            published_day?: number;
+            /** Format: int64 */
+            published_month?: number;
+            /** Format: int64 */
             published_year?: number;
             publisher?: string;
             series_name?: string;
@@ -2554,6 +2558,10 @@ export interface components {
                 [key: string]: components["schemas"]["Provenance"];
             };
             /** Format: int64 */
+            published_day?: number;
+            /** Format: int64 */
+            published_month?: number;
+            /** Format: int64 */
             published_year?: number;
             publisher?: string;
             series_name?: string;
@@ -2582,6 +2590,10 @@ export interface components {
             provenance: {
                 [key: string]: components["schemas"]["Provenance"];
             };
+            /** Format: int32 */
+            published_day?: number;
+            /** Format: int32 */
+            published_month?: number;
             /** Format: int32 */
             published_year?: number;
             publisher?: string;
@@ -3514,6 +3526,10 @@ export interface components {
             language?: string;
             /** Format: int64 */
             pages?: number;
+            /** Format: int64 */
+            published_day?: number;
+            /** Format: int64 */
+            published_month?: number;
             /** Format: int64 */
             published_year?: number;
             publisher?: string;

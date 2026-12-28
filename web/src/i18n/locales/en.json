@@ -255,7 +255,8 @@
     "edit": "Edit catalog details",
     "saved": "Saved.",
     "toCheck": "This book was added from its title and author. Check that it is the right one.",
-    "confirm": "It is the right book"
+    "confirm": "It is the right book",
+    "released": "Release date"
   },
   "security": {
     "title": "Two-factor authentication",
@@ -453,7 +454,9 @@
       "published_year": "Year",
       "language": "Language",
       "pages": "Pages",
-      "description": "Description"
+      "description": "Description",
+      "published_month": "Month",
+      "published_day": "Day"
     }
   },
   "bulk": {
