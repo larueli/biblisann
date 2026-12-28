@@ -50,6 +50,17 @@ test("scan to list: register, create a library, add a book by ISBN, find it", as
   await toRead.click();
   await expect(toRead).toHaveAttribute("aria-pressed", "true");
 
+  // The copy can be described, and taken out of the library and back.
+  await page.getByRole("button", { name: "Edit or remove" }).click();
+  const mine = page.getByRole("region", { name: "My copy" });
+  await mine.getByLabel("Notes").fill("Signed by the author");
+  await mine.getByRole("button", { name: "Save" }).click();
+  await expect(mine.getByRole("status")).toHaveText("Saved.");
+  await mine.getByRole("button", { name: "Remove this book" }).click();
+  await mine.getByRole("button", { name: "Yes, remove it" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("heading", { name: "Le Petit Prince", level: 1 })).toBeVisible();
+
   // A label made on the book page narrows the library to the books that carry it.
   await page.getByRole("button", { name: "Labels of Le Petit Prince" }).click();
   await page.getByLabel("New label").fill("Signed");

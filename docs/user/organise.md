@@ -65,6 +65,10 @@ The book edit form proposes existing names while you type, and after a scan an a
 
 On a database created with the `C` locale (the CloudNativePG default), typos in names written outside the Latin alphabet are not suggested. Other word order and initials still are.
 
+## Your copies
+
+On a book page, **Edit or remove** changes where the copy is, when you got it, its condition, whether it is on paper or an e-book, and your notes. **Remove this book** takes the copy out of the library; **Undo** on the next screen brings it back. Both need the right to edit the library.
+
 ## Shelves and places
 
 ![A place drawn as a bookcase](../assets/screenshots/shelves.png)

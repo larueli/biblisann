@@ -13,6 +13,8 @@ import { canRefresh, RefreshBookButton } from "../library/RefreshButtons";
 import { useLibraries } from "../library/useLibraries";
 import { BookReadings } from "../reading/BookReadings";
 import { useReadingChanged } from "../reading/queries";
+import { CopyEditor, conditions } from "./CopyEditor";
+import { Removed } from "./Removed";
 import { ReviewForm } from "./ReviewForm";
 import { ToCheck } from "./ToCheck";
 
@@ -46,12 +48,16 @@ export function BookPage() {
   const { t } = useTranslation();
   const { instanceId } = useParams({ strict: false }) as { instanceId: string };
   const copy = useCopy(instanceId);
-  if (copy.data) return <Book copy={copy.data} />;
+  const [removed, setRemoved] = useState("");
+  if (removed === instanceId)
+    return <Removed copyId={instanceId} onRestored={() => setRemoved("")} />;
+  if (copy.data)
+    return <Book key={copy.data.id} copy={copy.data} onRemoved={() => setRemoved(instanceId)} />;
   if (copy.isPending) return <p aria-busy="true">{t("common.loading")}</p>;
   return <p role="alert">{t("book.notFound")}</p>;
 }
 
-function Book({ copy }: { copy: Schemas["InstanceBody"] }) {
+function Book({ copy, onRemoved }: { copy: Schemas["InstanceBody"]; onRemoved: () => void }) {
   const { t } = useTranslation();
   const edition = useEdition(copy.edition_id);
   const places = useQuery({
@@ -67,6 +73,7 @@ function Book({ copy }: { copy: Schemas["InstanceBody"] }) {
   const isAdmin = useSession().data?.user.is_admin === true;
   const role = useLibraries().data?.find((l) => l.id === copy.library_id)?.role;
   const [editing, setEditing] = useState(false);
+  const [editingCopy, setEditingCopy] = useState(false);
   const e = edition.data;
   if (!e) return <p aria-busy="true">{t("common.loading")}</p>;
 
@@ -78,6 +85,14 @@ function Book({ copy }: { copy: Schemas["InstanceBody"] }) {
     [t("book.language"), e.language],
     [t("book.isbn"), e.isbn13],
     [t("book.place"), place],
+    [t("copy.got"), copy.acquired_on],
+    [
+      t("copy.condition"),
+      conditions.some((c) => c === copy.condition)
+        ? t(`copy.conditions.${copy.condition}`)
+        : copy.condition,
+    ],
+    [t("copy.kind"), copy.kind === "ebook" ? t("copy.kinds.ebook") : ""],
     [t("book.notes"), copy.notes],
   ].filter(([, value]) => Boolean(value));
 
@@ -163,6 +178,19 @@ function Book({ copy }: { copy: Schemas["InstanceBody"] }) {
           </div>
         ))}
       </dl>
+      {canRefresh(role) && (
+        <>
+          <button
+            type="button"
+            className={`${secondary} self-start`}
+            aria-expanded={editingCopy}
+            onClick={() => setEditingCopy(!editingCopy)}
+          >
+            {t("copy.edit")}
+          </button>
+          {editingCopy && <CopyEditor copy={copy} onRemoved={onRemoved} />}
+        </>
+      )}
       {e.description && <p className="max-w-prose whitespace-pre-line">{e.description}</p>}
 
       <Lend instanceId={copy.id} />

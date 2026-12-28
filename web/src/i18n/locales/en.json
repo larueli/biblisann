@@ -658,5 +658,26 @@
       "failed": "Could not be added"
     },
     "link": "Add from a photo"
+  },
+  "copy": {
+    "title": "My copy",
+    "edit": "Edit or remove",
+    "got": "Got on",
+    "condition": "Condition",
+    "conditions": {
+      "ok": "Good",
+      "worn": "Worn",
+      "damaged": "Damaged"
+    },
+    "kind": "Form",
+    "kinds": {
+      "print": "On paper",
+      "ebook": "E-book"
+    },
+    "remove": "Remove this book",
+    "removeWarning": "Take this copy out of the library? You can undo it on the next screen.",
+    "confirmRemove": "Yes, remove it",
+    "removed": "The book was removed.",
+    "undo": "Undo"
   }
 }
