@@ -72,6 +72,7 @@ type instanceListItem struct {
 	WorkID     uuid.UUID  `json:"work_id"`
 	CoverID    *uuid.UUID `json:"cover_id,omitempty"`
 	Pages      *int32     `json:"pages,omitempty" doc:"Only set when listing a place (it sizes the spine in the shelf view)."`
+	SpineID    *uuid.UUID `json:"spine_id,omitempty" doc:"The attached photo of this copy's spine."`
 }
 
 type instanceInput struct {
@@ -248,7 +249,7 @@ func (s *Server) registerLibraries(a huma.API) {
 			for _, r := range page.Items {
 				out.Body.Items = append(out.Body.Items, instanceListItem{ID: r.ID, LibraryID: r.LibraryID, EditionID: r.EditionID, PlaceID: r.PlaceID,
 					Kind: r.Kind, Condition: r.Condition, Notes: r.Notes, AcquiredOn: toDate(r.AcquiredOn), ToCheck: r.ToCheck, CreatedAt: r.CreatedAt,
-					UpdatedAt: r.UpdatedAt, Title: r.Title, Authors: nonNil(r.Authors), ISBN13: r.Isbn13, WorkID: r.WorkID, CoverID: r.CoverID, Pages: r.Pages})
+					UpdatedAt: r.UpdatedAt, Title: r.Title, Authors: nonNil(r.Authors), ISBN13: r.Isbn13, WorkID: r.WorkID, CoverID: r.CoverID, Pages: r.Pages, SpineID: r.SpineID})
 			}
 			out.Body.NextCursor = page.NextCursor
 			return out, nil

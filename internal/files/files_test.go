@@ -217,3 +217,30 @@ func TestSweepRemovesWhatNothingHolds(t *testing.T) {
 		t.Errorf("keys %v", keys)
 	}
 }
+
+// The shelves draw a copy with the photo of its spine, so the listing says which one that is.
+func TestListingNamesTheSpinePhoto(t *testing.T) {
+	e := newEnv(t, limits)
+	spineOf := func() *uuid.UUID {
+		t.Helper()
+		page, err := e.lib.ListInstances(e.owner, e.libraryID, "", 10)
+		if err != nil || len(page.Items) != 1 {
+			t.Fatalf("list: %v %d", err, len(page.Items))
+		}
+		return page.Items[0].SpineID
+	}
+	onCopy := files.Target{Instance: e.copyID}
+	if _, err := e.files.Add(e.owner, onCopy, "back", "back.png", picture()); err != nil {
+		t.Fatal(err)
+	}
+	if got := spineOf(); got != nil {
+		t.Errorf("a back cover is not a spine: %v", got)
+	}
+	f, err := e.files.Add(e.owner, onCopy, "spine", "side.png", picture())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := spineOf(); got == nil || *got != f.ID {
+		t.Errorf("spine: %v, want %v", got, f.ID)
+	}
+}

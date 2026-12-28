@@ -16,6 +16,9 @@ vi.mock("../../api/client", () => ({
 }));
 vi.mock("../photo/shrink", () => ({ shrink: calls.shrink }));
 
+URL.createObjectURL = () => "blob:preview";
+URL.revokeObjectURL = () => {};
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -71,9 +74,48 @@ describe("Attachments", () => {
       ),
     );
     expect(calls.shrink).not.toHaveBeenCalled();
-    choose("Photo of the spine", new File(["heic"], "s.heic", { type: "image/heic" }));
-    await waitFor(() => expect(calls.shrink).toHaveBeenCalled());
-    await waitFor(() => expect(calls.post).toHaveBeenCalledTimes(2));
+  });
+
+  it("lets a cover photo be turned and cropped before it is sent", async () => {
+    show("copy", true);
+    await screen.findByLabelText("Add a file");
+    const chosen = new File(["heic"], "s.heic", { type: "image/heic" });
+    choose("Photo of the spine", chosen);
+    const corner = await screen.findByRole("button", { name: "Top left corner" });
+    expect(calls.post).not.toHaveBeenCalled();
+    fireEvent.keyDown(corner, { key: "ArrowRight" });
+    let turned = () => {};
+    calls.shrink.mockImplementationOnce(
+      () => new Promise((resolve) => (turned = () => resolve(new Blob(["turned"])))),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Turn" }));
+    await waitFor(() => expect(calls.shrink).toHaveBeenLastCalledWith(chosen, { turns: 1 }));
+    // Not the picture as it was, while the turned one is being made.
+    expect(screen.getByRole("button", { name: "Use this photo" })).toBeDisabled();
+    turned();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Use this photo" })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Use this photo" }));
+    await waitFor(() => expect(calls.post).toHaveBeenCalledTimes(1));
+    expect(calls.shrink).toHaveBeenLastCalledWith(expect.any(Blob), {
+      crop: { x: 0, y: 0, w: 1, h: 1 },
+      edge: 1024,
+    });
+  });
+
+  it("sends a cover photo the browser cannot read as it is", async () => {
+    calls.shrink.mockRejectedValueOnce(new Error("unreadable"));
+    show("copy", true);
+    await screen.findByLabelText("Add a file");
+    const chosen = new File(["raw"], "s.heic", { type: "image/heic" });
+    choose("Photo of the spine", chosen);
+    await waitFor(() =>
+      expect(calls.post).toHaveBeenCalledWith(
+        "/v1/instances/{id}/files",
+        expect.objectContaining({ body: chosen }),
+      ),
+    );
   });
 
   it("refuses a file over the server's limit without sending it", async () => {

@@ -18,6 +18,9 @@ import { ancestors, indented, orderPlaces } from "./placeTree";
 
 type Place = Schemas["PlaceBody"];
 
+// A choice of this device, like the theme.
+const photosKey = "biblisann.spinePhotos";
+
 export function ShelvesPage() {
   const libraryId = useCurrentLibrary();
   // Remounting on a library change drops the selection made in the previous one.
@@ -58,6 +61,11 @@ function Shelves({ libraryId }: { libraryId: string }) {
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState<Item | null>(null);
+  const [photos, setPhotos] = useState(() => localStorage.getItem(photosKey) !== "off");
+  const togglePhotos = () => {
+    localStorage.setItem(photosKey, photos ? "off" : "on");
+    setPhotos(!photos);
+  };
   const all: Place[] = places.data ?? [];
   const ordered = orderPlaces(all);
   const inOrder = ordered.map((e) => e.place);
@@ -97,6 +105,7 @@ function Shelves({ libraryId }: { libraryId: string }) {
   };
   const board = {
     libraryId,
+    photos,
     selected: selected?.id ?? null,
     onSelect: setSelected,
     onDropBook: drop,
@@ -106,16 +115,26 @@ function Shelves({ libraryId }: { libraryId: string }) {
     <main className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-3xl">{t("shelves.title")}</h1>
-        {all.length > 0 && (
+        <div className="flex flex-wrap justify-end gap-2">
           <button
             type="button"
-            className={secondary}
-            aria-expanded={adding}
-            onClick={() => setAdding(!adding)}
+            className={`${secondary} aria-pressed:border-accent aria-pressed:text-accent`}
+            aria-pressed={photos}
+            onClick={togglePhotos}
           >
-            {t("shelves.newPlace")}
+            {t("shelves.photos")}
           </button>
-        )}
+          {all.length > 0 && (
+            <button
+              type="button"
+              className={secondary}
+              aria-expanded={adding}
+              onClick={() => setAdding(!adding)}
+            >
+              {t("shelves.newPlace")}
+            </button>
+          )}
+        </div>
       </div>
       {places.isError && <p role="alert">{t("shelves.failed")}</p>}
       {places.data && all.length === 0 && (

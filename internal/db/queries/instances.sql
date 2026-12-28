@@ -21,8 +21,10 @@ UPDATE instances SET deleted_at = NULL, updated_at = now() WHERE id = $1 AND del
 -- pages by (created_at, id); the other orders page by offset.
 SELECT i.id, i.library_id, i.edition_id, i.place_id, i.kind, i.condition, i.notes, i.acquired_on,
        i.created_at, i.updated_at, i.to_check,
-       e.title, e.authors, e.isbn13, e.work_id, e.cover_id, e.pages
+       e.title, e.authors, e.isbn13, e.work_id, e.cover_id, e.pages, spine.id AS spine_id
 FROM instances i JOIN editions e ON e.id = i.edition_id
+-- at most one: attachments_one_cover_idx
+LEFT JOIN attachments spine ON spine.instance_id = i.id AND spine.role = 'spine'
 WHERE i.library_id = sqlc.arg('library_id') AND i.deleted_at IS NULL
   AND (i.created_at, i.id) < (sqlc.arg('before')::timestamptz, sqlc.arg('before_id')::uuid)
   AND (sqlc.arg('text')::text = ''
