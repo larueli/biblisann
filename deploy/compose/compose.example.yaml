@@ -1,6 +1,6 @@
 # Production-style example: published image, secrets as files, hardened containers.
-# Copy this file and .env.example next to each other (for example into /path/to/biblisann/),
-# rename .env.example to .env, edit it, create the secrets (see docs/user/install.md), then:
+# Copy this file and minimal.env.example next to each other (for example into /path/to/biblisann/),
+# rename minimal.env.example to .env, edit it, create the secrets (see docs/user/install.md), then:
 #   docker compose -f compose.example.yaml up -d
 # Put a reverse proxy with TLS in front of port 8080 (it is published on loopback only).
 name: biblisann
