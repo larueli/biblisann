@@ -1300,6 +1300,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/libraries/{id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Figures about a library: top authors, series, publishers and labels, formats and value */
+        get: operations["library-stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/libraries/{id}/sync": {
         parameters: {
             query?: never;
@@ -2850,6 +2867,21 @@ export interface components {
             /** @description Lookup settings: {"providers": [...], "languages": [...]} */
             settings?: unknown;
         };
+        LibraryStatsBody: {
+            authors: components["schemas"]["StatCount"][];
+            /** Format: int64 */
+            copies: number;
+            formats: components["schemas"]["StatCount"][];
+            labels: components["schemas"]["StatCount"][];
+            publishers: components["schemas"]["StatCount"][];
+            series: components["schemas"]["StatCount"][];
+            /**
+             * Format: int64
+             * @description Copies without a price.
+             */
+            unpriced: number;
+            values: components["schemas"]["StatValue"][];
+        };
         "List-channelsResponse": {
             available: string[];
             channels: components["schemas"]["ChannelBody"][];
@@ -3306,6 +3338,19 @@ export interface components {
             authors: string[];
             /** @description As read by the model: check it, and show it as plain text. */
             title: string;
+        };
+        StatCount: {
+            /** Format: int64 */
+            copies: number;
+            /** @description Absent for a publisher or a format. */
+            id?: string;
+            name: string;
+        };
+        StatValue: {
+            /** Format: int64 */
+            copies: number;
+            /** @description Total paid for the copies priced in this currency. */
+            price: components["schemas"]["PriceBody"];
         };
         StatsBody: {
             /** Format: double */
@@ -8632,6 +8677,55 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "library-stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryStatsBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

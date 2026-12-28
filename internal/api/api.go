@@ -168,6 +168,7 @@ func New(d Deps) (http.Handler, huma.API) {
 	registerAbout(a, d.Version, d.SourceURL)
 	srv.registerAuth(a)
 	srv.registerLibraries(a)
+	srv.registerStats(a)
 	srv.registerCatalog(a)
 	srv.registerNames(a)
 	srv.registerLabels(a)

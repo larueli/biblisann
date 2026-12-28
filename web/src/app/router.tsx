@@ -32,6 +32,7 @@ import {
 } from "../features/settings/SettingsPage";
 import { PlaceRedirect } from "../features/shelves/PlaceRedirect";
 import { ShelvesPage } from "../features/shelves/ShelvesPage";
+import { StatsPage } from "../features/stats/StatsPage";
 import { MorePage, Shell } from "./Nav";
 
 function NotFound() {
@@ -142,6 +143,7 @@ const settingsRoute = guarded("/settings", inShell(AccountSettings));
 const sharingRoute = guarded("/settings/sharing", inShell(SharingSettings));
 const dataRoute = guarded("/settings/data", inShell(DataSettings));
 const adminRoute = guarded("/settings/admin", inShell(AdminSettings));
+const statsRoute = guarded("/stats", inShell(StatsPage));
 const namesRoute = guarded("/names", inShell(NamesPage));
 const shelvesRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -192,6 +194,7 @@ const routeTree = rootRoute.addChildren([
   adminRoute,
   namesRoute,
   shelvesRoute,
+  statsRoute,
 ]);
 
 export function createAppRouter(queryClient: QueryClient) {
