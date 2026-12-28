@@ -731,5 +731,21 @@
     "removeShort": "Remove",
     "sending": "Sending…",
     "tooLarge": "This file is too large for this server."
+  },
+  "contributors": {
+    "add": "Add a contributor",
+    "role": "Role {{n}}",
+    "name": "Name {{n}}",
+    "label": "What they did {{n}}",
+    "remove": "Remove contributor {{n}}",
+    "roles": {
+      "translator": "Translator",
+      "illustrator": "Illustrator",
+      "colorist": "Colorist",
+      "cover_artist": "Cover artist",
+      "preface": "Preface or afterword",
+      "editor": "Editor",
+      "other": "Other"
+    }
   }
 }

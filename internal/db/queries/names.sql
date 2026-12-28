@@ -23,7 +23,7 @@ SELECT set_config('lock_timeout', '500ms', true);
 SELECT a.id, a.name, count(e.id)::int AS books,
        coalesce((array_agg(e.title ORDER BY e.title) FILTER (WHERE e.id IS NOT NULL))[1:5], '{}')::text[] AS titles
 FROM authors a
-LEFT JOIN edition_authors ea ON ea.author_id = a.id
+LEFT JOIN edition_people ea ON ea.author_id = a.id
 LEFT JOIN editions e ON e.id = ea.edition_id
 WHERE a.id = ANY(sqlc.arg('ids')::uuid[])
 GROUP BY a.id;
@@ -51,7 +51,7 @@ WHERE (name_key(a.name) LIKE '%' || name_key(sqlc.arg('query')::text) || '%'
        OR (sqlc.arg('every_record')::boolean AND EXISTS (SELECT 1 FROM author_names n WHERE n.author_id = a.id
               AND n.key LIKE '%' || name_key(sqlc.arg('query')::text) || '%')))
   AND (sqlc.arg('every_record')::boolean OR EXISTS (
-        SELECT 1 FROM edition_authors ea JOIN instances i ON i.edition_id = ea.edition_id
+        SELECT 1 FROM edition_people ea JOIN instances i ON i.edition_id = ea.edition_id
         WHERE ea.author_id = a.id AND i.deleted_at IS NULL AND i.library_id = ANY(sqlc.arg('libraries')::uuid[])))
 ORDER BY a.name, a.id LIMIT 20;
 
@@ -74,7 +74,7 @@ SELECT clean_name(sqlc.arg('name')::text)::text AS name;
 
 -- name: LockAuthorEditions :many
 SELECT e.id FROM editions e
-WHERE EXISTS (SELECT 1 FROM edition_authors ea WHERE ea.edition_id = e.id AND ea.author_id = ANY(sqlc.arg('ids')::uuid[]))
+WHERE EXISTS (SELECT 1 FROM edition_people ea WHERE ea.edition_id = e.id AND ea.author_id = ANY(sqlc.arg('ids')::uuid[]))
 ORDER BY e.id FOR NO KEY UPDATE;
 
 -- name: LockSeriesEditions :many
@@ -98,6 +98,15 @@ SELECT link_editions(sqlc.arg('ids')::uuid[]);
 
 -- name: MoveAuthorNames :exec
 UPDATE author_names SET author_id = sqlc.arg('keep') WHERE author_id = sqlc.arg('other');
+
+-- name: MoveAuthorContributions :exec
+INSERT INTO edition_contributors (edition_id, position, author_id, role, label)
+SELECT edition_id, position, sqlc.arg('keep')::uuid, role, label FROM edition_contributors
+WHERE author_id = sqlc.arg('other')::uuid
+ON CONFLICT DO NOTHING;
+
+-- name: DropAuthorContributions :exec
+DELETE FROM edition_contributors WHERE author_id = $1;
 
 -- name: MoveSeriesNames :exec
 UPDATE series_names SET series_id = sqlc.arg('keep') WHERE series_id = sqlc.arg('other');
@@ -182,9 +191,9 @@ WHERE name_key(series_name) IN (SELECT key FROM series_names WHERE series_id = $
 
 -- name: SimilarNewNames :many
 -- The names only this edition carries that look like another record.
-SELECT a.name::text AS name FROM edition_authors ea JOIN authors a ON a.id = ea.author_id
+SELECT a.name::text AS name FROM edition_people ea JOIN authors a ON a.id = ea.author_id
 WHERE ea.edition_id = sqlc.arg('edition_id')::uuid
-  AND NOT EXISTS (SELECT 1 FROM edition_authors o WHERE o.author_id = a.id AND o.edition_id <> ea.edition_id)
+  AND NOT EXISTS (SELECT 1 FROM edition_people o WHERE o.author_id = a.id AND o.edition_id <> ea.edition_id)
   AND EXISTS (SELECT 1 FROM author_candidates(ARRAY[a.id]))
 UNION ALL
 SELECT s.name::text FROM editions e JOIN series s ON s.id = e.series_id

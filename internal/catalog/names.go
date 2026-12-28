@@ -252,6 +252,8 @@ func (s *Service) Merge(ctx context.Context, kind NameKind, keep, other uuid.UUI
 				q.MoveAuthorDismissals(ctx, dbsqlc.MoveAuthorDismissalsParams{Keep: keep, Other: other}),
 				q.MoveAuthorLabels(ctx, dbsqlc.MoveAuthorLabelsParams{Keep: keep, Other: other}),
 				q.DropAuthorLabels(ctx, other),
+				q.MoveAuthorContributions(ctx, dbsqlc.MoveAuthorContributionsParams{Keep: keep, Other: other}),
+				q.DropAuthorContributions(ctx, other),
 				respell(ctx, q, kind, keep),
 				q.LinkEditions(ctx, editions),
 				q.DeleteAuthor(ctx, other))

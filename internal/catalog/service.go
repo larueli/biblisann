@@ -242,6 +242,8 @@ type EditionInput struct {
 	Description string
 	Series      string
 	SeriesPos   *float64
+
+	Contributors []providers.Contributor
 }
 
 // tooLong enforces the field limits of the API for every path into the shared catalog (imports and
@@ -284,7 +286,7 @@ func (s *Service) RegisterNames(ctx context.Context, authors, series []string) e
 func (s *Service) Create(ctx context.Context, userID uuid.UUID, in EditionInput, coverURL string, prov map[string]Provenance) (dbsqlc.Edition, bool, error) {
 	title := strings.TrimSpace(in.Title)
 	badAuthor := func(a string) bool { return !validText(a, 300) }
-	if title == "" || !validText(title, 1000) || len(in.Authors) > 50 || slices.ContainsFunc(in.Authors, badAuthor) || tooLong(in) || !providers.ValidDate(in.Year, in.Month, in.Day) {
+	if title == "" || !validText(title, 1000) || len(in.Authors) > 50 || slices.ContainsFunc(in.Authors, badAuthor) || tooLong(in) || !providers.ValidDate(in.Year, in.Month, in.Day) || !validContributors(in.Contributors) {
 		return dbsqlc.Edition{}, false, ErrInvalidEdition
 	}
 	var isbn13, isbn10 *string
@@ -368,6 +370,9 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, in EditionInput,
 	}
 	if err != nil {
 		return dbsqlc.Edition{}, false, fmt.Errorf("catalog: create edition: %w", err)
+	}
+	if err := saveContributors(ctx, q, e.ID, in.Contributors); err != nil {
+		return dbsqlc.Edition{}, false, err
 	}
 	if err := q.LinkEditionNames(ctx, e.ID); err != nil {
 		return dbsqlc.Edition{}, false, fmt.Errorf("catalog: link names: %w", err)

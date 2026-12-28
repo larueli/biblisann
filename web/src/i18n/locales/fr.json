@@ -731,5 +731,21 @@
     "removeShort": "Retirer",
     "sending": "Envoi…",
     "tooLarge": "Ce fichier est trop gros pour ce serveur."
+  },
+  "contributors": {
+    "add": "Ajouter un contributeur",
+    "role": "Rôle {{n}}",
+    "name": "Nom {{n}}",
+    "label": "Ce qu’a fait la personne {{n}}",
+    "remove": "Retirer le contributeur {{n}}",
+    "roles": {
+      "translator": "Traduction",
+      "illustrator": "Illustration",
+      "colorist": "Couleurs",
+      "cover_artist": "Couverture",
+      "preface": "Préface ou postface",
+      "editor": "Direction d’ouvrage",
+      "other": "Autre"
+    }
   }
 }

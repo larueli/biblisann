@@ -50,6 +50,8 @@ type EditionPatch struct {
 	Description *string
 	Series      *string
 	SeriesPos   *float64
+
+	Contributors *[]providers.Contributor // the whole list, replacing the stored one
 }
 
 // adminOnly denies by default: only an administrator's browser session may change the shared
@@ -195,11 +197,14 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, p EditionPatch) (dbs
 	}
 	if e.Title == "" || len(e.Title) > 1000 || len(e.Authors) > 50 ||
 		tooLong(EditionInput{Subtitle: e.Subtitle, Authors: e.Authors, Publisher: e.Publisher, Language: e.Language, Description: e.Description, Series: e.SeriesName}) ||
-		!providers.ValidDate(year, month, day) ||
+		!providers.ValidDate(year, month, day) || (p.Contributors != nil && !validContributors(*p.Contributors)) ||
 		!validTexts(append([]string{e.Title, e.Subtitle, e.Publisher, e.Language, e.Description, e.SeriesName}, e.Authors...)) {
 		return dbsqlc.Edition{}, ErrInvalidEdition
 	}
-	stored, err := s.store(ctx, e, prov, locked)
+	if p.Contributors != nil {
+		mark("contributors")
+	}
+	stored, err := s.store(ctx, e, prov, locked, p.Contributors)
 	if err == nil {
 		who, _ := authz.From(ctx) // mayEdit has checked it
 		s.log.InfoContext(ctx, "catalog: edition edited by hand", "user_id", who.UserID, "edition_id", id)
@@ -207,7 +212,10 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, p EditionPatch) (dbs
 	return stored, err
 }
 
-func (s *Service) store(ctx context.Context, e dbsqlc.Edition, prov map[string]Provenance, locked []string) (dbsqlc.Edition, error) {
+// store saves an edition; contributors, when not nil, replace the stored ones.
+func (s *Service) store(ctx context.Context, e dbsqlc.Edition, prov map[string]Provenance, locked []string,
+	contributors *[]providers.Contributor,
+) (dbsqlc.Edition, error) {
 	raw, err := json.Marshal(prov)
 	if err != nil {
 		return dbsqlc.Edition{}, fmt.Errorf("catalog: provenance: %w", err)
@@ -228,6 +236,11 @@ func (s *Service) store(ctx context.Context, e dbsqlc.Edition, prov map[string]P
 		Description: e.Description, SeriesName: e.SeriesName, SeriesPosition: e.SeriesPosition, CoverID: e.CoverID,
 		Provenance: raw, LockedFields: locked}); err != nil {
 		return none, err
+	}
+	if contributors != nil {
+		if err := saveContributors(ctx, q, e.ID, *contributors); err != nil {
+			return none, err
+		}
 	}
 	if err := q.LinkEditionNames(ctx, e.ID); err != nil {
 		return none, fmt.Errorf("catalog: link names: %w", err)
@@ -409,6 +422,11 @@ func (s *Service) refresh(ctx context.Context, id uuid.UUID, layers ...*LookupSe
 		e.SeriesName, e.SeriesPosition = draft.Series, draft.SeriesPos
 		take("series_name")
 	}
+	var contributors *[]providers.Contributor
+	if _, ok := draft.Provenance["contributors"]; ok && open("contributors") && validContributors(draft.Contributors) {
+		contributors = &draft.Contributors
+		take("contributors")
+	}
 	if _, ok := draft.Provenance["cover"]; ok && open("cover") && draft.CoverURL != "" {
 		if id := s.fetchCover(ctx, draft.CoverURL); id != nil {
 			e.CoverID = id
@@ -419,7 +437,7 @@ func (s *Service) refresh(ctx context.Context, id uuid.UUID, layers ...*LookupSe
 		tooLong(EditionInput{Subtitle: e.Subtitle, Authors: e.Authors, Publisher: e.Publisher, Language: e.Language, Description: e.Description, Series: e.SeriesName}) {
 		return e, "", ErrInvalidEdition
 	}
-	stored, err := s.store(ctx, e, prov, locked)
+	stored, err := s.store(ctx, e, prov, locked, contributors)
 	if err != nil {
 		return stored, "", err
 	}

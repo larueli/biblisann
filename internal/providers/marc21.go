@@ -89,32 +89,28 @@ func parseMarc(body []byte) (*Record, error) {
 			r.SeriesPos = &n
 		}
 	}
+	var people []person
 	for _, f := range m.Data {
 		if f.Tag != "100" && f.Tag != "700" {
 			continue
 		}
-		excluded := false
+		var name string
+		var roles []string
 		for _, s := range f.Sub {
-			excluded = excluded || (s.Code == "4" && marcNotAnAuthor[trim(s.Value)])
-		}
-		if excluded {
-			continue
-		}
-		for _, s := range f.Sub {
-			if s.Code == "a" {
-				if name := personName(trim(s.Value)); name != "" {
-					r.Authors = append(r.Authors, name)
-				}
-				break
+			switch {
+			case s.Code == "4":
+				roles = append(roles, trim(s.Value))
+			case s.Code == "a" && name == "":
+				name = personName(trim(s.Value))
 			}
 		}
+		if name != "" {
+			people = append(people, person{name, roles})
+		}
 	}
+	r.Authors, r.Contributors = sortPeople(people, marcRoles)
 	return r, nil
 }
-
-// marcNotAnAuthor is the same list in MARC 21 relator codes: translator, and writers of a preface,
-// introduction or afterword.
-var marcNotAnAuthor = map[string]bool{"trl": true, "wpr": true, "aui": true, "aft": true}
 
 // personName turns "Herbert, Frank" into "Frank Herbert".
 func personName(s string) string {

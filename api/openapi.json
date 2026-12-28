@@ -463,6 +463,57 @@
         ],
         "type": "object"
       },
+      "Contributor": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "role"
+        ],
+        "type": "object"
+      },
+      "ContributorBody": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "description": "What they did, for the role other (required then, refused otherwise).",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "translator",
+              "illustrator",
+              "colorist",
+              "cover_artist",
+              "preface",
+              "editor",
+              "other"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "role"
+        ],
+        "type": "object"
+      },
       "Cookie": {
         "additionalProperties": false,
         "properties": {
@@ -591,6 +642,16 @@
           "authors": {
             "items": {
               "type": "string"
+            },
+            "maxItems": 50,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "contributors": {
+            "items": {
+              "$ref": "#/components/schemas/ContributorBody"
             },
             "maxItems": 50,
             "type": [
@@ -981,6 +1042,15 @@
             },
             "type": "array"
           },
+          "contributors": {
+            "items": {
+              "$ref": "#/components/schemas/Contributor"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "description": {
             "description": "Provider text: untrusted.",
             "type": "string"
@@ -1071,6 +1141,16 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "contributors": {
+            "description": "Translators, illustrators and others. Only when one edition is read.",
+            "items": {
+              "$ref": "#/components/schemas/ContributorBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "cover_url": {
             "type": "string"
@@ -3994,6 +4074,14 @@
           "authors": {
             "items": {
               "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "contributors": {
+            "description": "The whole list: it replaces the stored one.",
+            "items": {
+              "$ref": "#/components/schemas/ContributorBody"
             },
             "maxItems": 50,
             "type": "array"

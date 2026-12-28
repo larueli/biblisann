@@ -29,6 +29,10 @@ func TestBnFLeavesTranslatorsOutOfAuthors(t *testing.T) {
 	if want := []string{"Ada Invented", "Dan Drawer"}; !slices.Equal(r.Authors, want) {
 		t.Errorf("authors %v", r.Authors)
 	}
+	want := []Contributor{{Name: "Tess Turner", Role: "translator"}, {Name: "Paul Preface", Role: "preface"}, {Name: "Dan Drawer", Role: "illustrator"}}
+	if !slices.Equal(r.Contributors, want) {
+		t.Errorf("contributors %v", r.Contributors)
+	}
 }
 
 func TestMarcLeavesTranslatorsOutOfAuthors(t *testing.T) {
@@ -43,5 +47,22 @@ func TestMarcLeavesTranslatorsOutOfAuthors(t *testing.T) {
 	}
 	if want := []string{"Ada Invented"}; !slices.Equal(r.Authors, want) {
 		t.Errorf("authors %v", r.Authors)
+	}
+	if want := []Contributor{{Name: "Tess Turner", Role: "translator"}}; !slices.Equal(r.Contributors, want) {
+		t.Errorf("contributors %v", r.Contributors)
+	}
+}
+
+func TestOnlySomeContributorsAreAuthors(t *testing.T) {
+	name := func(n, code string) person { return person{name: n, roles: []string{code}} }
+	// A colorist is not an author when the book has one.
+	authors, _ := sortPeople([]person{name("A", "070"), name("C", "410")}, unimarcRoles)
+	if !slices.Equal(authors, []string{"A"}) {
+		t.Errorf("authors %v", authors)
+	}
+	// An anthology with only its editor keeps a name to be filed under.
+	authors, others := sortPeople([]person{name("E", "340")}, unimarcRoles)
+	if !slices.Equal(authors, []string{"E"}) || !slices.Equal(others, []Contributor{{Name: "E", Role: "editor"}}) {
+		t.Errorf("authors %v, contributors %v", authors, others)
 	}
 }

@@ -174,6 +174,10 @@ func TestRunKeepsNamesAndBooksInStep(t *testing.T) {
 		"INSERT INTO works (id, title) VALUES ('00000000-0000-0000-0000-0000000000b1', 'Book')",
 		`INSERT INTO editions (work_id, title, authors, series_name) VALUES ('00000000-0000-0000-0000-0000000000b1', 'Book', '{"Jane Doe"}', 'Cycle')`,
 		"INSERT INTO authors (name) VALUES ('Nobody')",
+		// somebody who only translated is not unused
+		"INSERT INTO authors (id, name) VALUES ('00000000-0000-0000-0000-0000000000c1', 'Tess Turner')",
+		`INSERT INTO edition_contributors (edition_id, position, author_id, role)
+			SELECT id, 0, '00000000-0000-0000-0000-0000000000c1', 'translator' FROM editions`,
 		"INSERT INTO series (name) VALUES ('Nothing')",
 	} {
 		if _, err := pool.Exec(ctx, q); err != nil {

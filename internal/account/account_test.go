@@ -27,6 +27,7 @@ import (
 	"github.com/larueli/biblisann/internal/library"
 	"github.com/larueli/biblisann/internal/lists"
 	"github.com/larueli/biblisann/internal/loans"
+	"github.com/larueli/biblisann/internal/providers"
 	"github.com/larueli/biblisann/internal/reading"
 	"github.com/larueli/biblisann/internal/storage"
 )
@@ -177,7 +178,8 @@ func TestLibraryRoundTrip(t *testing.T) {
 	if err := e.cat.AttachCover(a, ed1.ID, *cover); err != nil {
 		t.Fatal(err)
 	}
-	ed2, _, _ := e.cat.Create(a, aid, catalog.EditionInput{Title: "Zine", Authors: []string{"Me"}, Series: "Zines", SeriesPos: ptr(2)}, "", nil)
+	ed2, _, _ := e.cat.Create(a, aid, catalog.EditionInput{Title: "Zine", Authors: []string{"Me"}, Series: "Zines", SeriesPos: ptr(2),
+		Contributors: []providers.Contributor{{Name: "Tess Turner", Role: "translator"}}}, "", nil)
 	i1, _ := e.lib.AddInstance(a, lib.ID, library.InstanceInput{EditionID: ed1.ID, PlaceID: &shelf.ID, Notes: "signed, <b>first</b> print"}, "")
 	_, _ = e.lib.AddInstance(a, lib.ID, library.InstanceInput{EditionID: ed2.ID}, "")
 	ll, _ := e.lists.Create(a, "To lend", &lib.ID)
@@ -230,6 +232,27 @@ func TestLibraryRoundTrip(t *testing.T) {
 	}
 	if !returned {
 		t.Error("returned loan lost its dates")
+	}
+	// on another server, the books keep who took part in them
+	other := newEnv(t)
+	o, _ := other.user(t, "c@example.org", true)
+	there, err := other.acc.ImportLibrary(o, bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	copies, _ := other.lib.ListInstances(o, there.LibraryIDs[0], "", 10)
+	var translators []string
+	for _, it := range copies.Items {
+		list, err := other.cat.Contributors(o, it.EditionID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range list {
+			translators = append(translators, c.Role+" "+c.Name)
+		}
+	}
+	if len(translators) != 1 || translators[0] != "translator Tess Turner" {
+		t.Errorf("contributors: %v", translators)
 	}
 	// importing twice creates a second library but shares the catalog editions
 	rep2, _ := e.acc.ImportLibrary(b, bytes.NewReader(buf.Bytes()))

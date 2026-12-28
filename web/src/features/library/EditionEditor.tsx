@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, problemMessage, type Schemas } from "../../api/client";
 import { field, muted, secondary } from "../../app/ui";
 import { NameInput } from "../names/NameInput";
+import { type Contributor, ContributorFields } from "./ContributorFields";
 
 // Offered as suggestions: any language code can be typed.
 const languages = ["ar", "de", "en", "es", "fr", "it", "ja", "la", "nl", "pl", "pt", "ru", "zh"];
@@ -32,6 +33,7 @@ export function EditionEditor({ editionId, isAdmin }: { editionId: string; isAdm
   const [changes, setChanges] = useState<Partial<Record<Field, string>>>({});
   const [authors, setAuthors] = useState<string[] | null>(null);
   const [series, setSeries] = useState<string | null>(null);
+  const [contributors, setContributors] = useState<Contributor[] | null>(null);
   const shownAuthors = authors ?? (edition.data?.authors.length ? edition.data.authors : [""]);
   const shownSeries = series ?? edition.data?.series_name ?? "";
   const stored = (name: Field) =>
@@ -48,6 +50,14 @@ export function EditionEditor({ editionId, isAdmin }: { editionId: string; isAdm
       const body: Schemas["Update-editionRequest"] = {};
       if (title !== null) body.title = title.trim();
       if (authors) body.authors = authors.map((a) => a.trim()).filter(Boolean);
+      if (contributors)
+        body.contributors = contributors
+          .filter((c) => c.name.trim())
+          .map((c) => ({
+            name: c.name.trim(),
+            role: c.role,
+            ...(c.role === "other" ? { label: c.label?.trim() ?? "" } : {}),
+          }));
       for (const name of texts) {
         const value = changes[name];
         if (value !== undefined) body[name] = value.trim();
@@ -71,6 +81,7 @@ export function EditionEditor({ editionId, isAdmin }: { editionId: string; isAdm
       setChanges({});
       setAuthors(null);
       setSeries(null);
+      setContributors(null);
       await refresh();
     },
   });
@@ -142,6 +153,10 @@ export function EditionEditor({ editionId, isAdmin }: { editionId: string; isAdm
         >
           {t("catalogAdmin.addAuthor")}
         </button>
+        <ContributorFields
+          value={contributors ?? edition.data?.contributors ?? []}
+          onChange={setContributors}
+        />
         <NameInput
           kind="series"
           label={t("catalogAdmin.series")}

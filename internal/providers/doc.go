@@ -27,6 +27,8 @@ type Record struct {
 	Series      string   `json:"series,omitempty"`
 	SeriesPos   *float64 `json:"series_position,omitempty"`
 	CoverURL    string   `json:"cover_url,omitempty"`
+
+	Contributors []Contributor `json:"contributors,omitempty"`
 }
 
 // Provider looks a book up by ISBN-13.

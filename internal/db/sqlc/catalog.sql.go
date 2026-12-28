@@ -11,6 +11,33 @@ import (
 	"github.com/google/uuid"
 )
 
+const addEditionContributor = `-- name: AddEditionContributor :exec
+INSERT INTO edition_contributors (edition_id, position, author_id, role, label)
+SELECT $1::uuid, $2::int, n.author_id, $3::text, $4::text
+FROM author_names n WHERE n.key = author_key($5::text)
+ON CONFLICT DO NOTHING
+`
+
+type AddEditionContributorParams struct {
+	EditionID uuid.UUID
+	Position  int32
+	Role      string
+	Label     string
+	Name      string
+}
+
+// The name has been through ResolveAuthors, so a record carries it.
+func (q *Queries) AddEditionContributor(ctx context.Context, arg AddEditionContributorParams) error {
+	_, err := q.db.Exec(ctx, addEditionContributor,
+		arg.EditionID,
+		arg.Position,
+		arg.Role,
+		arg.Label,
+		arg.Name,
+	)
+	return err
+}
+
 const countEditionInstances = `-- name: CountEditionInstances :one
 SELECT count(*) FROM instances WHERE edition_id = $1
 `
@@ -222,6 +249,15 @@ func (q *Queries) DeleteEdition(ctx context.Context, id uuid.UUID) (int64, error
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteEditionContributors = `-- name: DeleteEditionContributors :exec
+DELETE FROM edition_contributors WHERE edition_id = $1
+`
+
+func (q *Queries) DeleteEditionContributors(ctx context.Context, editionID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteEditionContributors, editionID)
+	return err
 }
 
 const deleteProviderCacheForKey = `-- name: DeleteProviderCacheForKey :exec
@@ -473,6 +509,43 @@ SELECT link_editions(ARRAY[$1::uuid])
 func (q *Queries) LinkEditionNames(ctx context.Context, editionID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, linkEditionNames, editionID)
 	return err
+}
+
+const listEditionContributors = `-- name: ListEditionContributors :many
+SELECT a.id, a.name, c.role, c.label FROM edition_contributors c JOIN authors a ON a.id = c.author_id
+WHERE c.edition_id = $1 ORDER BY c.position
+`
+
+type ListEditionContributorsRow struct {
+	ID    uuid.UUID
+	Name  string
+	Role  string
+	Label string
+}
+
+func (q *Queries) ListEditionContributors(ctx context.Context, editionID uuid.UUID) ([]ListEditionContributorsRow, error) {
+	rows, err := q.db.Query(ctx, listEditionContributors, editionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEditionContributorsRow{}
+	for rows.Next() {
+		var i ListEditionContributorsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Role,
+			&i.Label,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listEditionLibraries = `-- name: ListEditionLibraries :many

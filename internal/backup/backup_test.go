@@ -18,6 +18,7 @@ import (
 	"github.com/larueli/biblisann/internal/dbtest"
 	"github.com/larueli/biblisann/internal/files"
 	"github.com/larueli/biblisann/internal/library"
+	"github.com/larueli/biblisann/internal/providers"
 	"github.com/larueli/biblisann/internal/secretbox"
 	"github.com/larueli/biblisann/internal/storage"
 )
@@ -35,7 +36,8 @@ func TestRoundTrip(t *testing.T) {
 	lib := library.NewService(src)
 	cat := catalog.NewService(src, catalog.Config{Covers: covers, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	l, _ := lib.CreateLibrary(uctx, "Home")
-	ed, _, err := cat.Create(ctx, u.ID, catalog.EditionInput{ISBN: "9782070612758", Title: "Le Petit Prince", Authors: []string{"Saint-Exupéry"}}, "", nil)
+	ed, _, err := cat.Create(ctx, u.ID, catalog.EditionInput{ISBN: "9782070612758", Title: "Le Petit Prince", Authors: []string{"Saint-Exupéry"},
+		Contributors: []providers.Contributor{{Name: "Tess Turner", Role: "translator"}}}, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,6 +94,10 @@ func TestRoundTrip(t *testing.T) {
 		t.Errorf("file content %q", data)
 	}
 	_ = rc.Close()
+	restored, err := catalog.NewService(dst, catalog.Config{Covers: dstCovers}).Contributors(ctx, ed.ID)
+	if err != nil || len(restored) != 1 || restored[0].Name != "Tess Turner" {
+		t.Errorf("contributors after restore: %+v %v", restored, err)
+	}
 	var n int
 	if err := dst.QueryRow(ctx, "SELECT count(*) FROM covers").Scan(&n); err != nil || n != 1 {
 		t.Errorf("covers rows: %d %v", n, err)

@@ -128,3 +128,17 @@ SELECT resolve_series(sqlc.arg('name')::text)::text AS name;
 
 -- name: LinkEditionNames :exec
 SELECT link_editions(ARRAY[sqlc.arg('edition_id')::uuid]);
+
+-- name: ListEditionContributors :many
+SELECT a.id, a.name, c.role, c.label FROM edition_contributors c JOIN authors a ON a.id = c.author_id
+WHERE c.edition_id = $1 ORDER BY c.position;
+
+-- name: DeleteEditionContributors :exec
+DELETE FROM edition_contributors WHERE edition_id = $1;
+
+-- name: AddEditionContributor :exec
+-- The name has been through ResolveAuthors, so a record carries it.
+INSERT INTO edition_contributors (edition_id, position, author_id, role, label)
+SELECT sqlc.arg('edition_id')::uuid, sqlc.arg('position')::int, n.author_id, sqlc.arg('role')::text, sqlc.arg('label')::text
+FROM author_names n WHERE n.key = author_key(sqlc.arg('name')::text)
+ON CONFLICT DO NOTHING;

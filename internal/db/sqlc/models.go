@@ -130,6 +130,19 @@ type EditionAuthor struct {
 	AuthorID  uuid.UUID
 }
 
+type EditionContributor struct {
+	EditionID uuid.UUID
+	Position  int32
+	AuthorID  uuid.UUID
+	Role      string
+	Label     string
+}
+
+type EditionPerson struct {
+	EditionID uuid.UUID
+	AuthorID  uuid.UUID
+}
+
 type EmailQuotum struct {
 	UserID uuid.UUID
 	Day    time.Time

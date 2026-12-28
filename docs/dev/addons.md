@@ -16,9 +16,9 @@ GET <url>?isbn=<isbn13>            Authorization: Bearer <token>   (only when a 
 200 application/json
 {"title": "Dune", "subtitle": "", "authors": ["Frank Herbert"], "publisher": "Ace", "year": 1990, "month": 9, "day": 1,
  "language": "en", "pages": 412, "description": "...", "series": "Dune", "series_position": 1,
- "cover_url": "https://.../cover.jpg"}
+ "contributors": [{"name": "Ada Invented", "role": "translator"}], "cover_url": "https://.../cover.jpg"}
 
 404   the book is unknown
 ```
 
-Only `title` is required. Everything you return is untrusted text for Biblisann: control characters are stripped, lists are bounded, and `cover_url` is dropped unless it is https (covers are downloaded, re-encoded and size-limited). Answer within a few seconds: requests time out at 15 seconds, and answers (including 404) are cached by Biblisann.
+Only `title` is required. A contributor `role` is one of `translator`, `illustrator`, `colorist`, `cover_artist`, `preface`, `editor`, or `other` with a `label`. Everything you return is untrusted text for Biblisann: control characters are stripped, lists are bounded, and `cover_url` is dropped unless it is https (covers are downloaded, re-encoded and size-limited). Answer within a few seconds: requests time out at 15 seconds, and answers (including 404) are cached by Biblisann.

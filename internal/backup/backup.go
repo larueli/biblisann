@@ -53,7 +53,7 @@ var tables = []struct{ name, order string }{
 	{"permission_profiles", "id"}, {"library_members", "library_id, user_id"}, {"library_group_shares", "library_id, group_id"},
 	{"works", "id"}, {"covers", "id"}, {"authors", "id"}, {"author_names", "key"}, {"series", "id"}, {"series_names", "key"},
 	{"author_dismissals", "low, high"}, {"series_dismissals", "low, high"},
-	{"editions", "id"}, {"edition_authors", "edition_id, position"}, {"places", "created_at, id"}, {"instances", "id"},
+	{"editions", "id"}, {"edition_authors", "edition_id, position"}, {"edition_contributors", "edition_id, position, author_id, role"}, {"places", "created_at, id"}, {"instances", "id"},
 	{"blobs", "sha256"}, {"attachments", "id"},
 	{"reading_states", "user_id, work_id"}, {"readings", "id"}, {"grades", "user_id, work_id"}, {"external_grades", "work_id, source"},
 	{"lists", "id"}, {"list_items", "id"}, {"labels", "id"}, {"label_links", "id"}, {"contacts", "id"}, {"loans", "id"},
