@@ -61,3 +61,22 @@ func TestEverySettingIsDocumented(t *testing.T) {
 		}
 	}
 }
+
+// The short example to start from names only settings that the complete one has.
+func TestMinimalExampleStaysWithinTheCompleteOne(t *testing.T) {
+	data, err := os.ReadFile("../../deploy/compose/minimal.env.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := readNames(t)
+	set := regexp.MustCompile(`(?m)^#?(BIBLISANN_[A-Z0-9_]+)=`).FindAllStringSubmatch(string(data), -1)
+	for _, m := range set {
+		if m[1] != "BIBLISANN_VERSION" && !slices.Contains(names, m[1]) {
+			t.Errorf("minimal.env.example lists %s, which is not read", m[1])
+		}
+	}
+	// compose.example.yaml does not start without it.
+	if !regexp.MustCompile(`(?m)^BIBLISANN_VERSION=`).Match(data) {
+		t.Error("minimal.env.example does not set BIBLISANN_VERSION")
+	}
+}
