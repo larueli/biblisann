@@ -5,6 +5,9 @@ import "../../i18n";
 import { TypeABook } from "./TypeABook";
 
 const post = vi.hoisted(() => vi.fn());
+const read = vi.hoisted(() => vi.fn());
+
+vi.mock("./cover/readCover", () => ({ readCover: read }));
 
 vi.mock("../../api/client", () => ({
   problemMessage: () => "request failed",
@@ -22,6 +25,7 @@ vi.mock("../../api/client", () => ({
 afterEach(() => {
   cleanup();
   post.mockReset();
+  read.mockReset();
 });
 
 const added = vi.fn();
@@ -92,5 +96,39 @@ describe("TypeABook", () => {
     press("Add the book");
     expect(await screen.findByRole("alert")).toHaveTextContent("not a book barcode");
     expect(post).not.toHaveBeenCalled();
+  });
+
+  const photo = () =>
+    fireEvent.change(screen.getByLabelText("Read from the cover"), {
+      target: { files: [new File(["x"], "cover.jpg", { type: "image/jpeg" })] },
+    });
+
+  it("lets the lines read on a cover be tapped into the fields", async () => {
+    read.mockResolvedValue(["La Politique", "les nuls", "JULIA", "QUINN", "Florent Vandepitte"]);
+    show();
+    photo();
+    const use = async (line: string, as: string) =>
+      fireEvent.click(await screen.findByRole("button", { name: `Use “${line}” as ${as}` }));
+    await use("La Politique", "title");
+    await use("les nuls", "title");
+    // A name split over two lines is one person; a full name then starts another.
+    await use("JULIA", "author");
+    await use("QUINN", "author");
+    await use("Florent Vandepitte", "author");
+    expect(screen.getByLabelText("Title")).toHaveValue("La Politique les nuls");
+    expect(screen.getByLabelText("Authors, separated by commas")).toHaveValue(
+      "JULIA QUINN, Florent Vandepitte",
+    );
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("says so when nothing can be read", async () => {
+    read.mockResolvedValue([]);
+    show();
+    photo();
+    expect(await screen.findByRole("alert")).toHaveTextContent("No text could be read");
+    read.mockRejectedValue(new Error("no memory"));
+    photo();
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("could not be read"));
   });
 });

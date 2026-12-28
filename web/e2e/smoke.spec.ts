@@ -161,7 +161,41 @@ test("scan to list: register, create a library, add a book by ISBN, find it", as
   await isbn.fill("9780131103627");
   await add.click();
   await page.getByRole("button", { name: "Type it in" }).click();
-  await page.getByLabel("Title").fill("A Book Typed By Hand");
+  // A picture of the cover is read in the browser, with nothing fetched from anywhere else.
+  const outside: string[] = [];
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    if (url.protocol.startsWith("http") && url.host !== new URL(page.url()).host)
+      outside.push(url.host);
+  });
+  const cover = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 600;
+    canvas.height = 800;
+    const g = canvas.getContext("2d");
+    if (!g) return "";
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, 600, 800);
+    g.fillStyle = "#000";
+    g.textAlign = "center";
+    g.font = "bold 56px sans-serif";
+    g.fillText("THE ORCHARD", 300, 200);
+    g.font = "40px sans-serif";
+    g.fillText("Ada Invented", 300, 600);
+    return canvas.toDataURL("image/png").split(",")[1] ?? "";
+  });
+  await page.getByLabel("Read from the cover").setInputFiles({
+    name: "cover.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(cover, "base64"),
+  });
+  await expect(page.getByRole("button", { name: /Use “.*ORCHARD.*” as title/ })).toBeVisible({
+    timeout: 60_000,
+  });
+  await page.getByRole("button", { name: /Use “Ada.*” as author/ }).click();
+  await expect(page.getByLabel("Authors, separated by commas")).toHaveValue(/Ada Invented/);
+  expect(outside).toEqual([]);
+  await page.getByLabel("Title", { exact: true }).fill("A Book Typed By Hand");
   await page.getByLabel("Authors, separated by commas").fill("Ada Invented");
   await page.getByRole("button", { name: "Add the book" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Added “A Book" })).toBeVisible();
