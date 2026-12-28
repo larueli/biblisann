@@ -16,6 +16,7 @@ const api = vi.hoisted(() => ({
             publisher: "Quay Press",
             published_year: 1999,
             language: "fr",
+            contributors: [{ name: "Tess Turner", role: "translator" }],
           },
         }
       : { data: [{ id: "a1", name: "Imogen Vasquez" }] },
@@ -101,5 +102,29 @@ describe("EditionEditor", () => {
     type("Day", "12");
     save();
     await sent({ published_month: 5, published_day: 12 });
+  });
+
+  it("sends the whole list of contributors when one changes", async () => {
+    show(false);
+    await screen.findByDisplayValue("Tess Turner");
+    press("Add a contributor");
+    type("Role 2", "other");
+    type("Name 2", "Mo Maker");
+    type("What they did 2", "Maps");
+    save();
+    await sent({
+      contributors: [
+        { name: "Tess Turner", role: "translator" },
+        { name: "Mo Maker", role: "other", label: "Maps" },
+      ],
+    });
+  });
+
+  it("can remove a contributor", async () => {
+    show(false);
+    await screen.findByDisplayValue("Tess Turner");
+    press("Remove contributor 1");
+    save();
+    await sent({ contributors: [] });
   });
 });

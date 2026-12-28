@@ -68,7 +68,7 @@ SELECT link_drifted_editions()::int;
 -- name: GCPurgeUnusedAuthors :execrows
 -- A record a writer is about to link is locked: it is skipped, not waited for.
 DELETE FROM authors WHERE id IN (
-    SELECT a.id FROM authors a WHERE NOT EXISTS (SELECT 1 FROM edition_authors ea WHERE ea.author_id = a.id)
+    SELECT a.id FROM authors a WHERE NOT EXISTS (SELECT 1 FROM edition_people ea WHERE ea.author_id = a.id)
       AND NOT EXISTS (SELECT 1 FROM label_links k WHERE k.author_id = a.id)
     FOR UPDATE SKIP LOCKED);
 

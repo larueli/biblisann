@@ -81,7 +81,14 @@ function Book({ copy, onRemoved }: { copy: Schemas["InstanceBody"]; onRemoved: (
   if (!e) return <p aria-busy="true">{t("common.loading")}</p>;
 
   const place = places.data?.find((p) => p.id === copy.place_id)?.name;
+  // One line per role, with the names in the order the book gives them.
+  const byRole = new Map<string, string[]>();
+  for (const c of e.contributors ?? []) {
+    const role = c.role === "other" ? (c.label ?? "") : t(`contributors.roles.${c.role}`);
+    byRole.set(role, [...(byRole.get(role) ?? []), c.name]);
+  }
   const details = [
+    ...[...byRole].map(([role, names]) => [role, names.join(", ")]),
     [t("book.publisher"), e.publisher],
     [
       t(e.published_month ? "book.released" : "book.year"),

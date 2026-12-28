@@ -2411,6 +2411,18 @@ export interface components {
             name: string;
             notes?: string;
         };
+        Contributor: {
+            label?: string;
+            name: string;
+            role: string;
+        };
+        ContributorBody: {
+            /** @description What they did, for the role other (required then, refused otherwise). */
+            label?: string;
+            name: string;
+            /** @enum {string} */
+            role: "translator" | "illustrator" | "colorist" | "cover_artist" | "preface" | "editor" | "other";
+        };
         Cookie: {
             Domain: string;
             /** Format: date-time */
@@ -2445,6 +2457,7 @@ export interface components {
         };
         "Create-editionRequest": {
             authors?: string[] | null;
+            contributors?: components["schemas"]["ContributorBody"][] | null;
             description?: string;
             isbn?: string;
             language?: string;
@@ -2547,6 +2560,7 @@ export interface components {
         };
         DraftBody: {
             authors: string[];
+            contributors?: components["schemas"]["Contributor"][] | null;
             /** @description Provider text: untrusted. */
             description?: string;
             isbn10?: string;
@@ -2576,6 +2590,8 @@ export interface components {
             /** @description The author records of the edition, in order. Only when one edition is read. */
             author_records?: components["schemas"]["EditionAuthorBody"][] | null;
             authors: string[];
+            /** @description Translators, illustrators and others. Only when one edition is read. */
+            contributors?: components["schemas"]["ContributorBody"][] | null;
             cover_url?: string;
             /** @description Provider text: untrusted. */
             description?: string;
@@ -3522,6 +3538,8 @@ export interface components {
         };
         "Update-editionRequest": {
             authors?: string[];
+            /** @description The whole list: it replaces the stored one. */
+            contributors?: components["schemas"]["ContributorBody"][];
             description?: string;
             language?: string;
             /** Format: int64 */

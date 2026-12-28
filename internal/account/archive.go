@@ -20,6 +20,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/larueli/biblisann/internal/providers"
 )
 
 // Archive formats and limits.
@@ -70,6 +72,8 @@ type (
 		SeriesName     string   `json:"series_name,omitempty"`
 		SeriesPosition *float64 `json:"series_position,omitempty"`
 		CoverSHA       string   `json:"cover,omitempty"`
+
+		Contributors []providers.Contributor `json:"contributors,omitempty"`
 	}
 	placeRow struct {
 		Key      string `json:"key"`

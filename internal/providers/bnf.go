@@ -128,32 +128,31 @@ func parseBnF(body []byte) (*Record, error) {
 			r.SeriesPos = &n
 		}
 	}
-	// 700/701/702: personal names, $a surname and $b forename.
+	// 700/701/702: personal names, $a surname, $b forename and $4 the role.
+	var people []person
 	for _, f := range m.Data {
 		if f.Tag != "700" && f.Tag != "701" && f.Tag != "702" {
 			continue
 		}
-		var last, first, role string
+		var last, first string
+		var roles []string
 		for _, s := range f.Sub {
 			switch s.Code {
 			case "4":
-				role = clean(s.Value)
+				roles = append(roles, clean(s.Value))
 			case "a":
 				last = clean(s.Value)
 			case "b":
 				first = clean(s.Value)
 			}
 		}
-		if name := strings.TrimSpace(first + " " + last); name != "" && !notAnAuthor[role] {
-			r.Authors = append(r.Authors, name)
+		if name := strings.TrimSpace(first + " " + last); name != "" {
+			people = append(people, person{name, roles})
 		}
 	}
+	r.Authors, r.Contributors = sortPeople(people, unimarcRoles)
 	return r, nil
 }
-
-// notAnAuthor holds the UNIMARC relator codes of people who contributed to a book without being
-// one of its authors: 080 wrote a preface or introduction, 730 translated it.
-var notAnAuthor = map[string]bool{"080": true, "730": true}
 
 // iso2 maps the common ISO 639-2 codes used by UNIMARC to ISO 639-1.
 func iso2(code string) string {

@@ -32,6 +32,8 @@ type Draft struct {
 	SeriesPos   *float64              `json:"series_position,omitempty"`
 	CoverURL    string                `json:"-"`
 	Provenance  map[string]Provenance `json:"provenance"`
+
+	Contributors []providers.Contributor `json:"contributors,omitempty"`
 }
 
 // Result is one provider's answer.
@@ -70,6 +72,9 @@ func Merge(results []Result, preferred []string) *Draft {
 		}
 		if len(rec.Authors) > 0 {
 			set("authors", r, func() { d.Authors = slices.Clone(rec.Authors) })
+		}
+		if len(rec.Contributors) > 0 && validContributors(rec.Contributors) {
+			set("contributors", r, func() { d.Contributors = slices.Clone(rec.Contributors) })
 		}
 		if rec.Publisher != "" {
 			set("publisher", r, func() { d.Publisher = rec.Publisher })

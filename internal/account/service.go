@@ -22,6 +22,7 @@ import (
 	"github.com/larueli/biblisann/internal/library"
 	"github.com/larueli/biblisann/internal/lists"
 	"github.com/larueli/biblisann/internal/loans"
+	"github.com/larueli/biblisann/internal/providers"
 	"github.com/larueli/biblisann/internal/reading"
 )
 
@@ -128,6 +129,13 @@ func (s *Service) libraryEntry(ctx context.Context, userID, libraryID uuid.UUID)
 		}
 		if e.Pages != nil {
 			row.Pages = int(*e.Pages)
+		}
+		people, err := s.catalog.Contributors(ctx, e.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, c := range people {
+			row.Contributors = append(row.Contributors, providers.Contributor{Name: c.Name, Role: c.Role, Label: c.Label})
 		}
 		if e.CoverID != nil {
 			if sha, err := s.catalog.CoverHash(ctx, *e.CoverID); err == nil {
@@ -466,7 +474,7 @@ func (s *Service) importLibrary(ctx context.Context, a *archive, data []byte, re
 			}
 			e, created, err := s.catalog.Create(ctx, p.UserID, catalog.EditionInput{ISBN: r.ISBN13, Title: r.Title, Subtitle: r.Subtitle,
 				Authors: r.Authors, Publisher: r.Publisher, Year: r.Year, Month: r.Month, Day: r.Day, Language: r.Language, Pages: r.Pages, Description: r.Description,
-				Series: r.SeriesName, SeriesPos: r.SeriesPosition}, "", map[string]catalog.Provenance{"title": {Provider: "import"}})
+				Series: r.SeriesName, SeriesPos: r.SeriesPosition, Contributors: r.Contributors}, "", map[string]catalog.Provenance{"title": {Provider: "import"}})
 			if err != nil {
 				return fmt.Errorf("%w: edition %q: %w", ErrArchive, r.Title, err)
 			}
@@ -789,12 +797,16 @@ func (s *Service) registerNames(ctx context.Context, format string, data []byte)
 			Book       struct {
 				Authors []string `json:"authors"`
 			} `json:"book"`
+			Contributors []providers.Contributor `json:"contributors"`
 		}
 		if json.Unmarshal(raw, &r) != nil {
 			return ErrArchive
 		}
 		authors = append(append(authors, r.Authors...), r.Book.Authors...)
 		series = append(series, r.SeriesName)
+		for _, c := range r.Contributors {
+			authors = append(authors, c.Name)
+		}
 		return nil
 	})
 	if err != nil {

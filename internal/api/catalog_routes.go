@@ -17,9 +17,24 @@ import (
 	dbsqlc "github.com/larueli/biblisann/internal/db/sqlc"
 	"github.com/larueli/biblisann/internal/jobs"
 	"github.com/larueli/biblisann/internal/library"
+	"github.com/larueli/biblisann/internal/providers"
 	"github.com/larueli/biblisann/internal/scan"
 	"github.com/larueli/biblisann/internal/storage"
 )
+
+type contributorBody struct {
+	Name  string `json:"name" minLength:"1" maxLength:"300"`
+	Role  string `json:"role" enum:"translator,illustrator,colorist,cover_artist,preface,editor,other"`
+	Label string `json:"label,omitempty" maxLength:"100" doc:"What they did, for the role other (required then, refused otherwise)."`
+}
+
+func toContributors(in []contributorBody) []providers.Contributor {
+	out := make([]providers.Contributor, len(in))
+	for i, c := range in {
+		out[i] = providers.Contributor{Name: c.Name, Role: c.Role, Label: c.Label}
+	}
+	return out
+}
 
 type editionBody struct {
 	ID            uuid.UUID                     `json:"id"`
@@ -45,6 +60,7 @@ type editionBody struct {
 	SyncStatus    string                        `json:"sync_status,omitempty" enum:"updated,not_found,no_isbn,skipped" doc:"Result of the last provider refresh: updated, not_found (no provider knows the ISBN), no_isbn (nothing to look up), or skipped (no providers permitted)."`
 	SyncedAt      *time.Time                    `json:"synced_at,omitempty"`
 	AuthorRecords []editionAuthorBody           `json:"author_records,omitempty" doc:"The author records of the edition, in order. Only when one edition is read."`
+	Contributors  []contributorBody             `json:"contributors,omitempty" doc:"Translators, illustrators and others. Only when one edition is read."`
 	SeriesID      *uuid.UUID                    `json:"series_id,omitempty" doc:"Only when one edition is read."`
 }
 
@@ -97,6 +113,8 @@ type draftBody struct {
 	Description string                        `json:"description,omitempty" doc:"Provider text: untrusted."`
 	Series      string                        `json:"series_name,omitempty"`
 	Provenance  map[string]catalog.Provenance `json:"provenance"`
+
+	Contributors []providers.Contributor `json:"contributors,omitempty"`
 }
 
 func toDraftBody(d *catalog.Draft) *draftBody {
@@ -104,7 +122,7 @@ func toDraftBody(d *catalog.Draft) *draftBody {
 		return nil
 	}
 	return &draftBody{d.ISBN13, d.ISBN10, d.Title, d.Subtitle, nonNil(d.Authors), d.Publisher, d.Year, d.Month, d.Day, d.Language, d.Pages,
-		d.Description, d.Series, d.Provenance}
+		d.Description, d.Series, d.Provenance, d.Contributors}
 }
 
 type lookupBody struct {
@@ -198,6 +216,8 @@ func (s *Server) registerCatalog(a huma.API) {
 				Pages       int      `json:"pages,omitempty" minimum:"0" maximum:"100000"`
 				Description string   `json:"description,omitempty" maxLength:"20000"`
 				Series      string   `json:"series_name,omitempty" maxLength:"300"`
+
+				Contributors []contributorBody `json:"contributors,omitempty" maxItems:"50"`
 			}
 		}) (*struct{ Body editionBody }, error) {
 			p, err := authz.From(ctx)
@@ -210,7 +230,7 @@ func (s *Server) registerCatalog(a huma.API) {
 			b := in.Body
 			e, _, err := s.Catalog.Create(ctx, p.UserID, catalog.EditionInput{ISBN: b.ISBN, Title: b.Title, Subtitle: b.Subtitle,
 				Authors: b.Authors, Publisher: b.Publisher, Year: b.Year, Month: b.Month, Day: b.Day, Language: b.Language, Pages: b.Pages,
-				Description: b.Description, Series: b.Series}, "", map[string]catalog.Provenance{"title": {Provider: "manual", FetchedAt: time.Now()}})
+				Description: b.Description, Series: b.Series, Contributors: toContributors(b.Contributors)}, "", map[string]catalog.Provenance{"title": {Provider: "manual", FetchedAt: time.Now()}})
 			if err != nil {
 				return nil, mapError(s.Log, err)
 			}
@@ -235,6 +255,13 @@ func (s *Server) registerCatalog(a huma.API) {
 			for _, a := range authors {
 				body.AuthorRecords = append(body.AuthorRecords, editionAuthorBody{ID: a.ID, Name: a.Name})
 			}
+			contributors, err := s.Catalog.Contributors(ctx, e.ID)
+			if err != nil {
+				return nil, mapError(s.Log, err)
+			}
+			for _, c := range contributors {
+				body.Contributors = append(body.Contributors, contributorBody{Name: c.Name, Role: c.Role, Label: c.Label})
+			}
 			return &struct{ Body editionBody }{body}, nil
 		})
 
@@ -258,10 +285,17 @@ func (s *Server) registerCatalog(a huma.API) {
 				Description *string   `json:"description,omitempty" maxLength:"20000"`
 				Series      *string   `json:"series_name,omitempty" maxLength:"300"`
 				SeriesPos   *float64  `json:"series_position,omitempty"`
+
+				Contributors *[]contributorBody `json:"contributors,omitempty" maxItems:"50" doc:"The whole list: it replaces the stored one."`
 			}
 		}) (*struct{ Body editionBody }, error) {
 			b := in.Body
-			e, err := s.Catalog.Update(ctx, in.ID, catalog.EditionPatch{Title: b.Title, Subtitle: b.Subtitle, Authors: b.Authors,
+			var contributors *[]providers.Contributor
+			if b.Contributors != nil {
+				list := toContributors(*b.Contributors)
+				contributors = &list
+			}
+			e, err := s.Catalog.Update(ctx, in.ID, catalog.EditionPatch{Contributors: contributors, Title: b.Title, Subtitle: b.Subtitle, Authors: b.Authors,
 				Publisher: b.Publisher, Year: b.Year, Month: b.Month, Day: b.Day, Language: b.Language, Pages: b.Pages, Description: b.Description,
 				Series: b.Series, SeriesPos: b.SeriesPos})
 			if err != nil {

@@ -50,7 +50,7 @@ const authorRefs = `-- name: AuthorRefs :many
 SELECT a.id, a.name, count(e.id)::int AS books,
        coalesce((array_agg(e.title ORDER BY e.title) FILTER (WHERE e.id IS NOT NULL))[1:5], '{}')::text[] AS titles
 FROM authors a
-LEFT JOIN edition_authors ea ON ea.author_id = a.id
+LEFT JOIN edition_people ea ON ea.author_id = a.id
 LEFT JOIN editions e ON e.id = ea.edition_id
 WHERE a.id = ANY($1::uuid[])
 GROUP BY a.id
@@ -182,6 +182,15 @@ func (q *Queries) DisplaySeriesName(ctx context.Context, name string) (string, e
 	var name_2 string
 	err := row.Scan(&name_2)
 	return name_2, err
+}
+
+const dropAuthorContributions = `-- name: DropAuthorContributions :exec
+DELETE FROM edition_contributors WHERE author_id = $1
+`
+
+func (q *Queries) DropAuthorContributions(ctx context.Context, authorID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, dropAuthorContributions, authorID)
+	return err
 }
 
 const editionAuthorRecords = `-- name: EditionAuthorRecords :many
@@ -325,7 +334,7 @@ func (q *Queries) LinkEditions(ctx context.Context, ids []uuid.UUID) error {
 
 const lockAuthorEditions = `-- name: LockAuthorEditions :many
 SELECT e.id FROM editions e
-WHERE EXISTS (SELECT 1 FROM edition_authors ea WHERE ea.edition_id = e.id AND ea.author_id = ANY($1::uuid[]))
+WHERE EXISTS (SELECT 1 FROM edition_people ea WHERE ea.edition_id = e.id AND ea.author_id = ANY($1::uuid[]))
 ORDER BY e.id FOR NO KEY UPDATE
 `
 
@@ -429,6 +438,23 @@ func (q *Queries) LockSeriesEditions(ctx context.Context, ids []uuid.UUID) ([]uu
 		return nil, err
 	}
 	return items, nil
+}
+
+const moveAuthorContributions = `-- name: MoveAuthorContributions :exec
+INSERT INTO edition_contributors (edition_id, position, author_id, role, label)
+SELECT edition_id, position, $1::uuid, role, label FROM edition_contributors
+WHERE author_id = $2::uuid
+ON CONFLICT DO NOTHING
+`
+
+type MoveAuthorContributionsParams struct {
+	Keep  uuid.UUID
+	Other uuid.UUID
+}
+
+func (q *Queries) MoveAuthorContributions(ctx context.Context, arg MoveAuthorContributionsParams) error {
+	_, err := q.db.Exec(ctx, moveAuthorContributions, arg.Keep, arg.Other)
+	return err
 }
 
 const moveAuthorDismissals = `-- name: MoveAuthorDismissals :exec
@@ -612,7 +638,7 @@ WHERE (name_key(a.name) LIKE '%' || name_key($1::text) || '%'
        OR ($2::boolean AND EXISTS (SELECT 1 FROM author_names n WHERE n.author_id = a.id
               AND n.key LIKE '%' || name_key($1::text) || '%')))
   AND ($2::boolean OR EXISTS (
-        SELECT 1 FROM edition_authors ea JOIN instances i ON i.edition_id = ea.edition_id
+        SELECT 1 FROM edition_people ea JOIN instances i ON i.edition_id = ea.edition_id
         WHERE ea.author_id = a.id AND i.deleted_at IS NULL AND i.library_id = ANY($3::uuid[])))
 ORDER BY a.name, a.id LIMIT 20
 `
@@ -818,9 +844,9 @@ func (q *Queries) SetSeriesName(ctx context.Context, arg SetSeriesNameParams) er
 }
 
 const similarNewNames = `-- name: SimilarNewNames :many
-SELECT a.name::text AS name FROM edition_authors ea JOIN authors a ON a.id = ea.author_id
+SELECT a.name::text AS name FROM edition_people ea JOIN authors a ON a.id = ea.author_id
 WHERE ea.edition_id = $1::uuid
-  AND NOT EXISTS (SELECT 1 FROM edition_authors o WHERE o.author_id = a.id AND o.edition_id <> ea.edition_id)
+  AND NOT EXISTS (SELECT 1 FROM edition_people o WHERE o.author_id = a.id AND o.edition_id <> ea.edition_id)
   AND EXISTS (SELECT 1 FROM author_candidates(ARRAY[a.id]))
 UNION ALL
 SELECT s.name::text FROM editions e JOIN series s ON s.id = e.series_id
