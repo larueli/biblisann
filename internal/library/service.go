@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -291,6 +292,30 @@ func (s *Service) DeletePlace(ctx context.Context, placeID uuid.UUID) error {
 
 // ---- instances
 
+// Money is what was paid for a copy, in hundredths of an ISO 4217 currency. The zero value is
+// no price.
+type Money struct {
+	Cents    int64
+	Currency string
+}
+
+var formats = []string{"", "hardcover", "paperback", "pocket", "large", "album", "other"}
+
+func (m Money) valid() bool {
+	if m.Currency == "" {
+		return m.Cents == 0
+	}
+	return m.Cents >= 0 && len(m.Currency) == 3 && strings.Trim(m.Currency, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") == ""
+}
+
+// columns returns the two nullable columns that store a price.
+func (m Money) columns() (*int64, *string) {
+	if m.Currency == "" {
+		return nil, nil
+	}
+	return &m.Cents, &m.Currency
+}
+
 // InstanceInput describes a copy.
 type InstanceInput struct {
 	EditionID  uuid.UUID
@@ -302,6 +327,9 @@ type InstanceInput struct {
 	// ToCheck marks a copy its owner has not confirmed; nil leaves it as it is. Left out of the
 	// encoding when nil, so the keys of earlier requests keep their hash.
 	ToCheck *bool `json:",omitempty"`
+	// Format and Price too: nil keeps what the copy has, their empty value clears it.
+	Format *string `json:",omitempty"`
+	Price  *Money  `json:",omitempty"`
 	// Request is not stored. It identifies what the caller asked for when the edition alone does
 	// not, so that a replayed key is compared with the request itself.
 	Request string `json:",omitempty"`
@@ -312,6 +340,9 @@ func (in InstanceInput) validate() error {
 		in.Kind = "print"
 	}
 	if (in.Kind != "print" && in.Kind != "ebook") || len(in.Condition) > 40 || len(in.Notes) > 10000 {
+		return ErrInvalid
+	}
+	if (in.Format != nil && !slices.Contains(formats, *in.Format)) || (in.Price != nil && !in.Price.valid()) {
 		return ErrInvalid
 	}
 	return nil
@@ -400,9 +431,18 @@ func (s *Service) AddInstance(ctx context.Context, libraryID uuid.UUID, in Insta
 		}
 		return dbsqlc.Instance{}, err
 	}
+	var format string
+	if in.Format != nil {
+		format = *in.Format
+	}
+	var price Money
+	if in.Price != nil {
+		price = *in.Price
+	}
+	cents, currency := price.columns()
 	inst, err := q.CreateInstance(ctx, dbsqlc.CreateInstanceParams{LibraryID: libraryID, EditionID: in.EditionID,
 		PlaceID: in.PlaceID, Kind: in.Kind, Condition: cond, Notes: in.Notes, AcquiredOn: in.AcquiredOn, CreatedBy: &p.UserID,
-		ToCheck: in.ToCheck != nil && *in.ToCheck})
+		ToCheck: in.ToCheck != nil && *in.ToCheck, Format: format, PriceCents: cents, Currency: currency})
 	if err != nil {
 		return inst, fmt.Errorf("library: create instance: %w", err)
 	}
@@ -438,7 +478,7 @@ func (s *Service) GetInstance(ctx context.Context, id uuid.UUID) (dbsqlc.Instanc
 	return s.instanceFor(ctx, id, authz.RoleRead)
 }
 
-// UpdateInstance changes place, kind, condition, notes or acquisition date.
+// UpdateInstance changes place, kind, condition, notes, acquisition date, format or price.
 func (s *Service) UpdateInstance(ctx context.Context, id uuid.UUID, in InstanceInput) (dbsqlc.Instance, error) {
 	cur, err := s.instanceFor(ctx, id, authz.RoleEdit)
 	if err != nil {
@@ -461,9 +501,17 @@ func (s *Service) UpdateInstance(ctx context.Context, id uuid.UUID, in InstanceI
 	if in.ToCheck != nil {
 		toCheck = *in.ToCheck
 	}
+	format, cents, currency := cur.Format, cur.PriceCents, cur.Currency
+	if in.Format != nil {
+		format = *in.Format
+	}
+	if in.Price != nil {
+		cents, currency = in.Price.columns()
+	}
 	return s.withChange(ctx, cur.LibraryID, id, "upsert", func(q *dbsqlc.Queries) (dbsqlc.Instance, error) {
 		return q.UpdateInstance(ctx, dbsqlc.UpdateInstanceParams{ID: id, PlaceID: in.PlaceID, Kind: kind,
-			Condition: cond, Notes: in.Notes, AcquiredOn: in.AcquiredOn, ToCheck: toCheck})
+			Condition: cond, Notes: in.Notes, AcquiredOn: in.AcquiredOn, ToCheck: toCheck,
+			Format: format, PriceCents: cents, Currency: currency})
 	})
 }
 

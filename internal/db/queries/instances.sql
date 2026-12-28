@@ -1,12 +1,13 @@
 -- name: CreateInstance :one
-INSERT INTO instances (library_id, edition_id, place_id, kind, condition, notes, acquired_on, created_by, to_check)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *;
+INSERT INTO instances (library_id, edition_id, place_id, kind, condition, notes, acquired_on, created_by, to_check, format, price_cents, currency)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *;
 
 -- name: GetInstance :one
 SELECT * FROM instances WHERE id = $1 AND deleted_at IS NULL;
 
 -- name: UpdateInstance :one
-UPDATE instances SET place_id = $2, kind = $3, condition = $4, notes = $5, acquired_on = $6, to_check = $7, updated_at = now()
+UPDATE instances SET place_id = $2, kind = $3, condition = $4, notes = $5, acquired_on = $6, to_check = $7,
+    format = $8, price_cents = $9, currency = $10, updated_at = now()
 WHERE id = $1 AND deleted_at IS NULL RETURNING *;
 
 -- name: SoftDeleteInstance :execrows
@@ -93,7 +94,8 @@ DELETE FROM idempotency_keys WHERE created_at < now() - interval '7 days';
 SELECT count(*) FROM instances WHERE library_id = $1 AND edition_id = $2 AND deleted_at IS NULL;
 
 -- name: ExportInstances :many
-SELECT i.id, i.edition_id, i.place_id, i.kind, i.condition, i.notes, i.acquired_on, i.to_check
+SELECT i.id, i.edition_id, i.place_id, i.kind, i.condition, i.notes, i.acquired_on, i.to_check,
+       i.format, i.price_cents, i.currency
 FROM instances i WHERE i.library_id = $1 AND i.deleted_at IS NULL ORDER BY i.created_at, i.id;
 
 -- name: CopiesOfWorks :many

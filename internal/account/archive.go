@@ -85,6 +85,9 @@ type (
 		Notes      string `json:"notes,omitempty"`
 		AcquiredOn string `json:"acquired_on,omitempty"`
 		ToCheck    bool   `json:"to_check,omitempty"`
+		Format     string `json:"format,omitempty"`
+		PriceCents *int64 `json:"price_cents,omitempty"`
+		Currency   string `json:"currency,omitempty"`
 	}
 	listRow struct {
 		Key  string `json:"key"`

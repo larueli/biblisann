@@ -37,6 +37,7 @@ const copy = {
   notes: "blue spine",
   acquired_on: "2026-01-02",
   to_check: false,
+  format: "" as const,
   created_at: "",
   updated_at: "",
 };
@@ -73,10 +74,31 @@ describe("CopyEditor", () => {
           kind: "print",
           condition: "damaged",
           notes: "signed",
+          format: "",
+          price: { amount: "" },
         },
       }),
     );
     expect(await screen.findByRole("status")).toHaveTextContent("Saved.");
+  });
+
+  it("saves the binding and the price, and remembers the currency", async () => {
+    show();
+    type("Format", "pocket");
+    type("Price paid", "8,5");
+    type("Currency", "chf");
+    press("Save");
+    await waitFor(() =>
+      expect(calls.put).toHaveBeenCalledWith("/v1/instances/{id}", {
+        params: { path: { id: "copy" } },
+        body: expect.objectContaining({
+          format: "pocket",
+          price: { amount: "8.5", currency: "CHF" },
+        }),
+      }),
+    );
+    await screen.findByRole("status");
+    expect(localStorage.getItem("biblisann.currency")).toBe("CHF");
   });
 
   it("removes the copy only once confirmed", async () => {

@@ -22,6 +22,7 @@ const copy = {
   notes: "blue spine",
   acquired_on: "2026-01-02",
   to_check: true,
+  format: "" as const,
   created_at: "",
   updated_at: "",
 };

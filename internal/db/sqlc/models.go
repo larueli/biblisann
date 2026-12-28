@@ -204,6 +204,9 @@ type Instance struct {
 	UpdatedAt  time.Time
 	DeletedAt  *time.Time
 	ToCheck    bool
+	Format     string
+	PriceCents *int64
+	Currency   *string
 }
 
 type InstanceSetting struct {

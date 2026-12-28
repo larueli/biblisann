@@ -1694,6 +1694,18 @@
           "edition_id": {
             "type": "string"
           },
+          "format": {
+            "enum": [
+              "",
+              "hardcover",
+              "paperback",
+              "pocket",
+              "large",
+              "album",
+              "other"
+            ],
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -1713,6 +1725,9 @@
           "place_id": {
             "type": "string"
           },
+          "price": {
+            "$ref": "#/components/schemas/PriceBody"
+          },
           "to_check": {
             "description": "Added by title and author, and not confirmed yet.",
             "type": "boolean"
@@ -1731,7 +1746,8 @@
           "notes",
           "to_check",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "format"
         ],
         "type": "object"
       },
@@ -1752,6 +1768,19 @@
           "edition_id": {
             "type": "string"
           },
+          "format": {
+            "description": "Binding or size. Left out, it is kept.",
+            "enum": [
+              "",
+              "hardcover",
+              "paperback",
+              "pocket",
+              "large",
+              "album",
+              "other"
+            ],
+            "type": "string"
+          },
           "kind": {
             "enum": [
               "print",
@@ -1766,6 +1795,10 @@
           },
           "place_id": {
             "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/PriceBody",
+            "description": "What was paid. Left out, it is kept."
           },
           "to_check": {
             "description": "Added by title and not confirmed. Left out, the copy keeps its mark.",
@@ -2761,6 +2794,31 @@
         },
         "required": [
           "name"
+        ],
+        "type": "object"
+      },
+      "PriceBody": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Empty removes the price.",
+            "examples": [
+              "8.50"
+            ],
+            "pattern": "^([0-9]{1,9}([.][0-9]{1,2})?)?$",
+            "type": "string"
+          },
+          "currency": {
+            "description": "ISO 4217 code.",
+            "examples": [
+              "EUR"
+            ],
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount"
         ],
         "type": "object"
       },

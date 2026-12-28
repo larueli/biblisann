@@ -90,8 +90,8 @@ func (q *Queries) CountInstancesOfEdition(ctx context.Context, arg CountInstance
 }
 
 const createInstance = `-- name: CreateInstance :one
-INSERT INTO instances (library_id, edition_id, place_id, kind, condition, notes, acquired_on, created_by, to_check)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, library_id, edition_id, place_id, kind, condition, notes, acquired_on, created_by, created_at, updated_at, deleted_at, to_check
+INSERT INTO instances (library_id, edition_id, place_id, kind, condition, notes, acquired_on, created_by, to_check, format, price_cents, currency)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, library_id, edition_id, place_id, kind, condition, notes, acquired_on, created_by, created_at, updated_at, deleted_at, to_check, format, price_cents, currency
 `
 
 type CreateInstanceParams struct {
@@ -104,6 +104,9 @@ type CreateInstanceParams struct {
 	AcquiredOn *time.Time
 	CreatedBy  *uuid.UUID
 	ToCheck    bool
+	Format     string
+	PriceCents *int64
+	Currency   *string
 }
 
 func (q *Queries) CreateInstance(ctx context.Context, arg CreateInstanceParams) (Instance, error) {
@@ -117,6 +120,9 @@ func (q *Queries) CreateInstance(ctx context.Context, arg CreateInstanceParams) 
 		arg.AcquiredOn,
 		arg.CreatedBy,
 		arg.ToCheck,
+		arg.Format,
+		arg.PriceCents,
+		arg.Currency,
 	)
 	var i Instance
 	err := row.Scan(
@@ -133,6 +139,9 @@ func (q *Queries) CreateInstance(ctx context.Context, arg CreateInstanceParams) 
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.ToCheck,
+		&i.Format,
+		&i.PriceCents,
+		&i.Currency,
 	)
 	return i, err
 }
@@ -150,7 +159,8 @@ func (q *Queries) DeleteOldIdempotency(ctx context.Context) (int64, error) {
 }
 
 const exportInstances = `-- name: ExportInstances :many
-SELECT i.id, i.edition_id, i.place_id, i.kind, i.condition, i.notes, i.acquired_on, i.to_check
+SELECT i.id, i.edition_id, i.place_id, i.kind, i.condition, i.notes, i.acquired_on, i.to_check,
+       i.format, i.price_cents, i.currency
 FROM instances i WHERE i.library_id = $1 AND i.deleted_at IS NULL ORDER BY i.created_at, i.id
 `
 
@@ -163,6 +173,9 @@ type ExportInstancesRow struct {
 	Notes      string
 	AcquiredOn *time.Time
 	ToCheck    bool
+	Format     string
+	PriceCents *int64
+	Currency   *string
 }
 
 func (q *Queries) ExportInstances(ctx context.Context, libraryID uuid.UUID) ([]ExportInstancesRow, error) {
@@ -183,6 +196,9 @@ func (q *Queries) ExportInstances(ctx context.Context, libraryID uuid.UUID) ([]E
 			&i.Notes,
 			&i.AcquiredOn,
 			&i.ToCheck,
+			&i.Format,
+			&i.PriceCents,
+			&i.Currency,
 		); err != nil {
 			return nil, err
 		}
@@ -345,7 +361,7 @@ func (q *Queries) GetIdempotency(ctx context.Context, arg GetIdempotencyParams) 
 }
 
 const getInstance = `-- name: GetInstance :one
-SELECT id, library_id, edition_id, place_id, kind, condition, notes, acquired_on, created_by, created_at, updated_at, deleted_at, to_check FROM instances WHERE id = $1 AND deleted_at IS NULL
+SELECT id, library_id, edition_id, place_id, kind, condition, notes, acquired_on, created_by, created_at, updated_at, deleted_at, to_check, format, price_cents, currency FROM instances WHERE id = $1 AND deleted_at IS NULL
 `
 
 func (q *Queries) GetInstance(ctx context.Context, id uuid.UUID) (Instance, error) {
@@ -365,6 +381,9 @@ func (q *Queries) GetInstance(ctx context.Context, id uuid.UUID) (Instance, erro
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.ToCheck,
+		&i.Format,
+		&i.PriceCents,
+		&i.Currency,
 	)
 	return i, err
 }
@@ -577,8 +596,9 @@ func (q *Queries) SyncInstanceRows(ctx context.Context, dollar_1 []uuid.UUID) ([
 }
 
 const updateInstance = `-- name: UpdateInstance :one
-UPDATE instances SET place_id = $2, kind = $3, condition = $4, notes = $5, acquired_on = $6, to_check = $7, updated_at = now()
-WHERE id = $1 AND deleted_at IS NULL RETURNING id, library_id, edition_id, place_id, kind, condition, notes, acquired_on, created_by, created_at, updated_at, deleted_at, to_check
+UPDATE instances SET place_id = $2, kind = $3, condition = $4, notes = $5, acquired_on = $6, to_check = $7,
+    format = $8, price_cents = $9, currency = $10, updated_at = now()
+WHERE id = $1 AND deleted_at IS NULL RETURNING id, library_id, edition_id, place_id, kind, condition, notes, acquired_on, created_by, created_at, updated_at, deleted_at, to_check, format, price_cents, currency
 `
 
 type UpdateInstanceParams struct {
@@ -589,6 +609,9 @@ type UpdateInstanceParams struct {
 	Notes      string
 	AcquiredOn *time.Time
 	ToCheck    bool
+	Format     string
+	PriceCents *int64
+	Currency   *string
 }
 
 func (q *Queries) UpdateInstance(ctx context.Context, arg UpdateInstanceParams) (Instance, error) {
@@ -600,6 +623,9 @@ func (q *Queries) UpdateInstance(ctx context.Context, arg UpdateInstanceParams) 
 		arg.Notes,
 		arg.AcquiredOn,
 		arg.ToCheck,
+		arg.Format,
+		arg.PriceCents,
+		arg.Currency,
 	)
 	var i Instance
 	err := row.Scan(
@@ -616,6 +642,9 @@ func (q *Queries) UpdateInstance(ctx context.Context, arg UpdateInstanceParams) 
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.ToCheck,
+		&i.Format,
+		&i.PriceCents,
+		&i.Currency,
 	)
 	return i, err
 }

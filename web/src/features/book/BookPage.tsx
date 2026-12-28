@@ -58,7 +58,7 @@ export function BookPage() {
 }
 
 function Book({ copy, onRemoved }: { copy: Schemas["InstanceBody"]; onRemoved: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const edition = useEdition(copy.edition_id);
   const places = useQuery({
     queryKey: ["places", copy.library_id],
@@ -93,6 +93,16 @@ function Book({ copy, onRemoved }: { copy: Schemas["InstanceBody"]; onRemoved: (
         : copy.condition,
     ],
     [t("copy.kind"), copy.kind === "ebook" ? t("copy.kinds.ebook") : ""],
+    [t("copy.format"), copy.format ? t(`copy.formats.${copy.format}`) : ""],
+    [
+      t("copy.price"),
+      copy.price?.currency
+        ? new Intl.NumberFormat(i18n.language, {
+            style: "currency",
+            currency: copy.price.currency,
+          }).format(Number(copy.price.amount))
+        : "",
+    ],
     [t("book.notes"), copy.notes],
   ].filter(([, value]) => Boolean(value));
 

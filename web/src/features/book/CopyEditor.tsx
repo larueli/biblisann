@@ -8,6 +8,9 @@ import { indented, orderPlaces } from "../shelves/placeTree";
 type Copy = Schemas["InstanceBody"];
 
 export const conditions = ["ok", "worn", "damaged"] as const;
+export const formats = ["hardcover", "paperback", "pocket", "large", "album", "other"] as const;
+
+const currencyKey = "biblisann.currency";
 
 /** My copy of a book: where it is, what shape it is in, when it came, and taking it away. */
 export function CopyEditor({ copy, onRemoved }: { copy: Copy; onRemoved: () => void }) {
@@ -18,6 +21,11 @@ export function CopyEditor({ copy, onRemoved }: { copy: Copy; onRemoved: () => v
   const [kind, setKind] = useState(copy.kind);
   const [got, setGot] = useState(copy.acquired_on ?? "");
   const [place, setPlace] = useState(copy.place_id ?? "");
+  const [format, setFormat] = useState(copy.format);
+  const [amount, setAmount] = useState(copy.price?.amount ?? "");
+  const [currency, setCurrency] = useState(
+    () => copy.price?.currency ?? localStorage.getItem(currencyKey) ?? "EUR",
+  );
   const [confirming, setConfirming] = useState(false);
   const places = useQuery({
     queryKey: ["places", copy.library_id],
@@ -47,9 +55,12 @@ export function CopyEditor({ copy, onRemoved }: { copy: Copy; onRemoved: () => v
           condition,
           notes,
           ...(got ? { acquired_on: got } : {}),
+          format,
+          price: amount ? { amount: amount.replace(",", "."), currency } : { amount: "" },
         },
       });
       if (!data) throw new Error(problemMessage(error));
+      if (amount) localStorage.setItem(currencyKey, currency);
     },
     onSuccess: () =>
       Promise.all([qc.invalidateQueries({ queryKey: ["instance", copy.id] }), lists()]),
@@ -129,6 +140,44 @@ export function CopyEditor({ copy, onRemoved }: { copy: Copy; onRemoved: () => v
             <option value="ebook">{t("copy.kinds.ebook")}</option>
           </select>
         </label>
+        <label className={label}>
+          {t("copy.format")}
+          <select
+            className={field}
+            value={format}
+            onChange={(e) => setFormat(e.target.value as Copy["format"])}
+          >
+            <option value="">{t("copy.formats.unknown")}</option>
+            {formats.map((f) => (
+              <option key={f} value={f}>
+                {t(`copy.formats.${f}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="flex gap-2">
+          <label className={`${label} min-w-0 flex-1`}>
+            {t("copy.price")}
+            <input
+              className={field}
+              inputMode="decimal"
+              pattern="[0-9]{1,9}([.,][0-9]{1,2})?"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value.trim())}
+            />
+          </label>
+          <label className={`${label} w-24`}>
+            {t("copy.currency")}
+            <input
+              className={field}
+              required={amount !== ""}
+              pattern="[A-Z]{3}"
+              maxLength={3}
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+            />
+          </label>
+        </div>
         <label className={`${label} sm:col-span-2`}>
           {t("book.notes")}
           <textarea
