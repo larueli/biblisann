@@ -1040,7 +1040,7 @@ export interface paths {
         put?: never;
         /**
          * Create a new library from a Biblisann library export (tar)
-         * @description Send the archive as the request body (application/x-tar, at most 64 MiB). The caller becomes the administrator of the new library.
+         * @description Send the archive as the request body (application/x-tar): at most 64 MiB, plus one library's allowance of attached files. The caller becomes the administrator of the new library.
          */
         post: operations["import-library"];
         delete?: never;
@@ -2817,6 +2817,13 @@ export interface components {
             contacts: number;
             /** Format: int64 */
             editions_created: number;
+            /** Format: int64 */
+            files: number;
+            /**
+             * Format: int64
+             * @description Attached files this server did not accept
+             */
+            files_skipped: number;
             /** Format: int64 */
             grades: number;
             /** Format: int64 */

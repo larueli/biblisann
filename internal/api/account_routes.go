@@ -16,7 +16,11 @@ import (
 	"github.com/larueli/biblisann/internal/authz"
 )
 
+// maxImportBytes bounds an archive on a server that keeps no attached files.
 const maxImportBytes = 64 << 20
+
+// exportTime is how long a download of an export may take: attached files can make it large.
+const exportTime = time.Hour
 
 type importReportBody struct {
 	Libraries  int         `json:"libraries"`
@@ -30,6 +34,8 @@ type importReportBody struct {
 	Reading    int         `json:"reading_states"`
 	Grades     int         `json:"grades"`
 	Labels     int         `json:"labels"`
+	Files      int         `json:"files"`
+	Skipped    int         `json:"files_skipped" doc:"Attached files this server did not accept"`
 	LibraryIDs []uuid.UUID `json:"library_ids" nullable:"false"`
 }
 
@@ -38,7 +44,7 @@ func toImportReport(r account.ImportReport) importReportBody {
 	if ids == nil {
 		ids = []uuid.UUID{}
 	}
-	return importReportBody{r.Libraries, r.Editions, r.Instances, r.Places, r.Lists, r.ListItems, r.Loans, r.Contacts, r.Reading, r.Grades, r.Labels, ids}
+	return importReportBody{r.Libraries, r.Editions, r.Instances, r.Places, r.Lists, r.ListItems, r.Loans, r.Contacts, r.Reading, r.Grades, r.Labels, r.Files, r.FilesSkipped, ids}
 }
 
 func requireAdmin(ctx context.Context) (*authz.Principal, error) {
@@ -195,7 +201,7 @@ func (s *Server) registerAccount(a huma.API) {
 
 	// ---- import (documented here; exports are plain downloads, see serveExport)
 	Register(a, huma.Operation{OperationID: "import-library", Method: http.MethodPost, Path: "/v1/libraries/import",
-		Summary: "Create a new library from a Biblisann library export (tar)", Description: "Send the archive as the request body (application/x-tar, at most 64 MiB). The caller becomes the administrator of the new library.",
+		Summary: "Create a new library from a Biblisann library export (tar)", Description: "Send the archive as the request body (application/x-tar): at most 64 MiB, plus one library's allowance of attached files. The caller becomes the administrator of the new library.",
 		Tags: []string{"account"}, Errors: []int{413, 422}, RequestBody: archiveBody()}, PermAuthenticated,
 		func(ctx context.Context, in *archiveUpload) (*struct{ Body importReportBody }, error) {
 			rep, err := s.Account.ImportLibrary(ctx, in.body)
@@ -369,6 +375,7 @@ func (s *Server) serveExport(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, http.StatusForbidden, "forbidden")
 		return
 	}
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(exportTime))
 	name := "biblisann-account-" + time.Now().UTC().Format("20060102")
 	w.Header().Set("Content-Type", "application/x-tar")
 	w.Header().Set("Cache-Control", "no-store")

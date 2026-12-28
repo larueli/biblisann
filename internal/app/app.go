@@ -299,15 +299,18 @@ func Build(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) (http.Handle
 			RedirectURL: cfg.BaseURL.String() + "/v1/auth/oidc/callback", Scopes: cfg.OIDCScopes, GroupsClaim: cfg.OIDCGroupsClaim,
 			AdminGroup: cfg.OIDCAdminGroup, AutoCreate: cfg.OIDCAutoCreate, Label: cfg.OIDCLabel}, pool, authSvc, fetcher.Std())
 	}
-	h, _ := api.New(api.Deps{WebPushKey: cfg.VAPIDPublicKey, HCSync: hcs, SourceURL: cfg.SourceURL, Metrics: metrics, MetricsToken: cfg.MetricsToken.Reveal(), MetricsPublic: cfg.MetricsPublic, Account: account.NewService(pool, libSvc, catSvc, listsSvc, loansSvc, readingSvc), Hardcover: hc, Passkeys: passkeySvc, OPDS: opds.New(tokenSvc, libSvc, catSvc, cfg.BaseURL.String()), OIDC: oidcSvc, SCIM: scim.New(pool, tokenSvc, cfg.BaseURL.String()),
+	filesSvc := files.NewService(pool, covers, libSvc, files.Limits{MaxBytes: int64(cfg.FileMaxMB) << 20,
+		LibraryBytes: int64(cfg.FileLibraryMB) << 20, Types: cfg.FileTypes})
+	accountSvc := account.NewService(pool, libSvc, catSvc, listsSvc, loansSvc, readingSvc)
+	accountSvc.SetFiles(filesSvc)
+	h, _ := api.New(api.Deps{WebPushKey: cfg.VAPIDPublicKey, HCSync: hcs, SourceURL: cfg.SourceURL, Metrics: metrics, MetricsToken: cfg.MetricsToken.Reveal(), MetricsPublic: cfg.MetricsPublic, Account: accountSvc, Hardcover: hc, Passkeys: passkeySvc, OPDS: opds.New(tokenSvc, libSvc, catSvc, cfg.BaseURL.String()), OIDC: oidcSvc, SCIM: scim.New(pool, tokenSvc, cfg.BaseURL.String()),
 		Version: version.Version(), DB: pool, Web: webui.Handler(), Log: log, BaseURL: cfg.BaseURL,
 		Auth: authSvc, Mailer: mail, Library: libSvc, Catalog: catSvc, Scan: scanSvc, Reading: readingSvc,
 		Lists: listsSvc, Labels: labels.NewService(pool, libSvc), Loans: loansSvc,
 		Recommend: recommend.NewService(pool, libSvc),
 		Discover:  discoverSvc,
 		Photo:     photoSvc,
-		Files: files.NewService(pool, covers, libSvc, files.Limits{MaxBytes: int64(cfg.FileMaxMB) << 20,
-			LibraryBytes: int64(cfg.FileLibraryMB) << 20, Types: cfg.FileTypes}),
+		Files:     filesSvc,
 		MCP: mcpserver.Handler(mcpserver.Deps{Version: version.Version(), ResourceMetadataURL: oauthSvc.ResourceMetadataURL(), Library: libSvc, Scan: scanSvc, Reading: readingSvc, Lists: listsSvc, Loans: loansSvc,
 			Recommend: recommend.NewService(pool, libSvc),
 			Charge: func(p *authz.Principal, cost int) (time.Duration, bool) {

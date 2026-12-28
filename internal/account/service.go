@@ -18,6 +18,7 @@ import (
 	"github.com/larueli/biblisann/internal/authz"
 	"github.com/larueli/biblisann/internal/catalog"
 	dbsqlc "github.com/larueli/biblisann/internal/db/sqlc"
+	"github.com/larueli/biblisann/internal/files"
 	"github.com/larueli/biblisann/internal/labels"
 	"github.com/larueli/biblisann/internal/library"
 	"github.com/larueli/biblisann/internal/lists"
@@ -28,6 +29,7 @@ import (
 
 // Service exports, imports and deletes.
 type Service struct {
+	files   *files.Service
 	pool    *pgxpool.Pool
 	q       *dbsqlc.Queries
 	library *library.Service
@@ -61,14 +63,17 @@ func (s *Service) withImportTx(tx pgx.Tx) *Service {
 	copy.loans = s.loans.WithTx(tx, copy.library)
 	copy.reading = s.reading.WithTx(tx)
 	copy.labels = s.labels.WithTx(tx, copy.library)
+	if s.files != nil {
+		copy.files = s.files.WithTx(tx, copy.library)
+	}
 	return &copy
 }
 
 // libraryEntry renders one library as NDJSON and returns the cover IDs it references.
-func (s *Service) libraryEntry(ctx context.Context, userID, libraryID uuid.UUID) ([]byte, map[string]uuid.UUID, error) {
+func (s *Service) libraryEntry(ctx context.Context, userID, libraryID uuid.UUID) ([]byte, map[string]uuid.UUID, map[string]exportedFile, error) {
 	lib, err := s.library.GetLibrary(ctx, libraryID)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	w := newWriter(FormatLibrary)
 	_ = w.add("library", libraryRow{Name: lib.Name, Settings: lib.Settings})
@@ -76,12 +81,12 @@ func (s *Service) libraryEntry(ctx context.Context, userID, libraryID uuid.UUID)
 
 	insts, err := s.q.ExportInstances(ctx, libraryID)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	// places, parents first
 	places, err := s.q.ListPlaces(ctx, libraryID)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	done := map[uuid.UUID]bool{}
 	for len(done) < len(places) {
@@ -111,7 +116,7 @@ func (s *Service) libraryEntry(ctx context.Context, userID, libraryID uuid.UUID)
 		seen[i.EditionID] = true
 		e, err := s.q.GetEdition(ctx, i.EditionID)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		row := editionRow{Key: e.ID.String(), Title: e.Title, Subtitle: e.Subtitle, Authors: nonNil(e.Authors), Publisher: e.Publisher,
 			Language: e.Language, Description: e.Description, SeriesName: e.SeriesName, SeriesPosition: e.SeriesPosition}
@@ -135,7 +140,7 @@ func (s *Service) libraryEntry(ctx context.Context, userID, libraryID uuid.UUID)
 		}
 		people, err := s.catalog.Contributors(ctx, e.ID)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		for _, c := range people {
 			row.Contributors = append(row.Contributors, providers.Contributor{Name: c.Name, Role: c.Role, Label: c.Label})
@@ -148,7 +153,9 @@ func (s *Service) libraryEntry(ctx context.Context, userID, libraryID uuid.UUID)
 		}
 		_ = w.add("edition", row)
 	}
+	copies := map[uuid.UUID]bool{}
 	for _, i := range insts {
+		copies[i.ID] = true
 		row := instanceRow{Key: i.ID.String(), Edition: i.EditionID.String(), Kind: i.Kind, Condition: i.Condition, Notes: i.Notes, AcquiredOn: day(i.AcquiredOn), ToCheck: i.ToCheck}
 		if i.PlaceID != nil {
 			row.Place = i.PlaceID.String()
@@ -162,13 +169,13 @@ func (s *Service) libraryEntry(ctx context.Context, userID, libraryID uuid.UUID)
 	// library lists
 	ls, err := s.q.ListLibraryLists(ctx, &libraryID)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	for _, l := range ls {
 		_ = w.add("list", listRow{Key: l.ID.String(), Name: l.Name})
 		items, err := s.q.ListItemsOfList(ctx, l.ID)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		for _, it := range items {
 			_ = w.add("list_item", listItemRowOf(l.ID.String(), it))
@@ -177,7 +184,7 @@ func (s *Service) libraryEntry(ctx context.Context, userID, libraryID uuid.UUID)
 	// the exporting user's own loans in this library
 	lns, err := s.q.ListLoansInLibrary(ctx, dbsqlc.ListLoansInLibraryParams{LibraryID: libraryID, OwnerID: userID})
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	for _, l := range lns {
 		r := loanRow{Direction: l.Direction, Counterparty: l.Counterparty, Title: l.Title, LentOn: l.LentOn.Format("2006-01-02"),
@@ -187,15 +194,19 @@ func (s *Service) libraryEntry(ctx context.Context, userID, libraryID uuid.UUID)
 		}
 		_ = w.add("loan", r)
 	}
+	attached, err := s.addFiles(ctx, w, libraryID, copies)
+	if err != nil {
+		return nil, nil, nil, err
+	}
 	// shared labels, last: they point at what is above
 	shared, err := s.q.ExportLibraryLabels(ctx, &libraryID)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if err := s.exportLabels(ctx, w, shared, &libraryID, nil, []uuid.UUID{libraryID}); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return w.buf.Bytes(), covers, nil
+	return w.buf.Bytes(), covers, attached, nil
 }
 
 func listItemRowOf(listKey string, it dbsqlc.ListItemsOfListRow) listItemRow {
@@ -241,7 +252,7 @@ func (s *Service) ExportLibrary(ctx context.Context, libraryID uuid.UUID, out io
 	if err != nil {
 		return err
 	}
-	data, covers, err := s.libraryEntry(ctx, p.UserID, libraryID)
+	data, covers, attached, err := s.libraryEntry(ctx, p.UserID, libraryID)
 	if err != nil {
 		return err
 	}
@@ -249,7 +260,11 @@ func (s *Service) ExportLibrary(ctx context.Context, libraryID uuid.UUID, out io
 	if err := putEntry(tw, "library.ndjson", data); err != nil {
 		return err
 	}
-	if err := s.writeCovers(ctx, tw, covers, map[string]bool{}); err != nil {
+	written := map[string]bool{}
+	if err := s.writeCovers(ctx, tw, covers, written); err != nil {
+		return err
+	}
+	if err := s.writeFiles(ctx, tw, attached, written); err != nil {
 		return err
 	}
 	return tw.Close()
@@ -337,7 +352,7 @@ func (s *Service) ExportAccount(ctx context.Context, out io.Writer) error {
 	}
 	written := map[string]bool{}
 	for n, l := range libs {
-		data, covers, err := s.libraryEntry(ctx, p.UserID, l.ID)
+		data, covers, attached, err := s.libraryEntry(ctx, p.UserID, l.ID)
 		if err != nil {
 			return err
 		}
@@ -347,6 +362,9 @@ func (s *Service) ExportAccount(ctx context.Context, out io.Writer) error {
 			return err
 		}
 		if err := s.writeCovers(ctx, tw, covers, written); err != nil {
+			return err
+		}
+		if err := s.writeFiles(ctx, tw, attached, written); err != nil {
 			return err
 		}
 	}
@@ -367,6 +385,7 @@ func ref(isbn *string, title string, authors []string) bookRef {
 // ImportReport counts what an import created.
 type ImportReport struct {
 	Libraries, Editions, Instances, Places, Lists, ListItems, Loans, Contacts, Reading, Grades, Labels int
+	Files, FilesSkipped                                                                                int
 	LibraryIDs                                                                                         []uuid.UUID
 }
 
@@ -409,7 +428,7 @@ func (s *Service) ImportLibrary(ctx context.Context, r io.Reader) (ImportReport,
 	default:
 		return rep, ErrBusy
 	}
-	a, err := readArchive(r)
+	a, err := readArchive(r, s.fileSink(ctx))
 	if err != nil {
 		return rep, err
 	}
@@ -555,6 +574,8 @@ func (s *Service) importLibrary(ctx context.Context, a *archive, data []byte, re
 			return importLabelBook(raw, labelled)
 		case "label_link":
 			return s.importLabelLink(ctx, raw, labelled)
+		case "attachment":
+			return s.importFile(ctx, a, raw, instances, places, rep)
 		}
 		return nil
 	})
@@ -632,7 +653,7 @@ func (s *Service) ImportAccount(ctx context.Context, r io.Reader) (ImportReport,
 	default:
 		return rep, ErrBusy
 	}
-	a, err := readArchive(r)
+	a, err := readArchive(r, s.fileSink(ctx))
 	if err != nil {
 		return rep, err
 	}

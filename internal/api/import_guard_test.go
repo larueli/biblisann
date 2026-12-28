@@ -17,7 +17,7 @@ func TestImportGuard(t *testing.T) {
 		entered <- struct{}{}
 		<-release
 		w.WriteHeader(http.StatusNoContent)
-	}))
+	}), maxImportBytes)
 	request := func(p *authz.Principal) *http.Request {
 		r := httptest.NewRequest(http.MethodPost, "/v1/me/import", nil)
 		if p != nil {
@@ -63,15 +63,32 @@ func TestImportsHaveADeadline(t *testing.T) {
 		if end, ok := r.Context().Deadline(); ok {
 			left = time.Until(end)
 		}
-	}))
+	}), maxImportBytes)
 	ctx := authz.With(context.Background(), &authz.Principal{Scopes: []string{"write"}})
 	for path, limited := range map[string]bool{
 		"/v1/me/import": true, "/v1/libraries/import": true, "/v1/libraries/x/import/goodreads": true,
 		"/v1/libraries/x/instances": false,
 	} {
 		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, path, nil).WithContext(ctx))
-		if got := left > time.Minute && left <= importTimeout; got != limited {
+		if got := left > time.Minute && left <= importUpload+importTimeout; got != limited {
 			t.Errorf("%s: %v left", path, left)
+		}
+	}
+}
+
+// Attached files make archives large: the time to send one grows with it, up to the limit.
+func TestArchiveUploadTimeGrowsWithSize(t *testing.T) {
+	const largest = 1 << 30
+	for _, tc := range []struct {
+		length int64
+		want   time.Duration
+	}{
+		{0, importUpload},
+		{600 << 20, importUpload + 600*time.Second},
+		{-1, importUpload + 1024*time.Second},
+	} {
+		if got := archiveUploadTime(tc.length, largest); got != tc.want {
+			t.Errorf("length %d: got %v, want %v", tc.length, got, tc.want)
 		}
 	}
 }

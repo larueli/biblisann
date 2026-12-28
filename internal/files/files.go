@@ -71,7 +71,9 @@ type Access interface {
 
 // Service is the files service.
 type Service struct {
-	pool   *pgxpool.Pool
+	pool interface {
+		Begin(context.Context) (pgx.Tx, error)
+	}
 	q      *dbsqlc.Queries
 	store  storage.Store
 	access Access
@@ -83,8 +85,18 @@ func NewService(pool *pgxpool.Pool, store storage.Store, access Access, limits L
 	return &Service{pool: pool, q: dbsqlc.New(pool), store: store, access: access, limits: limits}
 }
 
+// WithTx returns a service working in tx, with the library service of the same transaction.
+func (s *Service) WithTx(tx pgx.Tx, access Access) *Service {
+	copy := *s
+	copy.pool, copy.q, copy.access = tx, s.q.WithTx(tx), access
+	return &copy
+}
+
 // MaxBytes is the largest file accepted.
 func (s *Service) MaxBytes() int64 { return s.limits.MaxBytes }
+
+// LibraryBytes is what one library may hold; 0 means no bound.
+func (s *Service) LibraryBytes() int64 { return s.limits.LibraryBytes }
 
 // owner is the library a target belongs to, and the columns that point at it.
 type owner struct {
@@ -156,6 +168,57 @@ func cleanName(name string) string {
 	return name
 }
 
+// Staged is content already in the store, not yet kept with anything. The garbage collection
+// removes it after its grace period if nothing claims it.
+type Staged struct {
+	Sum     []byte
+	Picture bool
+	Size    int64
+}
+
+// prepare bounds the data, and encodes again what reads as a picture, which drops its metadata
+// and anything hidden in it. The rest is kept as it is, to be downloaded.
+func (s *Service) prepare(data []byte) ([]byte, bool, error) {
+	switch {
+	case len(data) == 0:
+		return nil, false, ErrInvalid
+	case int64(len(data)) > s.limits.MaxBytes:
+		return nil, false, ErrTooLarge
+	}
+	encoded, err := imaging.Photo(data)
+	switch {
+	case err == nil:
+		return encoded, true, nil
+	case errors.Is(err, imaging.ErrUnsupported):
+		return data, false, nil
+	}
+	return nil, false, err
+}
+
+// Stage stores the content of a file ahead of Attach, for an import that reads its files before
+// it knows what they belong to. It checks no permission: the caller must have checked that the
+// user may import.
+func (s *Service) Stage(ctx context.Context, data []byte) (Staged, error) {
+	data, picture, err := s.prepare(data)
+	switch {
+	case errors.Is(err, ErrTooLarge):
+		return Staged{}, ErrTooLarge
+	case err != nil:
+		return Staged{}, ErrInvalid
+	}
+	sum := sha256.Sum256(data)
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := s.q.WithTx(tx).UpsertBlob(ctx, dbsqlc.UpsertBlobParams{Sha256: sum[:], Size: int64(len(data))}); err != nil {
+			return err
+		}
+		return s.store.Put(ctx, key(sum[:]), data)
+	})
+	if err != nil {
+		return Staged{}, fmt.Errorf("files: stage: %w", err)
+	}
+	return Staged{Sum: sum[:], Picture: picture, Size: int64(len(data))}, nil
+}
+
 // Add keeps a file with a copy or a place. The role "back" or "spine" is the picture of that
 // side of a copy, of which there is one: a new one takes its place.
 func (s *Service) Add(ctx context.Context, t Target, role, name string, data []byte) (File, error) {
@@ -163,34 +226,43 @@ func (s *Service) Add(ctx context.Context, t Target, role, name string, data []b
 	if err != nil {
 		return File{}, err
 	}
+	data, picture, err := s.prepare(data)
+	if err != nil {
+		return File{}, err
+	}
+	sum := sha256.Sum256(data)
+	return s.keep(ctx, o, p, role, name, Staged{Sum: sum[:], Picture: picture, Size: int64(len(data))}, data)
+}
+
+// Attach keeps staged content with a copy or a place, under the same rules as Add.
+func (s *Service) Attach(ctx context.Context, t Target, role, name string, staged Staged) (File, error) {
+	o, p, err := s.authorize(ctx, t, true)
+	if err != nil {
+		return File{}, err
+	}
+	return s.keep(ctx, o, p, role, name, staged, nil)
+}
+
+// keep records a file, within the bounds of its target and library. data is what still has to be
+// written to the store: nil for staged content.
+func (s *Service) keep(ctx context.Context, o owner, p *authz.Principal, role, name string, st Staged, data []byte) (File, error) {
 	name = cleanName(name)
 	cover := role == "back" || role == "spine"
 	switch {
-	case name == "" || len(data) == 0 || (role != "file" && !cover) || (cover && o.instance == nil):
+	case name == "" || (role != "file" && !cover) || (cover && o.instance == nil):
 		return File{}, ErrInvalid
-	case int64(len(data)) > s.limits.MaxBytes:
-		return File{}, ErrTooLarge
+	case cover && !st.Picture:
+		return File{}, ErrNotPicture
 	}
-	// What can be read as a picture is encoded again, which drops its metadata and anything hidden
-	// in it. The rest is kept as it is, to be downloaded.
-	encoded, err := imaging.Photo(data)
-	picture := err == nil
-	switch {
-	case picture:
-		data = encoded
+	if st.Picture {
 		name = strings.TrimSuffix(name, path.Ext(name)) + ".jpg"
 		if name == ".jpg" {
 			name = "picture.jpg"
 		}
-	case !errors.Is(err, imaging.ErrUnsupported):
-		return File{}, err
-	case cover:
-		return File{}, ErrNotPicture
 	}
 	if len(s.limits.Types) > 0 && !slices.Contains(s.limits.Types, strings.ToLower(strings.TrimPrefix(path.Ext(name), "."))) {
 		return File{}, ErrType
 	}
-	sum := sha256.Sum256(data)
 
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -217,24 +289,62 @@ func (s *Service) Add(ctx context.Context, t Target, role, name string, data []b
 	if err != nil {
 		return File{}, fmt.Errorf("files: size: %w", err)
 	}
-	if s.limits.LibraryBytes > 0 && used+int64(len(data)) > s.limits.LibraryBytes {
+	if s.limits.LibraryBytes > 0 && used+st.Size > s.limits.LibraryBytes {
 		return File{}, ErrQuota
 	}
-	if err := q.UpsertBlob(ctx, dbsqlc.UpsertBlobParams{Sha256: sum[:], Size: int64(len(data))}); err != nil {
+	if err := q.UpsertBlob(ctx, dbsqlc.UpsertBlobParams{Sha256: st.Sum, Size: st.Size}); err != nil {
 		return File{}, fmt.Errorf("files: blob: %w", err)
 	}
-	if err := s.store.Put(ctx, key(sum[:]), data); err != nil {
-		return File{}, fmt.Errorf("files: store: %w", err)
+	if data != nil {
+		if err := s.store.Put(ctx, key(st.Sum), data); err != nil {
+			return File{}, fmt.Errorf("files: store: %w", err)
+		}
 	}
 	row, err := q.CreateAttachment(ctx, dbsqlc.CreateAttachmentParams{LibraryID: o.library, InstanceID: o.instance,
-		PlaceID: o.place, Role: role, Name: name, Picture: picture, Sha256: sum[:], CreatedBy: &p.UserID})
+		PlaceID: o.place, Role: role, Name: name, Picture: st.Picture, Sha256: st.Sum, CreatedBy: &p.UserID})
 	if err != nil {
 		return File{}, fmt.Errorf("files: create: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return File{}, fmt.Errorf("files: commit: %w", err)
 	}
-	return File{ID: row.ID, Role: row.Role, Name: row.Name, Picture: row.Picture, Size: int64(len(data)), Created: row.CreatedAt}, nil
+	return File{ID: row.ID, Role: row.Role, Name: row.Name, Picture: row.Picture, Size: st.Size, Created: row.CreatedAt}, nil
+}
+
+// Kept is a file of a library with what it belongs to, for an export.
+type Kept struct {
+	Target Target
+	Role   string
+	Name   string
+	Sum    []byte
+	Size   int64
+}
+
+// OfLibrary lists the files of a library, for anyone who may read it.
+func (s *Service) OfLibrary(ctx context.Context, libraryID uuid.UUID) ([]Kept, error) {
+	if _, err := s.access.RequirePerm(ctx, nil, libraryID, authz.PermRead); err != nil {
+		return nil, err
+	}
+	rows, err := s.q.ListLibraryAttachments(ctx, libraryID)
+	if err != nil {
+		return nil, fmt.Errorf("files: list library: %w", err)
+	}
+	out := make([]Kept, len(rows))
+	for i, r := range rows {
+		out[i] = Kept{Role: r.Role, Name: r.Name, Sum: r.Sha256, Size: r.Size}
+		if r.InstanceID != nil {
+			out[i].Target.Instance = *r.InstanceID
+		}
+		if r.PlaceID != nil {
+			out[i].Target.Place = *r.PlaceID
+		}
+	}
+	return out, nil
+}
+
+// Content reads what OfLibrary listed. The caller has been authorized by that call.
+func (s *Service) Content(ctx context.Context, sum []byte) (io.ReadCloser, error) {
+	return s.store.Open(ctx, key(sum))
 }
 
 func key(sum []byte) string { return hex.EncodeToString(sum) + KeySuffix }

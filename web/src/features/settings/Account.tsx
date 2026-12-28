@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, problemMessage } from "../../api/client";
 import { field, muted, primary, secondary } from "../../app/ui";
 import { clearLocalData, useSession } from "../auth/session";
+import { importMessage } from "./importMessage";
 
 export function Sessions() {
   const { t } = useTranslation();
@@ -107,8 +108,7 @@ export function DataExchange() {
       if (!data) throw new Error(problemMessage(error));
       return data;
     },
-    onSuccess: (d) =>
-      setMessage(t("account.imported", { libraries: d.libraries, books: d.instances })),
+    onSuccess: (d) => setMessage(importMessage(t, d)),
   });
   const pick =
     (path: "/v1/me/import" | "/v1/libraries/import") => (e: ChangeEvent<HTMLInputElement>) => {

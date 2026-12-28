@@ -196,6 +196,50 @@ func (q *Queries) ListAttachments(ctx context.Context, arg ListAttachmentsParams
 	return items, nil
 }
 
+const listLibraryAttachments = `-- name: ListLibraryAttachments :many
+SELECT a.instance_id, a.place_id, a.role, a.name, a.sha256, b.size
+FROM attachments a JOIN blobs b ON b.sha256 = a.sha256
+LEFT JOIN instances i ON i.id = a.instance_id
+WHERE a.library_id = $1 AND i.deleted_at IS NULL
+ORDER BY a.created_at, a.id
+`
+
+type ListLibraryAttachmentsRow struct {
+	InstanceID *uuid.UUID
+	PlaceID    *uuid.UUID
+	Role       string
+	Name       string
+	Sha256     []byte
+	Size       int64
+}
+
+func (q *Queries) ListLibraryAttachments(ctx context.Context, libraryID uuid.UUID) ([]ListLibraryAttachmentsRow, error) {
+	rows, err := q.db.Query(ctx, listLibraryAttachments, libraryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLibraryAttachmentsRow{}
+	for rows.Next() {
+		var i ListLibraryAttachmentsRow
+		if err := rows.Scan(
+			&i.InstanceID,
+			&i.PlaceID,
+			&i.Role,
+			&i.Name,
+			&i.Sha256,
+			&i.Size,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockLibraryFiles = `-- name: LockLibraryFiles :exec
 SELECT pg_advisory_xact_lock(hashtextextended('files:' || $1::uuid::text, 0))
 `
